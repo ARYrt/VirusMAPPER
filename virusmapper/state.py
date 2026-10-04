@@ -21,3 +21,4 @@ class PipelineState:
         self.start_time = time.time() if started_at is None else started_at
         self.name_main = ""
         self.path_to_sr = ""
+        self.magicblast_process = None

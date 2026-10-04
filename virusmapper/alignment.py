@@ -14,15 +14,25 @@ class MagicBlastAligner:
         self.state = state
 
     def run(self, query_fasta):
-        command = (
-            "magicblast -db "
-            + self.config.database
-            + " -query "
-            + query_fasta
-            + " -reftype transcriptome -infmt fasta -outfmt sam -no_unaligned -out "
-            + self.config.magicblast_sam
-        )
-        subprocess.Popen(command, shell=False)
+        argv = [
+            "magicblast",
+            "-db",
+            self.config.database,
+            "-query",
+            query_fasta,
+            "-reftype",
+            "transcriptome",
+            "-infmt",
+            "fasta",
+            "-outfmt",
+            "sam",
+            "-no_unaligned",
+            "-out",
+            self.config.magicblast_sam,
+        ]
+        # An argument list is required on POSIX. A single command string with
+        # shell=False is treated as the executable name and never starts.
+        self.state.magicblast_process = subprocess.Popen(argv, shell=False)
         time.sleep(5)
         self.state.ver = 1
 
@@ -40,6 +50,16 @@ class AlignmentMonitor:
         self.state = state
 
     def poll(self):
+        process = getattr(self.state, "magicblast_process", None)
+        if (
+            process is not None
+            and process.poll() is not None
+            and os.path.isfile(self.config.magicblast_sam)
+        ):
+            self.state.check_mb_proc = 3
+            self.state.ver = 3
+            return
+
         modified = os.path.getmtime(self.config.magicblast_sam)
         self.state.checker_time.append(modified)
 
@@ -67,18 +87,20 @@ class BlastnAligner:
             print(">read_nr", file=query_file)
             print(read, file=query_file)
 
-        command = (
-            "blastn -subject "
-            + self.config.temp_subject
-            + " -max_hsps 1 "
-            + " -outfmt 3 -query "
-            + self.config.temp_query
-            + "  -out  "
-            + self.config.temp_blast
-        )
-        process = subprocess.Popen(
-            command, shell=False, stderr=subprocess.DEVNULL
-        )
+        argv = [
+            "blastn",
+            "-subject",
+            self.config.temp_subject,
+            "-max_hsps",
+            "1",
+            "-outfmt",
+            "3",
+            "-query",
+            self.config.temp_query,
+            "-out",
+            self.config.temp_blast,
+        ]
+        process = subprocess.Popen(argv, shell=False, stderr=subprocess.DEVNULL)
         process.wait()
         return self._parse(self.config.temp_blast)
 

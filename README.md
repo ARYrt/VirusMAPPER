@@ -165,6 +165,17 @@ Now you can continue with the next section.
 
 ***The last update of the viral database was made on June, 2020.***
 
+### Demo reads
+
+This repository also includes a small paired-end set so Process can be tried without the Drive package. `testfile_1.fastq` and `testfile_2.fastq` are 90 nt tiles of two public NCBI reference windows, and `Databases/` holds the matching table and BLAST index.
+
+| Virus | Accession | Window (1-based) | Family / genus | PubMed |
+| --- | --- | --- | --- | --- |
+| Potato virus Y | NC_001616.1 | 1-360 | Potyviridae / Potyvirus | 2732709 |
+| Potato virus X | NC_011620.1 | 2-361 | Alphaflexiviridae / Potexvirus | 3404114 |
+
+PVX strain X3 was isolated from *Nicotiana tabacum*. Rebuild the files with `python scripts/make_pvy_pvx_demo.py` (needs network access to NCBI and `makeblastdb` on `PATH`).
+
 ----
 
 ### Tutorial

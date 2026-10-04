@@ -159,6 +159,23 @@ class AlignmentHelperTests(unittest.TestCase):
             self.assertEqual(state.check_mb_proc, 3)
             self.assertEqual(state.ver, 3)
 
+    def test_monitor_finishes_when_magicblast_exits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = AppConfig(tmp)
+            config.ensure_results_dir()
+            with open(config.magicblast_sam, "w") as handle:
+                handle.write("@HD\n")
+            state = PipelineState()
+            state.ver = 1
+
+            class Finished:
+                def poll(self):
+                    return 0
+
+            state.magicblast_process = Finished()
+            AlignmentMonitor(config, state).poll()
+            self.assertEqual(state.ver, 3)
+
 
 class ReferenceCatalogTests(unittest.TestCase):
     def test_load_indexes_accession_columns(self):
@@ -351,9 +368,12 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(state.ver, 1)
             self.assertEqual(state.name_main, "sample")
             popen.assert_called_once()
-            command = popen.call_args.args[0]
-            self.assertIn("magicblast -db ", command)
-            self.assertIn(os.path.join("Results_sample", "sample_nr.fasta"), command)
+            argv = popen.call_args.args[0]
+            self.assertEqual(argv[0], "magicblast")
+            query = argv[argv.index("-query") + 1]
+            self.assertTrue(
+                query.endswith(os.path.join("Results_sample", "sample_nr.fasta"))
+            )
             self.assertFalse(popen.call_args.kwargs.get("shell", True))
 
 
