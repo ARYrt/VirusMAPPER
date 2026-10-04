@@ -23,6 +23,23 @@ FASTQ file is composed of four lines. [1] This line includes a unique ID and inf
 
 ![Pipeline](/images/flow_chart2.png)
 
+### Code structure
+
+`python VirusMAPPER.py` is still the way to open the interface. The work that used to live in that one script is now a set of classes, each with one job:
+
+| Module | Responsibility |
+| --- | --- |
+| `virusmapper/config.py` | Install paths, filenames, coverage threshold |
+| `virusmapper/state.py` | Run flags shared across the pipeline |
+| `virusmapper/fastq.py` | FASTQ and FASTQ.GZ input |
+| `virusmapper/sequences.py` | Non-redundant read collapse |
+| `virusmapper/alignment.py` | Magic-BLAST launch, finish check, pairwise BLASTn |
+| `virusmapper/references.py` | Viral reference table |
+| `virusmapper/sam.py` | Short-SAM filter and consensus matrix |
+| `virusmapper/scaffold.py` | Scaffold decoding and terminal-`n` trimming |
+| `virusmapper/reporting.py` | Coverage plots, summary image, FASTA and TSV output |
+| `virusmapper/ui.py` | Tk windows, including the results gallery |
+| `virusmapper/workflow.py` | Order of those steps from the Process button |
 
 ### Performance
 
