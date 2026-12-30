@@ -49,8 +49,15 @@ def main(captures):
             shown.append((name, at))
             last = at
     frames = [picture("Linux", name).resize((800, 560), Image.LANCZOS) for name, _ in shown]
-    # One palette for all of them, or the colours shimmer between frames.
-    palette = frames[len(frames) // 3].quantize(200, dither=Image.Dither.NONE)
+    # One palette for all of them, or the colours shimmer between frames. The
+    # animation is counted several times over, so that the small warm colours of
+    # a face survive in a picture that is mostly blue.
+    middle = frames[len(frames) // 4]
+    scene = middle.crop((400, 110, 520, 310)).resize((480, 800), Image.NEAREST)
+    sample = Image.new("RGB", (1280, 800), middle.getpixel((300, 480)))
+    sample.paste(middle, (0, 0))
+    sample.paste(scene, (800, 0))
+    palette = sample.quantize(255, dither=Image.Dither.NONE)
     frames = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
     times = [t for _, t in shown]
     lengths = [max(20, int(1000 * (b - a))) for a, b in zip(times, times[1:])] + [1500]

@@ -220,6 +220,10 @@ class WordingTests(unittest.TestCase):
 
 
 class OpeningTests(GuiTestCase):
+    def test_starting_does_not_ask_the_network_for_a_name(self):
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("asked the network")):
+            server.Server(server.Application()).server_close()
+
     def test_it_falls_back_when_there_is_no_native_window(self):
         with mock.patch.dict(sys.modules, {"webview": None}), \
                 mock.patch.object(window.desktop, "app_browser", return_value=None), \

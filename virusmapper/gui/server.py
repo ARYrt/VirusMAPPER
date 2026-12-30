@@ -321,6 +321,12 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
         super().__init__(("127.0.0.1", port), handler)
         self.application = application
 
+    def server_bind(self):
+        # HTTPServer asks the network for this computer's name here, which can
+        # take many seconds on a Mac or with no network. Nothing uses the name.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     @property
     def url(self):
         # In the fragment, which browsers never send or log.
