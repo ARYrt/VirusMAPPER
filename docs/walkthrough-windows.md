@@ -49,7 +49,7 @@ PC". Click **More info**, then **Run anyway**. The publisher will show as
 flagged by heuristics, because malware uses the same packer. If your antivirus
 quarantines `virusmapper.exe`, that is a false positive from the packing
 method, not a detection of anything in the code. You can add an exclusion for
-the folder, or build from source instead (see `PACKAGING.md`).
+the folder, or build from source instead (see `docs/project/PACKAGING.md`).
 
 ### What to check instead of a signature
 
@@ -468,6 +468,6 @@ every output is chosen so that it cannot be mistaken for one.
 - **An empty table is not a clean bill of health.** A virus that is not in the
   catalogue cannot be reported.
 
-The derivation of the score is in `DATA_CONTRACT.md` section 4.2. The limits
+The derivation of the score is in `docs/project/DATA_CONTRACT.md` section 4.2. The limits
 above are written once, in `virusmapper/core/constraints.py`, and every output
 takes its wording from there.

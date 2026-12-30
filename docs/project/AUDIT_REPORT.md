@@ -6,7 +6,7 @@
 **Date:** 2026-12-30.
 **Read with its date in mind.** This is the audit as written before the rework. Where it says
 `master` it means the thesis version, which since 30 December 2026 is kept on the branch
-`thesis-v1.0`; `master` now holds the rework (ADR-025 in `DECISIONS.md`).
+`thesis-v1.0`; `master` now holds the rework (ADR-025 in `docs/project/DECISIONS.md`).
 **Status:** Phase 1 of 5. No code was refactored, no configuration was changed, and no branch, workflow or protection rule was created. Everything below is a finding or a proposal.
 
 A note on evidence. Every defect in section 3 cites a file and line on `dev`. Nothing in this report asserts detection accuracy, sensitivity, specificity or clinical/diagnostic validity for VirusMAPPER, because no such measurement exists in the repository and none was produced here.
@@ -49,7 +49,7 @@ The reference database and the test FASTQ files are **not in the repository on `
 | `.gitignore` | **No** — `Results/` and temp files are not excluded |
 | CI workflow | **No** — `.github/` does not exist |
 | Containerfile / environment spec | **No** |
-| `CHANGELOG.md`, `DECISIONS.md`, `MIGRATION_GUIDE.md` | **No** |
+| `docs/project/CHANGELOG.md`, `docs/project/DECISIONS.md`, `MIGRATION_GUIDE.md` | **No** |
 | CLI entry point / argument parser | **No** — the only interface is the Tk GUI |
 | Any NCBI client in the application | **No** — only the demo-builder script touches NCBI |
 | Database version / date / checksum metadata | **No** |
@@ -348,7 +348,7 @@ Research performed 2026-12-30; sources listed in section 9. Where a maintenance 
 | 27 | Structured RAG over curated ICTV/NCBI metadata for annotation lookups, every field carrying an accession |
 | 28 | LLM-drafted report narrative under strict schema validation, every claim linked to a record ID or a computed output, with confidence and uncertainty flags |
 | 29 | Anomaly triage over QC flags, as a suggestion layer only |
-| 30 | Record in `DECISIONS.md` why reinforcement learning is **not** used: adaptive query or panel prioritization under an API budget is the only plausible sequential decision problem here, and a deterministic heuristic plus a cache is the correct baseline until there is evidence it is insufficient |
+| 30 | Record in `docs/project/DECISIONS.md` why reinforcement learning is **not** used: adaptive query or panel prioritization under an API budget is the only plausible sequential decision problem here, and a deterministic heuristic plus a cache is the correct baseline until there is evidence it is insufficient |
 
 ### P4 — Verification and handoff (Phase 5)
 
@@ -357,7 +357,7 @@ Research performed 2026-12-30; sources listed in section 9. Where a maintenance 
 | 31 | Rewrite the test suite: biology-first unit tests on golden fixtures, integration tests on the shipped test files, recorded NCBI fixtures for the client |
 | 32 | Verify the edge cases the brief names: empty hits, truncated sequences, NCBI 429/503, ambiguous IUPAC bases — plus circular genomes, single-read references and non-ASCII paths |
 | 33 | CI on Windows, Linux and macOS; build and smoke-test the installers in CI |
-| 34 | `MIGRATION_GUIDE.md` from the thesis version, `CHANGELOG.md`, and an architecture diagram in the README |
+| 34 | `MIGRATION_GUIDE.md` from the thesis version, `docs/project/CHANGELOG.md`, and an architecture diagram in the README |
 
 ---
 

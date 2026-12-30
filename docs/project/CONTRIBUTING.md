@@ -3,12 +3,12 @@
 This tool is **co-maintained**. It has to stay usable and changeable by someone
 other than whoever made the last change: its author, a student who inherits it
 in the laboratory, or an assistant working with either of them. That is a
-design requirement (ADR-020 in [`DECISIONS.md`](DECISIONS.md)), and most of what
+design requirement (ADR-020 in [`docs/project/DECISIONS.md`](DECISIONS.md)), and most of what
 follows is checked by the build rather than left to memory.
 
 Work happens on `dev`; `qa` is where the bundles are built and tried; `master`
 is the release branch, and a promotion to it is a workflow that asks for a
-human approval ([`docs/release-gate.md`](docs/release-gate.md)). `master` has
+human approval ([`docs/project/release-gate.md`](release-gate.md)). `master` has
 held this rework since 30 December 2026, by its author's decision. One thing
 stays out of the repository until the group's two supervisors answer: anything
 taken from PVDP.
@@ -23,6 +23,24 @@ The installed tool uploads nothing, contacts nothing during a run and needs no
 service to work, and no change that would alter that is accepted, whatever it
 would add.
 
+## Where things are
+
+The top of the repository is what a person sees after they extract the
+download, so it stays short, and `tests/test_layout.py` fails when a new name
+appears there.
+
+- A guide for somebody who uses the program goes in `docs/`.
+- A document about the project (a plan, a record, a rule) goes in
+  `docs/project/`. A document that is set aside goes in `docs/archive/`, with a
+  note at its top that says so.
+- A picture goes in `docs/images/`, and a script makes it.
+- A file that only a test reads goes under `tests/`.
+
+GitHub's "Download ZIP" leaves out `tests/`, `scripts/`, `benchmarks/`, `site/`
+and `.github/` (the `export-ignore` lines in `.gitattributes`). **To change the
+code, use `git clone`**, which gets everything. Anything the program needs at
+run time must therefore live in `virusmapper/`, `packaging/` or `testdata/`.
+
 ---
 
 ## The rule
@@ -32,11 +50,11 @@ would add.
 | What | When | Where |
 | --- | --- | --- |
 | **Tests** | always | `tests/` |
-| **The three walkthroughs** | anything a user types or sees has changed | [`docs/walkthrough-windows.md`](docs/walkthrough-windows.md), [`docs/walkthrough-linux.md`](docs/walkthrough-linux.md), [`docs/walkthrough-macos.md`](docs/walkthrough-macos.md) |
-| **The option reference** | an option was added, removed or changed | [`docs/arguments.md`](docs/arguments.md) |
-| **A decision record** | a decision was taken or reversed | [`DECISIONS.md`](DECISIONS.md) |
-| **The changelog** | always | [`CHANGELOG.md`](CHANGELOG.md) |
-| **The README** | install, commands, outputs or status changed | [`README.md`](README.md) |
+| **The three walkthroughs** | anything a user types or sees has changed | [`docs/walkthrough-windows.md`](../walkthrough-windows.md), [`docs/walkthrough-linux.md`](../walkthrough-linux.md), [`docs/walkthrough-macos.md`](../walkthrough-macos.md) |
+| **The option reference** | an option was added, removed or changed | [`docs/arguments.md`](../arguments.md) |
+| **A decision record** | a decision was taken or reversed | [`docs/project/DECISIONS.md`](DECISIONS.md) |
+| **The changelog** | always | [`docs/project/CHANGELOG.md`](CHANGELOG.md) |
+| **The README** | install, commands, outputs or status changed | [`README.md`](../../README.md) |
 
 A fix comes with a test that names the defect. A new behaviour comes with a test
 that pins it. If a change cannot be tested, say why in the change itself.
@@ -47,7 +65,7 @@ that pins it. If a change cannot be tested, say why in the change itself.
   was one file of 1,640 lines that one person understood. An assistant can
   write a plausible replacement faster than anyone can read it, and a change
   nobody has verified is how the result-changing defects in
-  [`AUDIT_REPORT.md`](AUDIT_REPORT.md) got there. Break the change up, test each
+  [`docs/project/AUDIT_REPORT.md`](AUDIT_REPORT.md) got there. Break the change up, test each
   part, and say what was verified and how.
 - **Any performance claim without the measurement behind it.** No sensitivity,
   no specificity, no false positive rate, no limit of detection, no accuracy
@@ -128,7 +146,7 @@ On every push, on Windows, Linux and macOS:
   release, offers no
   download, takes its statements from `constraints.py`, shows commands that
   parse, and states no performance figure. The page is not deployed if these
-  fail. Its rules are in [`site/README.md`](site/README.md).
+  fail. Its rules are in [`site/README.md`](../../site/README.md).
 - The walkthrough commands, run for real: `doctor`, `db index`, and the three
   bundled samples.
 - `scripts/make_testdata.py`, compared byte for byte with what is committed.

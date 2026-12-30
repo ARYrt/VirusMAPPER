@@ -1,6 +1,6 @@
 # Does this bring value, and what is worth adding
 
-Written as an annex to [`PROPOSAL.md`](PROPOSAL.md), for the same two readers.
+Written as an annex to [`docs/project/PROPOSAL.md`](PROPOSAL.md), for the same two readers.
 
 Two questions, answered in that order: whether the tool is worth having at all,
 and what would make it worth more. Nothing here claims sensitivity, specificity
@@ -196,7 +196,7 @@ nanoviruses and bipartite begomoviruses, which is to say for a real plant virus
 catalogue.
 
 **7. A database fetcher that pins and records a version.** *Three to five days.*
-Already designed in [`NCBI_CLIENT.md`](NCBI_CLIENT.md) and not built, because
+Already designed in [`docs/project/NCBI_CLIENT.md`](NCBI_CLIENT.md) and not built, because
 this container cannot reach NCBI. Throttled, cached, API-key aware, with the
 query and the fetch date recorded in the catalogue so a rebuild is reproducible.
 The value is not convenience — `db build` already works from a manual download —

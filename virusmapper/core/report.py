@@ -117,7 +117,7 @@ def write_results_json(path, payload):
 
 
 def write_hits_jsonl(path, hits):
-    """One JSON object per retained alignment, per DATA_CONTRACT.md section 2."""
+    """One JSON object per retained alignment, per docs/project/DATA_CONTRACT.md section 2."""
 
     with open(path, "w", encoding="utf-8") as handle:
         for hit in hits:

@@ -3,14 +3,14 @@ name: Release bundles
 # Builds the portable download for each operating system and attaches it to a
 # release. There is no code-signing certificate, by decision, so every bundle
 # is unsigned and each walkthrough documents what that operating system shows
-# the user on first run. See docs/walkthrough-*.md and PACKAGING.md.
+# the user on first run. See docs/walkthrough-*.md and docs/project/PACKAGING.md.
 #
 # No release has been published yet. This runs only when it is asked to run,
 # and it marks the release as a draft. Publishing the draft is a separate human
 # step.
 #
 # master holds this file since the first promotion on 30 December 2026
-# (docs/release-gate.md), so it can be started by hand. Every bundle
+# (docs/project/release-gate.md), so it can be started by hand. Every bundle
 # carries the LICENSE and NOTICE files beside the program.
 
 on:

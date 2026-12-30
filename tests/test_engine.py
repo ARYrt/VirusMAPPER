@@ -21,10 +21,11 @@ from virusmapper.core.catalogue import Catalogue, Reference
 from virusmapper.core.flags import FlagSet
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEMO_FASTA = os.path.join(REPO, "Databases", "viral_refseqs.fasta")
-DEMO_TABLE = os.path.join(REPO, "Databases", "database_viral.tsv")
-DEMO_R1 = os.path.join(REPO, "testfile_1.fastq")
-DEMO_R2 = os.path.join(REPO, "testfile_2.fastq")
+THESIS_DEMO = os.path.join(REPO, "tests", "thesis_demo")
+DEMO_FASTA = os.path.join(THESIS_DEMO, "Databases", "viral_refseqs.fasta")
+DEMO_TABLE = os.path.join(THESIS_DEMO, "Databases", "database_viral.tsv")
+DEMO_R1 = os.path.join(THESIS_DEMO, "testfile_1.fastq")
+DEMO_R2 = os.path.join(THESIS_DEMO, "testfile_2.fastq")
 
 
 def has_blastn():

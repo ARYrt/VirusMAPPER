@@ -1,4 +1,4 @@
-"""The closed QC flag vocabulary from DATA_CONTRACT.md section 3.
+"""The closed QC flag vocabulary from docs/project/DATA_CONTRACT.md section 3.
 
 Every place the pipeline suppresses, clips or down-weights data raises a flag
 here. The audit found four stages that dropped data with no record at all, so

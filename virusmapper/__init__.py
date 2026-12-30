@@ -4,7 +4,9 @@ The command line in :mod:`virusmapper.cli` is the native interface; the desktop
 window in :mod:`virusmapper.gui` is an optional front end over the same engine.
 Both drive :func:`virusmapper.core.pipeline.run`, which imports no UI toolkit.
 
-``python VirusMAPPER.py`` still opens the window, as the thesis version did.
+The start files at the top of the folder open the window, and so does
+``python -m virusmapper gui``. The thesis version's single file,
+``VirusMAPPER.py``, is kept unchanged on the branch ``thesis-v1.0``.
 """
 
 __author__ = "Ary Rivillas"

@@ -71,7 +71,7 @@ each other and that stage keeps every different read in memory. Those two
 figures are worked out from the 1 GB measurement; the 10 GB run itself has not
 been made. On a computer with 16 GB it would probably run out of memory or
 become very slow. This is a limit of the current program and it is item 12 of
-`ROADMAP.md`.
+`docs/project/ROADMAP.md`.
 
 What appears in the folder:
 

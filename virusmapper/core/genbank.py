@@ -29,7 +29,7 @@ Four smaller defects from the original, also fixed here:
 
 Nothing here reaches the network. The GenBank file is downloaded by the user,
 or by ``virusmapper db fetch``, which is a separate step with its own throttle
-and cache. See NCBI_CLIENT.md.
+and cache. See docs/project/NCBI_CLIENT.md.
 """
 
 import re
