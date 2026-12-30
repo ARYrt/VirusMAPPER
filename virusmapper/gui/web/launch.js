@@ -7,7 +7,8 @@
 //
 // A drag that stops short rolls back and starts nothing, and a stray click only
 // shows how it moves. Enter, Space and "Start without dragging" do the same as
-// the full gesture.
+// the full gesture. While something is missing, a press on the plane calls
+// `explain`, which shows what: a control that ignores a press looks broken.
 (function () {
   "use strict";
   const NS = "http://www.w3.org/2000/svg";
@@ -172,19 +173,20 @@
     button.addEventListener("pointercancel", letGo);
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") letGo(); });
     // A press from the keyboard or a screen reader has no pointer behind it.
-    button.addEventListener("click", (event) => { if (event.detail === 0) takeOff(); });
+    button.addEventListener("click", (event) => { if (!state.ready && !state.busy && !flying) explain(); else if (event.detail === 0) takeOff(); });
     plain.addEventListener("click", takeOff);
     reason.addEventListener("click", explain);
 
     function refresh() {
       const usable = state.ready && !state.busy;
       if (!flying) {
-        button.disabled = !usable;
+        button.disabled = state.busy;
+        button.setAttribute("aria-disabled", String(!usable));
         host.classList.toggle("ready", usable); host.classList.toggle("away", state.busy);
         if (!usable) held = null;
         if (!held) { cancelAnimationFrame(frame); roll(0); }
       }
-      button.setAttribute("aria-label", usable ? "Start analysis" + (state.cargo ? " of " + state.cargo : "") : "Start analysis, not available");
+      button.setAttribute("aria-label", usable ? "Start analysis" + (state.cargo ? " of " + state.cargo : "") : "Start analysis, not ready: " + (state.busy ? "running" : state.hint));
       say();
     }
     refresh();

@@ -29,7 +29,7 @@ async function takeOff(page) {
 async function tour(page) {
   await page.click('.nav-item:has-text("New analysis")');
   await page.click("#sample-demo_divergent");
-  await page.waitForSelector("#start:not([disabled])");
+  await page.waitForSelector("#start[aria-disabled=false]");
   await takeOff(page);
   await page.waitForSelector(".loader-stage svg");
   await page.waitForSelector(".headline");
@@ -68,7 +68,7 @@ async function tour(page) {
   mark("new");
   await wait(700);
   await page.click("#sample-demo_positive");
-  await page.waitForSelector("#start:not([disabled])");
+  await page.waitForSelector("#start[aria-disabled=false]");
   mark("chosen");
   await wait(900);
   mark("launch");

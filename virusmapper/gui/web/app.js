@@ -248,7 +248,7 @@ function missing() {
   const form = app.form;
   if (!app.state.tools.blastn.available) return "BLAST+ was not found";
   if (busy()) return "Another job is running";
-  if (!form.r1) return "Choose a reads file";
+  if (!form.r1) return "First choose your reads";
   if (form.paired && !form.r2) return "Choose Reads 2, or switch to single reads";
   if (!form.database) return "Choose a database";
   if (Object.keys(form.thresholds).length && !form.accepted) return "Confirm the changed thresholds";
@@ -275,17 +275,17 @@ function viewNew() {
         const value = Number(event.target.value);
         if (event.target.value === "" || !Number.isFinite(value) || value === app.state.thresholds[key]) delete form.thresholds[key]; else form.thresholds[key] = value;
         form.accepted = false; viewNew(); } })))),
-    changed ? el("div", { style: "padding:0 16px 16px" }, el("label", { class: "callout check" }, el("input", { type: "checkbox", checked: form.accepted, onchange: (event) => { form.accepted = event.target.checked; viewNew(); } }),
+    changed ? el("div", { style: "padding:0 16px 16px" }, el("label", { class: "callout check", id: "accept-thresholds" }, el("input", { type: "checkbox", checked: form.accepted, onchange: (event) => { form.accepted = event.target.checked; viewNew(); } }),
       el("span", {}, "I understand this run will not be comparable with a default run. The change is recorded on the report."))) : null);
   frame("New analysis", "Sequencing reads in, matches against your database out. Everything stays on this computer.", [],
     el("div", { class: "stack" },
       app.state.tools.blastn.available ? null : el("div", { class: "callout error" }, "BLAST+ was not found, so no analysis can start. Install it, or use the portable download, which carries it. Then reopen this window."),
       el("section", { class: "group" }, el("h2", {}, "Reads", el("span", { class: "grow" }),
         el("div", { class: "segmented" }, [[true, "Paired"], [false, "Single"]].map(([value, label]) => el("button", { "aria-pressed": String(form.paired === value), onclick: () => { form.paired = value; viewNew(); } }, label)))),
-      el("div", { class: "card" }, readsRow("r1", form.paired ? "Reads 1" : "Reads"), form.paired ? readsRow("r2", "Reads 2") : null,
+      el("div", { class: "card", id: "reads-card" }, readsRow("r1", form.paired ? "Reads 1" : "Reads"), form.paired ? readsRow("r2", "Reads 2") : null,
         samples.length ? el("div", { class: "row" }, el("span", { class: "label" }, "Try it with"), el("div", { class: "grow", style: "display:flex;gap:18px;flex-wrap:wrap" }, samples.map((sample) => el("button", { class: "link", id: "sample-" + sample.name, title: "Simulated reads. Expected: " + sample.expected, onclick: () => useSample(sample) }, sample.name)))) : null)),
       el("section", { class: "group" }, el("h2", {}, "Database", el("span", { class: "grow" }), el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button", onclick: buildDatabase }, "Build new…")),
-        el("div", { class: "databases" }, app.state.databases.map((entry) => databaseCard(entry, true)))),
+        el("div", { class: "databases", id: "databases-card" }, app.state.databases.map((entry) => databaseCard(entry, true)))),
       details));
   $("content").scrollTop = scroll;
   readyToLaunch();
@@ -294,6 +294,23 @@ function viewNew() {
 function readyToLaunch() {
   const { r1, database } = app.form; const entry = app.state.databases.find((one) => one.path === database);
   app.launch.update({ ready: missing() === null, busy: Boolean(busy()), hint: missing() || "", cargo: r1 ? r1.name.replace(/\.gz$/i, "").replace(/\.(fastq|fq)$/i, "") + (entry ? " against " + entry.name : "") : "" });
+}
+// Pressing the plane too early leads to the part of the page that needs an answer.
+function showMissing() {
+  show("new");
+  const form = app.form;
+  if (!app.state.tools.blastn.available) return toast("BLAST+ was not found, so no analysis can start");
+  if (busy()) return toast("Wait for the job that is running");
+  const which = !form.r1 ? "r1" : form.paired && !form.r2 ? "r2" : null;
+  if (!which && form.database && $("options")) $("options").open = true;
+  const place = which ? $("reads-card") : !form.database ? $("databases-card") : $("accept-thresholds");
+  if (!place) return;
+  place.scrollIntoView({ block: "center" });
+  place.classList.remove("wanted"); void place.offsetWidth; place.classList.add("wanted");
+  const field = which ? $("choose-" + which) : place.querySelector("input, button");
+  if (field) field.focus({ preventScroll: true });
+  const sample = which === "r1" && app.state.samples.length;
+  toast(missing() + (sample ? ", or press " + app.state.samples[0].name + " to try the sample" : ""));
 }
 const startRun = attempt(async () => {
   const form = app.form;
@@ -564,6 +581,6 @@ window.addEventListener("resize", () => { clearTimeout(resizing); resizing = set
   $("engine").append(el("i"), el("span", { class: "ellipsis" }, blast.available ? (blast.version || "BLAST+").replace("blastn: ", "BLAST+ ") : "BLAST+ not found"));
   app.job = app.state.job;
   window.VMSignature.listen(() => !busy() && !["running", "result"].includes(app.view) && !$("sheet-root").firstChild ? $("content") : null);
-  app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: () => show("new") });
+  app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: showMissing });
   if (busy()) { show("running"); poll(); } else show("new");
 })();

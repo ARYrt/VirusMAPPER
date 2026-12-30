@@ -317,7 +317,8 @@ before using it on real material; see [own-database.md](own-database.md).
    runway and let go: it takes off and the analysis starts. The plane is the
    samples leaving for the sequencing laboratory; your files stay on this
    computer. A short drag starts nothing. *Start without dragging*, or Enter
-   with the plane selected, does the same.
+   with the plane selected, does the same. If something is
+   missing, the plane is grey: press it and the window shows what to choose.
 2. **While it runs**, a laboratory worker prepares, extracts, loads and reads
    samples, following the steps of the run: collapse, search, score, write. A
    tube in the rack fills for each tenth of the work. *Stop* ends the search.

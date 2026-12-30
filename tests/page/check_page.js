@@ -53,7 +53,7 @@ const [address, shots] = process.argv.slice(2);
   const run = async (sample) => {
     await page.click('.nav-item:has-text("New analysis")');
     await page.click("#sample-demo_" + sample);
-    await page.waitForSelector("#start:not([disabled])");
+    await page.waitForSelector("#start[aria-disabled=false]");
     await notice("New analysis");
     if (sample === "divergent") { await page.mouse.move(700, 640); await shot("window-new"); }
     await begin[sample]();
@@ -70,12 +70,22 @@ const [address, shots] = process.argv.slice(2);
     return page.locator("#content").innerText();
   };
 
+  const locked = async () => (await page.getAttribute("#start", "aria-disabled")) === "true";
   await page.goto(address);
   await page.waitForSelector("#start");
   assert(!page.url().includes("t="), "the token stayed in the address");
-  assert(await page.locator("#start").isDisabled(), "a run could start with nothing chosen");
+  assert(await locked(), "a run could start with nothing chosen");
   assert(await page.locator("#start-click").isHidden(), "the other way to start is offered with nothing chosen");
   assert(/sample|reads/i.test(await page.locator("#launch-reason").innerText()), "the start control does not say what is missing");
+  // A press on the plane too early says what is missing, from any view.
+  for (const from of ["New analysis", "About"]) {
+    await page.click('.nav-item:has-text("' + from + '")');
+    await page.locator("#start").click({ force: true });
+    await page.waitForSelector("#reads-card.wanted");
+    assert(/First choose your reads, or press demo_/.test(await page.locator("#toast").innerText()), "the locked plane does not say what is missing");
+    assert.strictEqual(await page.evaluate(() => document.activeElement.id), "choose-r1");
+  }
+  await shot("window-locked");
   const [about0, start0, engine0] = await Promise.all(['.nav-item:has-text("About")', "#start", "#engine"].map((one) => page.locator(one).boundingBox()));
   assert(about0.y < start0.y && start0.y < engine0.y, "the start control is not between About and BLAST+");
 
@@ -140,9 +150,9 @@ const [address, shots] = process.argv.slice(2);
   await page.click("summary:has-text('Options')");
   await page.fill("input[value='90']", "80");
   await page.keyboard.press("Tab");
-  assert(await page.locator("#start").isDisabled(), "a changed threshold did not ask for confirmation");
+  assert(await locked(), "a changed threshold did not ask for confirmation");
   await page.check(".callout input");
-  assert(await page.locator("#start").isEnabled());
+  assert(!await locked());
 
   assert.deepStrictEqual(problems, []);
   await browser.close();

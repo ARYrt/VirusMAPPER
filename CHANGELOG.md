@@ -232,7 +232,7 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
 - **A run starts by dragging a plane down its runway and letting go**, for the
   samples the laboratory sends overseas to be sequenced. A short drag or a stray
   click starts nothing, the keyboard and a plain button do the same, and with
-  something missing it is off and says what.
+  something missing a press on the plane leads to the part that needs an answer.
 - *Open folder* puts the folder in front of the window on all three systems.
 - **Start files for people who do not use a terminal**: `Start VirusMAPPER.bat`
   on Windows and `start.sh` on Linux and macOS. They install nothing, fetch

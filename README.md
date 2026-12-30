@@ -66,6 +66,7 @@ A small black window opens too. Leave it open while you work.
    comes with the program.
 2. At the bottom left, **drag the plane along the runway and let go**. That
    starts the analysis. *Start without dragging* does the same.
+   If the plane is grey, press it: the window shows what is still missing.
 3. In a few seconds you see two rows, **Potato virus Y** and **Potato virus X**.
    That is the right answer for this sample.
 

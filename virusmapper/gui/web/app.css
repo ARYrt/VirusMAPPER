@@ -187,6 +187,9 @@ tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
 .launch-pad { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 11px; overflow: hidden; background: linear-gradient(180deg, #101a35, #23407f); touch-action: none; user-select: none; }
 .launch-pad svg { display: block; width: 100%; height: auto; opacity: .38; filter: saturate(.35); transition: opacity .25s, filter .25s; }
 .launch.ready .launch-pad, .launch.flying .launch-pad { border-color: var(--accent); cursor: grab; }
+.launch:not(.ready):not(.away):not(.flying) .launch-pad { cursor: help; }
+.wanted { border-radius: 11px; animation: wanted 6s ease-out; }
+@keyframes wanted { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .launch.ready .launch-pad:active { cursor: grabbing; }
 .launch.ready svg, .launch.flying svg, .launch.away svg { opacity: 1; filter: none; }
 .launch.armed .launch-pad { border-color: var(--unal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--unal) 35%, transparent); }
