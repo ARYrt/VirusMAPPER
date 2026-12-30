@@ -316,6 +316,35 @@ class BlastTests(unittest.TestCase):
                              query_aligned="AC-GTT", subject_aligned="ACGGTT")
         self.assertEqual([p for p, _b in hit.aligned_pairs()], [5, 6, 7, 8, 9, 10])
 
+    def test_minus_strand_bases_are_expressed_on_the_reference_strand(self):
+        # BLAST reports sstart > send for a reverse hit and writes both aligned
+        # strings in the query's orientation, so sseq is the reverse complement
+        # of the reference region. Without complementing the query base, every
+        # read from the reverse strand is painted as its own complement.
+        hit = blast.BlastHit(subject_start=4, subject_end=1, multiplicity=1,
+                             query_aligned="ACGT", subject_aligned="ACGT")
+        self.assertEqual(list(hit.aligned_pairs()),
+                         [(4, "T"), (3, "G"), (2, "C"), (1, "A")])
+
+    def test_plus_strand_bases_are_left_alone(self):
+        hit = blast.BlastHit(subject_start=1, subject_end=4, multiplicity=1,
+                             query_aligned="ACGT", subject_aligned="ACGT")
+        self.assertEqual(list(hit.aligned_pairs()),
+                         [(1, "A"), (2, "C"), (3, "G"), (4, "T")])
+
+    def test_both_strands_of_one_locus_agree_on_the_consensus(self):
+        # The regression the read simulator exposed: a plus hit and the matching
+        # minus hit must vote for the same base, not for complementary bases.
+        reference = Reference("REF", "r", 4, "ACGT")
+        column = pileup.Pileup(reference)
+        column.add(blast.BlastHit(subject_start=1, subject_end=4, multiplicity=1,
+                                  query_aligned="ACGT", subject_aligned="ACGT"))
+        column.add(blast.BlastHit(subject_start=4, subject_end=1, multiplicity=1,
+                                  query_aligned="ACGT", subject_aligned="ACGT"))
+        sequence, ties = column.consensus()
+        self.assertEqual(ties, [])
+        self.assertEqual(sequence, "ACGT")
+
     def test_query_gap_yields_a_deletion_at_that_reference_base(self):
         hit = blast.BlastHit(subject_start=1, subject_end=4, multiplicity=1,
                              query_aligned="A-GT", subject_aligned="ACGT")

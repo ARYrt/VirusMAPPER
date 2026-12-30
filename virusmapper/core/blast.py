@@ -14,7 +14,7 @@ does without a second alignment pass.
 import os
 import subprocess
 
-from virusmapper.core import tools
+from virusmapper.core import seqio, tools
 
 #: Column order requested from ``-outfmt 6``; ``qseq``/``sseq`` must stay last
 #: because they are the long fields.
@@ -81,18 +81,30 @@ class BlastHit:
         insertion in the read: the query advances and the reference does not,
         which is precisely what the legacy painter got wrong by incrementing
         both counters on every character.
+
+        For a minus-strand hit BLAST reports ``sstart > send`` and writes both
+        aligned strings in the *query's* orientation, so ``sseq`` is the reverse
+        complement of the reference region. The query base must therefore be
+        complemented to be expressed on the reference strand; without that, every
+        base from a reverse-strand read is painted as its own complement, and
+        with half of a paired library on each strand the consensus disagrees
+        with the reference at roughly half of its covered positions.
         """
 
         subject = self.subject_aligned or ""
         query = self.query_aligned or ""
-        step = 1 if self.subject_start <= self.subject_end else -1
+        reverse = self.subject_start > self.subject_end
+        step = -1 if reverse else 1
         position = self.subject_start
         for index in range(min(len(subject), len(query))):
-            subject_base = subject[index]
-            query_base = query[index]
-            if subject_base == "-":
+            if subject[index] == "-":
                 # Insertion relative to the reference: no reference position.
                 continue
+            query_base = query[index]
+            if reverse and query_base != "-":
+                query_base = seqio.IUPAC_COMPLEMENT.get(
+                    query_base.upper(), query_base.upper()
+                )
             yield position, query_base
             position += step
 
