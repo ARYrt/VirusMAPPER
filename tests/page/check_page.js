@@ -104,8 +104,8 @@ const [address, shots] = process.argv.slice(2);
 
   // A database is dragged from the side panel, or clicked.
   await page.click('.nav-item:has-text("About")'); await page.click("#shelf-toggle");
-  const chosen = () => page.evaluate(() => app.form.database);
-  const forget = () => page.evaluate(() => { app.form.database = null; navigation(); });
+  const chosen = () => page.evaluate(() => app.form.slots.find(Boolean) || null);
+  const forget = () => page.evaluate(() => { app.form.slots = [null, null, null, null]; navigation(); if (app.view === "new") viewNew(); });
   const drag = async (letGo) => {
     await forget();
     const from = await page.locator(".shelf-item").first().boundingBox();
@@ -119,7 +119,25 @@ const [address, shots] = process.argv.slice(2);
   await page.locator(".shelf-item").first().click(); assert(await chosen(), "a click did not take the database");
   // A long list: a search box beside it, and only the chosen one on the analysis.
   const real = await page.evaluate(() => { const kept = app.state.databases; app.state.databases = [...kept, ...Array.from({ length: 24 }, (_x, i) => ({ ...kept[0], kind: "custom", name: "Potato set " + (i + 1), path: "/sets/" + (i + 1), built_at: "2026-11-05T10:00:00Z" }))]; navigation(); viewNew(); return kept; });
-  assert.strictEqual(await page.locator("#databases-card .database").count(), 1); assert.strictEqual(await page.locator(".shelf-item:visible").count(), 25);
+  assert.strictEqual(await page.locator("#databases-card .slot.filled").count(), 1); assert.strictEqual(await page.locator(".shelf-item:visible").count(), 25);
+  // Three slots. A drop goes into the slot under the pointer, and one database is never in two.
+  const slots = () => page.evaluate(() => app.form.slots);
+  const drop = async (name, slot) => {
+    const from = await page.locator(`.shelf-item:has(b:text-is("${name}"))`), to = page.locator(`.slot[data-slot="${slot}"]`);
+    await from.scrollIntoViewIfNeeded(); const a = await from.boundingBox(), b = await to.boundingBox();
+    await page.mouse.move(a.x + 30, a.y + 12); await page.mouse.down(); await page.mouse.move(b.x + 60, b.y + 60, { steps: 6 });
+    assert.strictEqual(await page.locator(".slot.over").getAttribute("data-slot"), String(slot)); if (slot === 1) await shot("window-slot-over"); await page.mouse.up();
+  };
+  const demoPath = (await slots())[0];
+  await drop("Potato set 2", 2); assert.deepStrictEqual(await slots(), [demoPath, null, "/sets/2", null]);
+  assert(/two databases take longer/.test(await page.locator("#slots-say").innerText())); assert.strictEqual(await page.locator(".slot").count(), 3);
+  await drop("Potato set 3", 1); await drop("Potato set 2", 0); assert.deepStrictEqual(await slots(), ["/sets/2", "/sets/3", demoPath, null]);
+  await shot("window-slots");
+  await page.locator('.shelf-item:has(b:text-is("Potato set 4"))').click(); assert.strictEqual((await slots())[3], "/sets/4"); await shot("window-slots-four");
+  await page.locator('.shelf-item:has(b:text-is("Potato set 5"))').click(); assert(/four slots are full/.test(await page.locator("#toast").innerText())); assert(!(await slots()).includes("/sets/5"));
+  await drop("Potato set 5", 0); assert.deepStrictEqual(await slots(), ["/sets/5", "/sets/3", demoPath, "/sets/4"]);
+  await page.locator(".slot-out").nth(1).click(); assert.deepStrictEqual(await slots(), ["/sets/5", null, demoPath, "/sets/4"]);
+  await forget(); await page.locator(".slot-empty").first().click(); assert.strictEqual(await page.evaluate(() => document.activeElement.id), "shelf-words");
   await shot("window-many-databases");
   await page.fill("#shelf-words", "SET 24"); assert.strictEqual(await page.locator(".shelf-item:visible").count(), 1);
   await page.locator(".shelf-item:visible").click(); assert.strictEqual(await chosen(), "/sets/24"); assert.strictEqual(await page.locator("#shelf-words").inputValue(), "SET 24");
@@ -159,6 +177,31 @@ const [address, shots] = process.argv.slice(2);
   const negative = await run("negative");
   assert(/not evidence that the sample is free of viruses/.test(negative), "an empty result reads as a clean sample");
 
+  // Three databases: three runs, a tab for each result, and one report over them.
+  const demoAt = await page.evaluate(() => app.state.databases.find((entry) => entry.kind === "demo").path);
+  const copies = fs.mkdtempSync(path.join(os.tmpdir(), "vm-slots-"));
+  for (const name of ["Potato-viruses-2025", "Lab-collection"]) {
+    const folder = path.join(copies, name); fs.cpSync(demoAt, folder, { recursive: true });
+    const card = path.join(folder, "catalogue.json"), words = JSON.parse(fs.readFileSync(card, "utf8")); Object.assign(words.metadata || words, { catalogue_id: name, catalogue_class: "custom", built_at: "2026-11-05T10:00:00Z" }); fs.writeFileSync(card, JSON.stringify(words));
+    await page.evaluate(async (file) => { app.state.databases = (await call("database-add", { path: file })).databases; }, folder);
+  }
+  await page.click('.nav-item:has-text("New analysis")'); await page.evaluate(() => { app.form.r1 = null; navigation(); });
+  await page.click("#sample-demo_positive"); await page.waitForSelector("#start[aria-disabled=false]");
+  await page.evaluate(() => { app.form.slots = [...app.form.slots.filter(Boolean), ...app.state.databases.map((entry) => entry.path).filter((one) => !app.form.slots.includes(one))].slice(0, 3); viewNew(); navigation(); });
+  assert(/against 3 databases/.test(await page.locator(".launch").innerText()));
+  await page.click("#start-click"); await page.waitForSelector(".loader-stage svg");
+  const parts = new Set(); const until = Date.now() + 90000;
+  while (!(await page.locator("#together-strip").count()) && Date.now() < until) { const under = page.locator("#toolbar .sub"); if (await under.count()) parts.add((await under.innerText().catch(() => "")).split(",")[0]); await page.waitForTimeout(40); }
+  for (const part of ["Database 1 of 3", "Database 2 of 3", "Database 3 of 3"]) assert(parts.has(part), "the running page did not say " + part + ", only " + [...parts].join("; "));
+  assert.strictEqual(await page.locator("#together-strip .segmented button").count(), 3);
+  const first = await page.evaluate(() => app.result.directory);
+  await page.locator("#together-strip .segmented button").nth(2).click(); await page.waitForFunction((one) => app.result.directory !== one, first);
+  assert.strictEqual(await page.locator('#together-strip [aria-pressed="true"]').count(), 1); assert.strictEqual(await page.locator("#rows tr").count(), 2);
+  await notice("Result"); await page.waitForTimeout(300); await shot("window-together");
+  await page.click("#open-together"); await page.waitForTimeout(300);
+  await page.evaluate(async () => { for (const entry of app.state.databases.filter((one) => one.kind !== "demo")) app.state.databases = (await call("database-forget", { path: entry.path })).databases; app.form.slots = [app.state.databases[0].path, null, null, null]; });
+  fs.rmSync(copies, { recursive: true, force: true });
+
   await page.click('.nav-item:has-text("History")');
   await page.waitForSelector(".history .row");
   const history = await page.locator(".history").innerText();
@@ -196,7 +239,7 @@ const [address, shots] = process.argv.slice(2);
   await page.fill("#history-words", "demo NEGATIVE"); assert.strictEqual(await rows(), 1, "the search");
   await page.fill("#history-words", "no such run"); await page.waitForSelector("text=No run matches");
   await page.click("#history-clear");
-  await page.selectOption("#history-kind", "TEST"); assert.strictEqual(await rows(), all, "the demo runs are tests"); await page.click("#history-clear");
+  await page.selectOption("#history-kind", "TEST"); assert.strictEqual(await rows(), all - 2, "the runs on the demo database are tests, the two on other databases are not"); await page.click("#history-clear");
   assert(await page.locator("#together").isDisabled(), "a joint report was offered over nothing");
   const ticks = page.locator(".run input[type=checkbox]");
   await ticks.nth(1).check(); await ticks.nth(2).check();
@@ -294,8 +337,8 @@ const [address, shots] = process.argv.slice(2);
   await page.check(".callout input");
   assert(!await locked());
 
-  const drum = await page.locator("#databases-card .database.is-demo").boundingBox();
-  assert(drum.height <= 110, "a database takes too much room: " + drum.height);
+  const drum = await page.locator("#databases-card .slot.is-demo").boundingBox();
+  assert(drum.height <= 150, "a database takes too much room: " + drum.height);
   await page.hover("#databases-card .is-demo .explains");
   assert(/Not a screening database/.test(await page.locator("#explain").innerText()), "the database's description is not in its tooltip");
   await shot("window-database-info");

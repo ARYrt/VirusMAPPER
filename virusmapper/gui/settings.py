@@ -9,10 +9,16 @@ DEFAULTS = {"welcomed": False, "drag_rocket": True, "drag_database": True}
 
 
 class Settings:
+    """The few choices the window remembers."""
+
     def __init__(self, home):
+        """Remember where the choices are kept."""
+
         self.file = os.path.join(home, "window.json")
 
     def read(self):
+        """The choices as they stand, with the usual value for any that is missing."""
+
         try:
             with open(self.file, encoding="utf-8") as handle:
                 stored = json.load(handle)
@@ -24,6 +30,8 @@ class Settings:
                 for name, value in DEFAULTS.items()}
 
     def change(self, chosen):
+        """Save new choices and return them all."""
+
         values = self.read()
         values.update({name: bool(value) for name, value in chosen.items() if name in DEFAULTS})
         os.makedirs(os.path.dirname(self.file), exist_ok=True)

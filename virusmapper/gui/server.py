@@ -34,7 +34,7 @@ from virusmapper.core.evidence import Thresholds
 from virusmapper.gui import desktop, runs
 from virusmapper.gui.credits import CREDITS
 from virusmapper.gui.files import OPENS, Files
-from virusmapper.gui.jobs import Runner
+from virusmapper.gui.jobs import SLOTS, Runner
 from virusmapper.gui.library import Library, NeedsImport, demo_samples
 from virusmapper.gui.settings import Settings
 
@@ -49,6 +49,8 @@ class Application:
     """Everything the page can ask for. Methods named ``api_*`` are routes."""
 
     def __init__(self, output_root=None, dialogs=None):
+        """What the page can ask for, before anything has been asked."""
+
         self.library = Library()
         self.runner = Runner(self.library)
         self.output_root = output_root or paths.default_output_root()
@@ -63,6 +65,8 @@ class Application:
     # -- state ------------------------------------------------------------
 
     def api_state(self, _query):
+        """Everything the page needs when it opens."""
+
         if self._tools is None:
             self._tools = {
                 name: {"available": tool.available, "version": tool.version}
@@ -91,16 +95,24 @@ class Application:
         }
 
     def api_settings(self, query):
+        """Save the choices made in Settings."""
+
         return self.settings.change(query)
 
     def api_storage(self, _query):
+        """How much room VirusMAPPER takes on the disk."""
+
         return storage.measure()
 
     def api_storage_open(self, _query):
+        """Show the folder that takes the room."""
+
         desktop.reveal(paths.ensure_writable(paths.data_home()))
         return {}
 
     def api_bug(self, _query):
+        """What a bug report starts with."""
+
         job = self.runner.job
         return {"template": bugreport.TEMPLATE, "email": bugreport.EMAIL,
                 "facts": bugreport.facts(
@@ -114,15 +126,21 @@ class Application:
         return {"opened": bool(webbrowser.open(address))}
 
     def api_job(self, _query):
+        """How far the running job has come."""
+
         return self.runner.snapshot()
 
     def api_bye(self, _query):
+        """The page was closed."""
+
         self.left_at = time.monotonic()
         return {}
 
     # -- choosing files ---------------------------------------------------
 
     def api_pick(self, query):
+        """Open the system's own dialog to choose files, if there is one."""
+
         if self.dialogs is None:
             return {"native": False}
         return {"native": True, "paths": self.dialogs(query["kind"], query.get("title", ""))}
@@ -178,12 +196,16 @@ class Application:
                 "mate": find_mate(path)}
 
     def api_inspect_host(self, query):
+        """Check a host database before a run uses it."""
+
         stem = hostfilter.resolve(query["path"])
         return {"path": stem, "name": os.path.basename(stem)}
 
     # -- running ----------------------------------------------------------
 
     def api_run(self, query):
+        """Start an analysis: one run for each database chosen."""
+
         for key in ("r1", "r2"):
             if query.get(key) and not os.path.isfile(query[key]):
                 raise FileNotFoundError("no such file: " + query[key])
@@ -196,48 +218,71 @@ class Application:
             for key, value in (query.get("thresholds") or {}).items()
             if key in Thresholds.DEFAULTS
         }
-        self.runner.start_run(query["r1"], query.get("r2"), query["database"], root,
+        chosen = query.get("databases") or [query["database"]]
+        if len(chosen) > SLOTS:
+            raise ValueError("choose at most %d databases" % SLOTS)
+        if len({os.path.realpath(one) for one in chosen}) < len(chosen):
+            raise ValueError("the same database was chosen twice")
+        self.runner.start_run(query["r1"], query.get("r2"), chosen, root,
                               overrides=overrides, threads=query.get("threads") or None,
                               host_db=query.get("host_db") or None)
         return self.runner.snapshot()
 
     def api_stop(self, _query):
+        """Stop the running job."""
+
         self.runner.stop()
         return self.runner.snapshot()
 
     # -- results ----------------------------------------------------------
 
     def _run_directory(self, query):
+        """The run folder asked for, refused if History does not know it."""
+
         directory = query["directory"]
         if not runs.inside(directory, runs.default_roots(self.output_root)):
             raise PermissionError("not a run folder this window knows about")
         return directory
 
     def api_history(self, _query):
+        """Every past run."""
+
         return {"runs": runs.history(runs.default_roots(self.output_root)),
                 "output_root": self.output_root}
 
     def api_result(self, query):
+        """One result, whole."""
+
         return runs.load(self._run_directory(query))
 
     def api_depth(self, query):
+        """How many reads cover each part of a reference, for the chart."""
+
         return runs.depth_profile(self._run_directory(query), query["reference"],
                                   query["length"], query.get("bins", 600))
 
     def api_text(self, query):
+        """The text report of a run."""
+
         payload = runs.load(self._run_directory(query))["payload"]
         return {"text": report.render_text_report(payload)}
 
     def api_reveal(self, query):
+        """Show the folder of a run."""
+
         desktop.reveal(self._run_directory(query))
         return {}
 
     def api_open_pdf(self, query):
+        """Open the PDF of a run, dark or on white."""
+
         desktop.open_file(runs.pdf(self._run_directory(query),
                                    "light" if query.get("print") else "dark"))
         return {}
 
     def api_consolidate(self, query):
+        """Start one report over several results."""
+
         chosen = [self._run_directory({"directory": one}) for one in query["directories"]]
         if len(chosen) < 2:
             raise ValueError("choose at least two results")
@@ -247,9 +292,11 @@ class Application:
     def api_consolidated_open(self, query):
         """The report just made, on dark or on white, or its folder."""
 
-        made = self.runner.job.result if self.runner.job else None
-        if self.runner.busy or self.runner.job is None or self.runner.job.kind != "report" \
-                or not made:
+        job = self.runner.job
+        made = job.result if job and not self.runner.busy else None
+        if made and job.kind != "report":
+            made = made.get("report")
+        if not made:
             raise ValueError("that report is no longer at hand. It is in its folder")
         if query.get("folder"):
             desktop.reveal(made["directory"])
@@ -260,12 +307,18 @@ class Application:
     # -- VirusMAPPER's own folders ----------------------------------------
 
     def api_files(self, query):
+        """What one folder of the Files page holds."""
+
         return self.files.listing(query["place"])
 
     def api_files_folders(self, query):
+        """The folders something can be moved to."""
+
         return {"folders": self.files.folders(query["room"])}
 
     def api_files_bin(self, _query):
+        """What is in the bin."""
+
         return self.files.binned()
 
     def api_files_change(self, query):
@@ -310,6 +363,8 @@ class Application:
         raise ValueError("no such search")
 
     def api_database_add(self, query):
+        """Put an existing database in the list."""
+
         try:
             entry = self.library.add(query["path"])
         except NeedsImport as error:
@@ -317,10 +372,14 @@ class Application:
         return {"added": entry, "databases": self.library.entries()}
 
     def api_database_forget(self, query):
+        """Take a database off the list. Its files stay."""
+
         self.library.forget(query["path"])
         return {"databases": self.library.entries()}
 
     def api_database_build(self, query):
+        """Build a new database from sequence files."""
+
         self.runner.start_build(query["name"], lambda progress: self.library.create(
             query["name"], query["files"], progress=progress,
             mask=bool(query.get("mask")),
@@ -344,6 +403,8 @@ class Application:
         return {"path": path, "rows": rows}
 
     def api_database_import(self, query):
+        """Take over a database in another format."""
+
         self.runner.start_build(query["name"], lambda progress: self.library.adopt(
             query["name"], query["source"], progress=progress,
             thesis_test=bool(query.get("thesis_test")),
@@ -351,6 +412,8 @@ class Application:
         return self.runner.snapshot()
 
     def api_databases(self, _query):
+        """The list of databases."""
+
         return {"databases": self.library.entries()}
 
 
@@ -387,19 +450,27 @@ def find_mate(path):
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    """Answers the page, and nobody else."""
+
     application = None
     protocol_version = "HTTP/1.1"
     server_version = "VirusMAPPER"
     sys_version = ""
 
     def log_message(self, *_args):
+        """Write no log line for each request."""
+
         pass
 
     def _trusted_host(self):
+        """True when the request was meant for this computer."""
+
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
         return host in ("127.0.0.1", "localhost")
 
     def _send(self, status, body, content_type):
+        """Send one answer, with headers that keep other sites out."""
+
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -415,9 +486,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _json(self, status, value):
+        """Send an answer as JSON."""
+
         self._send(status, json.dumps(value).encode("utf-8"), "application/json; charset=utf-8")
 
     def do_GET(self):  # noqa: N802 - the base class names it
+        """Send one file of the page."""
+
         if not self._trusted_host():
             self._json(403, {"error": "forbidden"})
             return
@@ -434,6 +509,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, handle.read(), kind)
 
     def do_POST(self):  # noqa: N802 - the base class names it
+        """Do what the page asks, if it carries the right token."""
+
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
             self.close_connection = True
@@ -463,14 +540,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    """A small web server that only this computer can reach."""
+
     daemon_threads = True
 
     def __init__(self, application, port=0):
+        """Take a free port on this computer only."""
+
         handler = type("BoundHandler", (Handler,), {"application": application})
         super().__init__(("127.0.0.1", port), handler)
         self.application = application
 
     def server_bind(self):
+        """Take the port without asking the network for a name."""
+
         # HTTPServer asks the network for this computer's name here, which can
         # take many seconds on a Mac or with no network. Nothing uses the name.
         socketserver.TCPServer.server_bind(self)
@@ -478,9 +561,13 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
     @property
     def url(self):
+        """The address of the page, with its token."""
+
         # In the fragment, which browsers never send or log.
         return "http://127.0.0.1:%d/#t=%s" % (self.server_address[1], self.application.token)
 
     def start(self):
+        """Begin to answer, in the background."""
+
         threading.Thread(target=self.serve_forever, daemon=True, name="virusmapper-http").start()
         return self

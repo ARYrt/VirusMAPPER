@@ -46,6 +46,8 @@ def bundled_testdata():
 
 
 def demo_samples():
+    """The bundled samples, with the answer that is expected of each."""
+
     root = bundled_testdata()
     if root is None:
         return []
@@ -67,6 +69,8 @@ class Library:
     """A list of database paths kept in the user's data directory."""
 
     def __init__(self, home=None):
+        """Remember where the list of databases is kept."""
+
         self.home = home or paths.data_home()
         self.file = os.path.join(self.home, "databases.json")
         self.lock = threading.RLock()
@@ -75,6 +79,8 @@ class Library:
     # -- storage ----------------------------------------------------------
 
     def _paths(self):
+        """The databases in the list, as paths."""
+
         try:
             with open(self.file, encoding="utf-8") as handle:
                 stored = json.load(handle)["databases"]
@@ -83,6 +89,8 @@ class Library:
         return [item for item in stored if isinstance(item, str)]
 
     def _save(self, items):
+        """Write the list, in one step so that it is never half written."""
+
         os.makedirs(self.home, exist_ok=True)
         temporary = self.file + ".tmp"
         with open(temporary, "w", encoding="utf-8") as handle:
@@ -131,6 +139,8 @@ class Library:
 
     @staticmethod
     def _stamp(path):
+        """Sizes and dates of the files, to notice when a database changes."""
+
         stamp = []
         if os.path.isdir(path):
             watched = [os.path.join(path, name) for name in sorted(os.listdir(path))]
@@ -143,6 +153,8 @@ class Library:
         return tuple(stamp)
 
     def _describe(self, path):
+        """Read a database and say what it holds."""
+
         if _is_catalogue(path):
             catalogue, _directory, sequences, stem = index.locate(path)
             state = ("missing" if not index.exists(stem)
@@ -171,9 +183,12 @@ class Library:
                 key: len(value) for key, value in (metadata.get("excluded") or {}).items()
             },
             "index": state,
+            "bytes": sum(size for _path, _when, size in self._stamp(path)),
         }
 
     def entries(self):
+        """Every database the window shows, sorted by name."""
+
         found = []
         demo = self.ensure_demo()
         if demo:
@@ -244,6 +259,8 @@ class Library:
                 index.build(path, force=True)
 
     def _new_folder(self, name):
+        """A free folder for a new database, from the name the person gave."""
+
         folder = re.sub(r"[^A-Za-z0-9._-]+", "-", name.strip()).strip("-.")
         if not folder:
             raise ValueError("give the database a name")
@@ -269,6 +286,8 @@ class Library:
         return self._finish(out, progress)
 
     def _finish(self, out, progress):
+        """Build the search index of a new database and add it to the list."""
+
         if progress:
             progress("building the search index")
         index.build(out, force=True)
@@ -276,10 +295,14 @@ class Library:
 
 
 def _is_catalogue(path):
+    """True when a path is in VirusMAPPER's own format."""
+
     return os.path.isdir(path) or path.endswith(".json")
 
 
 def _same(left, right):
+    """True when two files have the same content."""
+
     if os.path.getsize(left) != os.path.getsize(right):
         return False
     with open(left, "rb") as one, open(right, "rb") as two:

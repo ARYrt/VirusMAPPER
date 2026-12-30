@@ -17,6 +17,8 @@ MANIFEST = "run_manifest.json"
 
 
 def _results_file(directory):
+    """The results file of a run folder, or nothing if there is none."""
+
     for name in sorted(os.listdir(directory)):
         if name.endswith("_results.json"):
             return os.path.join(directory, name)
@@ -24,6 +26,8 @@ def _results_file(directory):
 
 
 def _read_json(path):
+    """Read one JSON file."""
+
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
 
@@ -105,6 +109,8 @@ def _keep(store, value):
 
 
 def _summary(directory):
+    """One line of History: the run, its database and its calls."""
+
     try:
         manifest = _read_json(os.path.join(directory, MANIFEST))
         results = _results_file(directory)
@@ -254,6 +260,8 @@ def depth_profile(directory, reference, length, bins=600):
 
 
 def default_roots(output_root):
+    """The folders where History looks for results."""
+
     roots = [output_root]
     if os.path.realpath(paths.default_output_root()) != os.path.realpath(output_root):
         roots.append(paths.default_output_root())

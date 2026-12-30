@@ -17,9 +17,9 @@ PACKAGE = os.path.join(REPO, "virusmapper")
 #: The first line of a docstring, without its indentation.
 LONGEST = 96
 
-#: Folders whose briefs are being written in another piece of work. Remove an
+#: Folders whose briefs are still being written. Remove an
 #: entry when its files are done; the test then holds them too.
-NOT_YET = ("gui",)
+NOT_YET = ()
 
 
 def python_files():

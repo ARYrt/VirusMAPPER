@@ -56,7 +56,11 @@ def check_name(name):
 
 
 class Files:
+    """The Files page: VirusMAPPER's own folders, and nothing outside them."""
+
     def __init__(self, library):
+        """Remember where the folders and the bin are."""
+
         self.library = library
         self.home = library.home
         self.bin = os.path.join(self.home, "bin")
@@ -65,6 +69,8 @@ class Files:
     # -- places -----------------------------------------------------------
 
     def root(self, room):
+        """The folder of one room, made if it is not there yet."""
+
         if room not in dict(ROOMS):
             raise Refused("there is no such folder here")
         folder = paths.default_output_root() if room == "results" \
@@ -110,6 +116,8 @@ class Files:
     # -- looking ----------------------------------------------------------
 
     def listing(self, place):
+        """What one folder holds, for the page to draw."""
+
         path = self.locate(place)
         if not os.path.isdir(path):
             raise Refused("that is not a folder")
@@ -155,6 +163,8 @@ class Files:
     # -- changing ---------------------------------------------------------
 
     def create(self, place, name):
+        """Make a new, empty folder."""
+
         parent = self.locate(place)
         if kind(parent) != "folder":
             raise Refused("a new folder cannot go inside a " + kind(parent))
@@ -163,6 +173,8 @@ class Files:
             os.mkdir(path)
 
     def rename(self, place, name):
+        """Give a file or folder another name."""
+
         with self.lock:
             path = self._item(place)
             name = check_name(name)
@@ -203,6 +215,8 @@ class Files:
                 self._carry(old, new)
 
     def _carry(self, old, new):
+        """Move one thing, and tell the list of databases where it went."""
+
         try:
             os.rename(old, new)
         except PermissionError as error:
@@ -241,6 +255,8 @@ class Files:
             return made
 
     def _records(self):
+        """What is in the bin, the newest first."""
+
         found = []
         if not os.path.isdir(self.bin):
             return found
@@ -256,6 +272,8 @@ class Files:
         return sorted(found, key=lambda record: record["at"], reverse=True)
 
     def binned(self):
+        """The content of the bin and how much room it takes."""
+
         records = self._records()
         for record in records:
             record["bytes"] = _size(os.path.join(self.bin, record["id"], "item"))
@@ -300,6 +318,8 @@ class Files:
 
 
 def kind(path):
+    """Say if a path is a file, a plain folder, or one the program made."""
+
     if not os.path.isdir(path):
         return "file"
     for mark, what in MARKS.items():
@@ -309,6 +329,8 @@ def kind(path):
 
 
 def _holds(path):
+    """True when a folder has a result or a database somewhere inside."""
+
     return any(name in MARKS for _folder, _inner, names in os.walk(path) for name in names)
 
 
@@ -326,6 +348,8 @@ def _being_written(path):
 
 
 def _free(parent, name):
+    """The path for a new name, refused if something has that name already."""
+
     path = os.path.join(parent, name)
     if os.path.lexists(path):
         raise Refused("there is already something called %s there. Nothing was changed" % name)
@@ -333,6 +357,8 @@ def _free(parent, name):
 
 
 def _size(path):
+    """How many bytes a file or a whole folder takes."""
+
     if not os.path.isdir(path):
         return os.lstat(path).st_size
     return sum(os.lstat(os.path.join(folder, name)).st_size

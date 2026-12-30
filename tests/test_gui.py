@@ -369,6 +369,71 @@ class RunTests(GuiTestCase):
             self.start("negative")
         self.finish(self.runner)
 
+    def several(self, number):
+        """The demo database, and copies of it at other places."""
+
+        source = os.path.dirname(self.demo)
+        copies = []
+        for index in range(number):
+            target = os.path.join(self.work, "copy%d" % index)
+            shutil.copytree(source, target)
+            copies.append(os.path.join(target, os.path.basename(self.demo)))
+        return copies
+
+    def test_two_and_four_databases_are_separate_runs_and_one_report(self):
+        application = server.Application(output_root=self.out)
+        single = pipeline.run(r1=reads("positive", 1), r2=reads("positive", 2),
+                              database=self.demo, output_root=self.out).directory
+        expected = runs.load(single)["payload"]["viruses"]
+        for number in (2, 4):
+            chosen = self.several(4)[:number]
+            application.api_run({"r1": reads("positive", 1), "r2": reads("positive", 2),
+                                 "databases": chosen, "output_root": self.out})
+            job = self.finish(application.runner)
+            self.assertEqual(job["state"], "done", job["detail"])
+            self.assertEqual((job["part"], job["parts"]), (number, number))
+            made = job["result"]["runs"]
+            self.assertEqual([run["database"] for run in made], chosen)
+            self.assertEqual(len({run["directory"] for run in made}), number)
+            for run in made:
+                # Searched alone, so the figures are those of a run started alone.
+                self.assertEqual(runs.load(run["directory"])["payload"]["viruses"], expected)
+            with open(os.path.join(job["result"]["report"]["directory"],
+                                   "consolidated.json"), encoding="utf-8") as handle:
+                self.assertEqual(len(json.load(handle)["runs"]), number)
+            with mock.patch.object(server.desktop, "open_file") as opener:
+                application.api_consolidated_open({})
+                opener.assert_called_once_with(job["result"]["report"]["pdf"])
+            for index in range(4):
+                shutil.rmtree(os.path.join(self.work, "copy%d" % index))
+
+    def test_one_database_makes_no_joint_report(self):
+        application = server.Application(output_root=self.out)
+        application.api_run({"r1": reads("negative", 1), "databases": [self.demo],
+                             "output_root": self.out})
+        job = self.finish(application.runner)
+        self.assertEqual(job["state"], "done", job["detail"])
+        self.assertEqual(len(job["result"]["runs"]), 1)
+        self.assertNotIn("report", job["result"])
+        with self.assertRaisesRegex(ValueError, "no longer at hand"):
+            application.api_consolidated_open({})
+
+    def test_the_same_database_twice_or_a_fifth_is_refused(self):
+        application = server.Application(output_root=self.out)
+        for chosen, words in (([self.demo] * 2, "twice"), (list("abcde"), "at most 4")):
+            with self.assertRaisesRegex(ValueError, words):
+                application.api_run({"r1": reads("negative", 1), "databases": chosen,
+                                     "output_root": self.out})
+
+    def test_a_second_database_that_fails_is_named_and_the_first_result_stays(self):
+        self.runner.start_run(reads("negative", 1), None,
+                              [self.demo, os.path.join(self.work, "none")], self.out)
+        job = self.finish(self.runner)
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("Database 2 of 2", job["error"])
+        self.assertIn("in History", job["error"])
+        self.assertIn("completed", [run["status"] for run in runs.history([self.out])])
+
     def test_a_stopped_run_is_recorded_as_cancelled(self):
         self.start("positive")
         self.runner.stop()
@@ -512,7 +577,8 @@ class PageTests(GuiTestCase):
         done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True,
                               encoding="utf-8", timeout=180, check=False)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        mail, together, white, single, printable, search, folder = opened
+        over_three, mail, together, white, single, printable, search, folder = opened
+        self.assertTrue(over_three.endswith("consolidated_report.pdf"), over_three)
         self.assertTrue(printable.endswith("_report_light.pdf"), printable)
         self.assertEqual(white, os.path.join(os.path.dirname(together),
                                              "consolidated_report_light.pdf"))

@@ -11,7 +11,7 @@ const MANY_DATABASES = 6;
 const NO_FILTER = { words: "", outcome: "", database: "", since: "", kind: "" };
 const app = {
   state: null, view: "new", job: null, result: null, chosen: null, picked: new Set(), filter: { ...NO_FILTER }, bug: { doing: "", happened: "" }, loader: null, timer: null,
-  form: { paired: true, r1: null, r2: null, database: null, thresholds: {}, accepted: false, threads: "", host: null, open: false },
+  form: { paired: true, r1: null, r2: null, slots: [null, null, null, null], thresholds: {}, accepted: false, threads: "", host: null, open: false },
 };
 const $ = (id) => document.getElementById(id);
 
@@ -285,7 +285,7 @@ const useSample = attempt(async (sample) => {
   app.form.paired = true;
   [app.form.r1, app.form.r2] = await Promise.all([call("inspect", { path: sample.r1 }), call("inspect", { path: sample.r2 })]);
   const demo = app.state.databases.find((entry) => entry.kind === "demo");
-  if (demo) app.form.database = demo.path;
+  if (demo) app.form.slots = [demo.path, null, null, null];
   viewNew(); navigation();
 });
 function readsRow(which, label) {
@@ -297,14 +297,48 @@ function readsRow(which, label) {
     file ? el("button", { class: "link", onclick: () => { app.form[which] = null; viewNew(); } }, "Clear") : null,
     el("button", { class: "button", id: "choose-" + which, onclick: () => chooseReads(which) }, "Choose…"));
 }
-function databaseCard(entry, selectable, extra) {
-  const chosen = selectable && app.form.database === entry.path; const broken = entry.kind === "broken";
-  return el(selectable ? "label" : "div", { class: "database is-" + entry.kind + (chosen ? " chosen" : "") },
-    el("span", { class: "lid" }, { demo: "To try it out", thesis_test: "Thesis test", custom: "Yours", broken: "Not readable" }[entry.kind] || "Older format"),
-    selectable ? el("input", { type: "radio", name: "database", checked: chosen, disabled: broken, onchange: () => { app.form.database = entry.path; viewNew(); navigation(); } }) : null,
-    el("div", { class: "body" }, el("h3", {}, el("span", {}, entry.name), broken ? null : info(entry.name, aboutDatabase(entry))),
-      broken ? el("p", { class: "problem small" }, "Cannot be read: " + entry.note)
-        : el("p", { class: "facts num" }, plural(entry.records, "sequence") + ", " + count(entry.bases) + " bases"), extra));
+const DATABASE_KINDS = { demo: "Demo", thesis_test: "Thesis test", custom: "Yours", broken: "Not readable" };
+const kindPill = (entry) => el("span", { class: "pill is-" + entry.kind }, DATABASE_KINDS[entry.kind] || "Older format");
+// What it is called, when it was made and how much is in it. The rest is in the "i".
+function databaseBody(entry) {
+  if (entry.kind === "broken") return [el("h3", {}, entry.name), el("p", { class: "problem small" }, "Cannot be read: " + entry.note)];
+  return [el("div", { class: "disk" }, icon("database", 34), el("div", {}, el("h3", {}, el("span", {}, entry.name), info(entry.name, aboutDatabase(entry))), el("p", { class: "quiet small" }, databaseDate(entry)))),
+    el("p", { class: "facts num" }, [plural(entry.records, "sequence"), count(entry.bases) + " bases", bytes(entry.bytes)].map((one) => el("span", {}, one)))];
+}
+function databaseCard(entry, extra) {
+  return el("div", { class: "database is-" + entry.kind }, el("div", { class: "slot-head" }, kindPill(entry)), databaseBody(entry), extra);
+}
+// An analysis has up to four slots. Every filled one is a run of its own.
+const inSlots = () => app.form.slots.filter(Boolean);
+const databaseAt = (path) => app.state.databases.find((entry) => entry.path === path);
+function fillSlot(path, at = -1) {
+  const slots = app.form.slots, before = slots.indexOf(path);
+  if (at < 0) at = before >= 0 ? before : slots.indexOf(null);
+  if (at < 0) return -1;
+  // Already in another slot: the two change places.
+  if (before >= 0) slots[before] = slots[at];
+  slots[at] = path;
+  return at;
+}
+function emptySlot(path) { const at = app.form.slots.indexOf(path); if (at >= 0) app.form.slots[at] = null; }
+function databaseSlot(path, at) {
+  const entry = path && databaseAt(path), number = at + 1;
+  const open = () => { app.shelf = true; navigation(); const first = $("shelf-words") || document.querySelector(".shelf-item"); if (first) first.focus(); toast("Choose one from the list under Databases"); };
+  // The fourth is offered when the first three are taken.
+  if (at === 3 && !entry && inSlots().length < 3) return null;
+  return el("div", { class: "slot" + (entry ? " filled is-" + entry.kind : ""), "data-slot": String(at) },
+    entry ? [el("div", { class: "slot-head" }, el("i", { "aria-hidden": "true" }), "Slot " + number, kindPill(entry),
+      el("button", { class: "slot-out", type: "button", title: "Take it out", "aria-label": "Take " + entry.name + " out of slot " + number, onclick: () => { emptySlot(path); viewNew(); navigation(); } }, "×")), databaseBody(entry)]
+      : el("button", { class: "slot-empty", type: "button", "aria-label": "Slot " + number + ", empty. Choose a database", onclick: open }, el("i", { "aria-hidden": "true" }, "+"),
+        el("b", {}, at === 3 ? "One more" : app.state.settings.drag_database ? "Drag a database here" : "Choose a database"), el("span", {}, app.state.settings.drag_database ? at === 3 ? "drag or click" : "or click to choose" : "from the list under Databases")));
+}
+// The order of the work, drawn from the slots that are filled.
+function slotsSay() {
+  const many = inSlots().length, arrow = () => el("span", { class: "arrow", "aria-hidden": "true" }, "→");
+  if (many < 2) return [el("p", { class: "quiet small" }, "One database is enough. With more, each is searched on its own, and one report puts the results side by side.")];
+  const chips = app.form.slots.flatMap((path, at) => path ? [el("span", { class: "chip" }, "Slot " + (at + 1))] : []);
+  return [el("p", { class: "order" }, "Your reads", arrow(), "one search for each database", chips, arrow(), "one report, side by side"),
+    el("p", { class: "quiet small" }, "The searches run one after the other, so " + ["", "", "two", "three", "four"][many] + " databases take longer than one. Each result belongs to its own database.")];
 }
 function aboutDatabase(entry) {
   const sentences = [entry.description, entry.kind === "custom" && entry.description ? null : entry.note, entry.genera ? plural(entry.genera, "genus", "genera") : null,
@@ -317,7 +351,7 @@ function missing() {
   if (busy()) return "Another job is running";
   if (!form.r1) return "First choose your reads";
   if (form.paired && !form.r2) return "Choose Reads 2, or switch to single reads";
-  if (!form.database) return "Choose a database";
+  if (!inSlots().length) return "Choose a database";
   if (Object.keys(form.thresholds).length && !form.accepted) return "Confirm the changed thresholds";
   return null;
 }
@@ -344,9 +378,6 @@ function viewNew() {
         form.accepted = false; viewNew(); } })))),
     changed ? el("div", { style: "padding:0 16px 16px" }, el("label", { class: "callout check", id: "accept-thresholds" }, el("input", { type: "checkbox", checked: form.accepted, onchange: (event) => { form.accepted = event.target.checked; viewNew(); } }),
       el("span", {}, "I understand this run will not be comparable with a default run. The change is recorded on the report."))) : null);
-  // A long list lives in the side panel; here only the chosen one is shown.
-  const many = app.state.databases.filter((entry) => entry.kind !== "broken").length > MANY_DATABASES;
-  const onAnalysis = many ? app.state.databases.filter((entry) => entry.path === form.database) : app.state.databases;
   frame("New analysis", "Sequencing reads in, matches against your database out. Everything stays on this computer.", [],
     el("div", { class: "stack" },
       app.state.tools.blastn.available ? null : el("div", { class: "callout error" }, "BLAST+ was not found, so no analysis can start. Install it, or use the portable download, which carries it. Then reopen this window."),
@@ -354,18 +385,17 @@ function viewNew() {
         el("div", { class: "segmented" }, [[true, "Paired"], [false, "Single"]].map(([value, label]) => el("button", { "aria-pressed": String(form.paired === value), onclick: () => { form.paired = value; viewNew(); } }, label)))),
       el("div", { class: "card", id: "reads-card" }, readsRow("r1", form.paired ? "Reads 1" : "Reads"), form.paired ? readsRow("r2", "Reads 2") : null,
         samples.length ? el("div", { class: "row" }, el("span", { class: "label" }, "Try it with"), el("div", { class: "grow", style: "display:flex;gap:18px;flex-wrap:wrap" }, samples.map((sample) => el("button", { class: "link", id: "sample-" + sample.name, title: "Simulated reads. Expected: " + sample.expected, onclick: () => useSample(sample) }, sample.name)))) : null)),
-      el("section", { class: "group", id: "databases-section" }, el("h2", {}, "Database", el("span", { class: "grow" }), el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button", onclick: buildDatabase }, "Build new…")),
-        el("div", { class: "databases", id: "databases-card" }, onAnalysis.map((entry) => databaseCard(entry, true)),
-          many ? el("p", { class: "quiet small", id: "more-databases" }, form.database ? "" : "No database chosen. ", app.state.settings.drag_database ? "Drag one here from the list, or click it there. " : "Click one in the list. ",
-            el("button", { class: "link", onclick: () => { app.shelf = true; navigation(); $("shelf-words").focus(); } }, "Show the " + app.state.databases.length + " databases")) : null)),
+      el("section", { class: "group", id: "databases-section" }, el("h2", {}, el("span", {}, "Database", inSlots().length > 1 ? el("small", { id: "slots-count" }, inSlots().length + " databases, searched one after the other") : null), el("span", { class: "grow" }), el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button", onclick: buildDatabase }, "Build new…")),
+        el("div", { class: "slots" + (inSlots().length > 2 ? " four" : ""), id: "databases-card" }, form.slots.map(databaseSlot)),
+        el("div", { id: "slots-say" }, slotsSay())),
       details));
   $("content").scrollTop = scroll;
   readyToLaunch();
 }
 // The start control is in the side panel, so it is there from every view.
 function readyToLaunch() {
-  const { r1, database } = app.form; const entry = app.state.databases.find((one) => one.path === database);
-  app.launch.update({ playful: app.state.settings.drag_rocket, ready: missing() === null, busy: Boolean(busy()), hint: missing() || "", cargo: r1 ? r1.name.replace(/\.gz$/i, "").replace(/\.(fastq|fq)$/i, "") + (entry ? " against " + entry.name : "") : "" });
+  const { r1 } = app.form, chosen = inSlots(), entry = chosen.length === 1 && databaseAt(chosen[0]), against = chosen.length > 1 ? chosen.length + " databases" : entry ? entry.name : "";
+  app.launch.update({ playful: app.state.settings.drag_rocket, ready: missing() === null, busy: Boolean(busy()), hint: missing() || "", cargo: r1 ? r1.name.replace(/\.gz$/i, "").replace(/\.(fastq|fq)$/i, "") + (against ? " against " + against : "") : "" });
 }
 // Pressing the rocket too early leads to the part of the page that needs an answer.
 function showMissing() {
@@ -374,8 +404,8 @@ function showMissing() {
   if (!app.state.tools.blastn.available) return toast("BLAST+ was not found, so no analysis can start");
   if (busy()) return toast("Wait for the job that is running");
   const which = !form.r1 ? "r1" : form.paired && !form.r2 ? "r2" : null;
-  if (!which && form.database && $("options")) $("options").open = true;
-  const place = which ? $("reads-card") : !form.database ? $("databases-card") : $("accept-thresholds");
+  if (!which && inSlots().length && $("options")) $("options").open = true;
+  const place = which ? $("reads-card") : !inSlots().length ? $("databases-card") : $("accept-thresholds");
   if (!place) return;
   place.scrollIntoView({ block: "center" });
   place.classList.remove("wanted"); void place.offsetWidth; place.classList.add("wanted");
@@ -386,7 +416,7 @@ function showMissing() {
 }
 const startRun = attempt(async () => {
   const form = app.form;
-  app.job = await call("run", { r1: form.r1.path, r2: form.paired ? form.r2.path : null, database: form.database, output_root: app.state.output_root, thresholds: form.thresholds, threads: Number(form.threads) || null, host_db: form.host ? form.host.path : null });
+  app.job = await call("run", { r1: form.r1.path, r2: form.paired ? form.r2.path : null, databases: inSlots(), output_root: app.state.output_root, thresholds: form.thresholds, threads: Number(form.threads) || null, host_db: form.host ? form.host.path : null });
   show("running"); poll();
 });
 
@@ -400,11 +430,19 @@ function stepText(step) {
   if (step.name === "score" && c.references !== undefined) return c.references ? "Reference " + c.scored + " of " + c.references : "Nothing aligned, nothing to score";
   return step.done ? "Done" : "";
 }
+// Several databases are several runs. The page says which one it is at.
+function partOf(job) {
+  if (!(job.parts > 1)) return "";
+  if (job.joining) return "Putting the " + job.parts + " results in one report";
+  const entry = databaseAt(job.database);
+  return "Database " + job.part + " of " + job.parts + (entry ? ", " + entry.name : "");
+}
 function viewRunning() {
   if (!app.job || app.job.kind !== "run") return app.job ? viewBuilding() : show("new");
   const stage = el("div");
-  frame(app.job.title, "", [el("span", { class: "quiet num", id: "clock" }), el("button", { class: "button", id: "stop", onclick: attempt(async () => { app.job = await call("stop"); updateRunning(); }) }, "Stop")],
-    el("div", { class: "running" }, el("div", { class: "card loader-stage" }, stage), el("div", { class: "card steps", id: "steps" }), el("p", { class: "quiet small", style: "text-align:center" }, "The rack has ten tubes. A tube fills only when that much of the work is done.")));
+  app.part = app.job.part;
+  frame(app.job.title, partOf(app.job), [el("span", { class: "quiet num", id: "clock" }), el("button", { class: "button", id: "stop", onclick: attempt(async () => { app.job = await call("stop"); updateRunning(); }) }, "Stop")],
+    el("div", { class: "running" }, el("div", { class: "card loader-stage" }, stage), el("div", { class: "card steps", id: "steps" }), el("p", { class: "quiet small", style: "text-align:center" }, "The rack has ten tubes. A tube fills only when that much of the work is done." + (app.job.parts > 1 ? " It starts again for each database." : ""))));
   app.loader = window.VMLoader ? window.VMLoader.mount(stage, {}) : null;
   updateRunning();
 }
@@ -418,6 +456,8 @@ function updateRunning() {
   if (app.view !== "running" || !job) return;
   if ($("clock")) $("clock").textContent = duration(job.seconds);
   if (job.kind !== "run") { if ($("build-message") && job.message) $("build-message").textContent = job.message[0].toUpperCase() + job.message.slice(1); return; }
+  if (app.part !== job.part && job.state === "running") return viewRunning();
+  const line = $("toolbar").querySelector(".sub"); if (line) line.textContent = partOf(job);
   if ($("stop")) { $("stop").disabled = job.stopping || job.state !== "running"; $("stop").textContent = job.stopping ? "Stopping…" : "Stop"; }
   $("steps").replaceChildren(...job.stages.map((step) => el("div", { class: "step" + (step.done ? " done" : step.seconds !== null ? " now" : "") }, el("b", {}, el("i"), STEPS[step.name]), el("span", { class: "num" }, stepText(step)))));
   if (app.loader && job.state === "running") {
@@ -440,12 +480,12 @@ async function finished(job) {
   const watching = app.view === "running";
   if (watching && app.loader) await (job.state === "done" ? app.loader.finish() : app.loader.fail());
   const still = watching && app.view === "running";
-  if (job.state === "stopped") { toast(job.kind === "report" ? "Stopped. No report was written." : "Stopped. The partial run and its manifest are kept in History."); if (still) show("new"); }
+  if (job.state === "stopped") { toast(job.kind === "report" ? "Stopped. No report was written." : "Stopped. The partial run and its manifest are kept in History" + (job.part > 1 ? ", with the results already finished." : ".")); if (still) show("new"); }
   else if (job.state === "failed") {
     if (still) frame("This did not finish", job.title, [el("button", { class: "button", id: "report-this", onclick: reportBug }, "Report a bug"), el("button", { class: "button primary", onclick: () => show("new") }, "Back")], el("div", { class: "running" }, el("div", { class: "callout error selectable" }, job.error), el("details", { class: "card" }, el("summary", {}, "Technical details"), el("pre", { class: "mono selectable", style: "padding:0 16px 14px;white-space:pre-wrap;margin:0" }, job.detail || ""))));
     else toast(job.error);
   } else if (job.kind === "build") {
-    app.state.databases = (await call("databases")).databases; app.form.database = job.result.database.path;
+    app.state.databases = (await call("databases")).databases; fillSlot(job.result.database.path);
     toast(job.title + " is ready"); if (still) show("databases");
   } else if (job.kind === "report") {
     app.picked.clear(); if (still) show("history");
@@ -456,6 +496,7 @@ async function finished(job) {
         el("button", { class: "button primary", id: "open-consolidated", onclick: attempt(() => call("consolidated-open", {})) }, "Open PDF"));
     });
   } else {
+    app.together = job.result.runs.length > 1 ? job.result.runs : null;
     await openRun(job.result.directory, still);
     if (!still) toast(job.title + " has finished");
   }
@@ -478,6 +519,7 @@ function viewResult() {
     el("button", { class: "button", id: "print-pdf", title: "The same report on white pages, which uses less ink", onclick: attempt(() => call("open-pdf", { directory: run.directory, print: true })) }, "Open PDF printable version"),
     el("button", { class: "button", onclick: attempt(() => call("reveal", { directory: run.directory })) }, "Open folder")];
   frame(data.run.sample, count(data.run.total_reads) + " reads against " + kind + ", " + when(run.finished_at), more, el("div", { class: "results" },
+    togetherStrip(run.directory),
     el("p", { class: "headline" }, headline(records)),
     run.overridden.length ? el("div", { class: "callout" }, "Not comparable with a default run. Changed: " + run.overridden.map((o) => (THRESHOLDS[o.name] || [o.name])[0] + " " + o.value + " (default " + o.default + ")").join("; ") + ".") : null,
     records.length ? [el("div", { class: "card table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, ["Match", "Call", "Identity", "Flags"].map((t) => el("th", { scope: "col" }, t)), ["Reads", "Breadth", "Median depth"].map((t) => el("th", { class: "right", scope: "col" }, t)))),
@@ -490,6 +532,16 @@ function viewResult() {
       el("details", { style: "border-top:1px solid var(--line-soft)" }, el("summary", {}, "Files and versions"), el("div", { class: "files selectable" }, el("div", {}, el("span", { class: "quiet" }, run.directory)),
         run.files.map((f) => el("div", {}, el("span", {}, f.name), el("span", { class: "quiet num" }, bytes(f.bytes)))), run.tools.map((t) => el("div", {}, el("span", {}, t.name), el("span", { class: "quiet" }, t.version))))))));
   if (records.length) detail(records.find((r) => r.reference === app.chosen) || records[0]);
+}
+// The results of one analysis over several databases, one tab for each.
+function togetherStrip(directory) {
+  const runs = app.together;
+  if (!runs || !runs.some((run) => run.directory === directory)) return null;
+  return el("div", { class: "card row together", id: "together-strip" },
+    el("div", { class: "segmented", role: "group", "aria-label": "Database" }, runs.map((run, at) => el("button", { "aria-pressed": String(run.directory === directory), onclick: () => openRun(run.directory) }, (at + 1) + ". " + (databaseAt(run.database) || { name: "Database" }).name))),
+    el("button", { class: "button", id: "print-together", title: "White pages, which use less ink", onclick: attempt(() => call("consolidated-open", { print: true })) }, "Printable version"),
+    el("button", { class: "button primary", id: "open-together", onclick: attempt(() => call("consolidated-open", {})) }, "Open the report on all " + runs.length),
+    el("p", { class: "quiet small" }, "Each database was searched on its own. A match missing from one result may simply not be in that database."));
 }
 function resultRow(record) {
   const choose = () => { app.chosen = record.reference; for (const row of $("rows").children) row.setAttribute("aria-selected", String(row.dataset.reference === record.reference)); detail(record); };
@@ -640,7 +692,7 @@ const addDatabase = attempt(async () => {
   if (!paths) return;
   const reply = await call("database-add", { path: paths[0] });
   if (reply.needs_import) return importDatabase(reply.needs_import);
-  app.state.databases = reply.databases; app.form.database = reply.added.path; toast(reply.added.name + " added"); show(app.view);
+  app.state.databases = reply.databases; const at = fillSlot(reply.added.path); toast(reply.added.name + (at < 0 ? " added to the list. The four slots are full" : " added")); show(app.view);
 });
 const TEXT_FIELD = (heading, hint, attributes) => { const input = el("input", { type: "text", ...attributes }); return [input, el("label", { class: "field" }, el("span", {}, heading), input, hint ? el("span", { class: "quiet small", style: "font-weight:400" }, hint) : null)]; };
 async function importDatabase(source) {
@@ -722,9 +774,9 @@ const buildDatabase = attempt(async () => {
 function viewDatabases() {
   const thesis = app.state.databases.some((entry) => entry.kind === "thesis_test");
   frame("Databases", "A search can only find what its database holds.", [el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button primary", onclick: buildDatabase }, "Build new…")], el("div", { class: "stack" },
-    el("div", { class: "databases" }, app.state.databases.map((entry) => databaseCard(entry, false,
-      el("div", { class: "database-does" }, entry.kind === "broken" ? null : el("button", { class: "link", onclick: () => { app.form.database = entry.path; show("new"); } }, "Use for an analysis"),
-        entry.kind === "demo" ? null : el("button", { class: "link", title: "The files stay where they are", onclick: attempt(async () => { app.state.databases = (await call("database-forget", { path: entry.path })).databases; if (app.form.database === entry.path) app.form.database = null; viewDatabases(); }) }, "Remove from list"))))),
+    el("div", { class: "databases" }, app.state.databases.map((entry) => databaseCard(entry,
+      el("div", { class: "database-does" }, entry.kind === "broken" ? null : el("button", { class: "link", onclick: () => takeDatabase(entry) }, "Use for an analysis"),
+        entry.kind === "demo" ? null : el("button", { class: "link", title: "The files stay where they are", onclick: attempt(async () => { app.state.databases = (await call("database-forget", { path: entry.path })).databases; emptySlot(entry.path); viewDatabases(); }) }, "Remove from list"))))),
     thesis ? null : el("div", { class: "callout info" }, el("b", {}, "The April 2020 thesis test database is not included. "), "It holds 37,019 sequences and 112.5 million bases, and was built for the university thesis and tested against real laboratory sequencing outputs. How it was curated is not recorded. If you have a copy, use Add existing and choose its .nin file.")));
 }
 function viewAbout() {
