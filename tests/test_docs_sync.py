@@ -371,8 +371,9 @@ class DecisionRecordTests(DocTestCase):
     def test_the_hosted_service_is_withdrawn_and_not_left_as_an_option(self):
         withdrawn = read(os.path.join(REPO, "HOSTED_SERVICE.md"))
         self.assertLess(len(withdrawn.split("\n")), 30, "HOSTED_SERVICE.md is a notice, not a plan")
+        notice = " ".join(withdrawn.split())
         for needle in ("Withdrawn", "Nothing in it was ever built", "LAB_CLOUD.md", "ADR-024"):
-            self.assertMentions(withdrawn, needle, "HOSTED_SERVICE.md")
+            self.assertMentions(notice, needle, "HOSTED_SERVICE.md")
         # The address and the trial on a personal account are named only where
         # the record says they were dropped.
         for name in ("README.md", "PROPOSAL.md", "LAB_CLOUD.md", "ROADMAP.md", "CONTRIBUTING.md",
