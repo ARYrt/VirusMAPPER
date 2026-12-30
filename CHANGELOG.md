@@ -107,9 +107,19 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   click starts nothing, the keyboard and a plain button do the same, and with
   something missing it is off and says what.
 - *Open folder* puts the folder in front of the window on all three systems.
+- **Start files for people who do not use a terminal**: `Start VirusMAPPER.bat`
+  on Windows and `start.sh` on Linux and macOS. They install nothing, fetch
+  BLAST+ from NCBI once if the computer has none, and open the window. The
+  README now begins with them, and the reference follows as a second part.
+- The university's institutional green, #94B43B, as an accent. No call is ever
+  shown in green, which would read as "healthy".
 - A new icon, a plant whose bloom is a virus particle, in green. Drawn for this
   tool; it uses no emblem of the university.
 - About shows how a run works, as a diagram of this tool's own steps.
+- In History, tick several results and make one report of them. Each result has
+  *Open PDF report*.
+- Building a first database starts from a ready-made NCBI search, opened in your
+  own browser, with the steps to follow there. The program fetches nothing.
 - The run history, with the calls, identity range and flags of each run.
 - The credits, the group and the funding of the thesis version, in About.
 - `gui` takes `--mode` and `--port`. The portable download carries

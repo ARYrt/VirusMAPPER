@@ -30,6 +30,19 @@ def reveal(folder):
         _show_on_linux(folder)
 
 
+def open_file(path):
+    """Open a file this program wrote in whatever the person reads it with."""
+
+    system = platform.system()
+    if system == "Windows":
+        os.startfile(path)  # noqa: S606 - a file this program created
+        return
+    opener = "open" if system == "Darwin" else shutil.which("xdg-open")
+    if opener is None:
+        raise RuntimeError("nothing here opens a PDF. The file is " + path)
+    subprocess.Popen([opener, path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def _show_on_linux(folder):
     # The time in this name is what a window manager compares with the last
     # click to decide whether a new window was asked for. X counts it in

@@ -207,6 +207,21 @@ class ReadmeTests(DocTestCase):
         self.assertMentions(head.lower(), "not a diagnostic", "the top of the README")
         self.assertMentions(head, "EPPO PM 7/151", "the top of the README")
 
+    def test_the_first_part_is_for_somebody_who_uses_the_window(self):
+        """Three systems, a first result, and the start files it tells them to use."""
+
+        first = self.text.split("\n# In detail", 1)[0]
+        for needle in ("### Windows", "### Linux", "### macOS", "### Your first result",
+                       "demo_positive", "site/media/first-run.gif", "sh start.sh",
+                       "**Start VirusMAPPER**"):
+            self.assertMentions(first, needle, "the first part of the README")
+        self.assertOmits(first, "--r1", "the first part of the README")
+        for name in ("start.sh", "Start VirusMAPPER.bat", "packaging/start.py"):
+            self.assertTrue(os.path.isfile(os.path.join(REPO, name)), name)
+        with open(os.path.join(REPO, "Start VirusMAPPER.bat"), "rb") as handle:
+            script = handle.read()
+        self.assertEqual(script.count(b"\n"), script.count(b"\r\n"))
+
     def test_it_excludes_performance_claims_explicitly(self):
         for term in ("sensitivity", "false positive rate", "limit of detection"):
             self.assertMentions(self.flat.lower(), term, "the README")

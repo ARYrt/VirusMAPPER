@@ -113,6 +113,16 @@ jobs:
               --db testdata/catalogue --out "${RUNNER_TEMP}/vm"
           done
 
+      # What the README's first part asks a beginner to do, with BLAST+
+      # downloaded as it would be on a computer that has none.
+      - name: The start file for Windows
+        if: runner.os == 'Windows' && matrix.python == '3.13'
+        shell: cmd
+        run: call "Start VirusMAPPER.bat" --check --fetch
+      - name: The start file for Linux and macOS
+        if: runner.os != 'Windows' && matrix.python == '3.13'
+        run: sh start.sh --check --fetch
+
       # The bundled test files are generated. If the generator and the
       # committed bytes disagree, one of the two is stale.
       - name: The bundled test data is reproducible

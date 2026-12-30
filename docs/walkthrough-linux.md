@@ -10,6 +10,11 @@ sent anywhere. No internet connection is needed after the download.
 > positive rate or limit of detection is stated for it, because none has been
 > measured.
 
+> **Only want the window?** No release has been published yet, so the short way
+> is the one in the [README](../README.md#start-here): download the ZIP and
+> type `sh start.sh` in the unpacked folder. This page is the
+> longer way, for the packaged download and the command line.
+
 About ten minutes, most of it reading.
 
 ---
@@ -237,8 +242,12 @@ before using it on real material; see [own-database.md](own-database.md).
    and what each flag means. *Below species level* means the reads are evidence
    for the genus, not for the species named.
 4. **History** keeps every run, including runs made from the command line in
-   the same results folder. **Databases** adds or builds a catalogue.
-   **About** has the credits.
+   the same results folder. Tick two or more and press *One report of…* for a
+   single PDF and table over all of them. *Open PDF report* on a result opens
+   that run's own.
+5. **Databases** adds or builds a catalogue. For a first one, *Build new* has
+   ready-made NCBI searches that open in your browser, and the steps from there.
+6. **About** shows how a run works, as a diagram, and has the credits.
 
 The notice at the foot of the window never goes away: every record needs an
 independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the

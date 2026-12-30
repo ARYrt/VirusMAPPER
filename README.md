@@ -1,6 +1,98 @@
 # VirusMAPPER
 
+**Find out which known plant viruses the reads from your sequencer match. On your own computer, offline.**
+
 ![The command line reporting two matching references in one bundled sample and a weak, distant match in another, then the same engine in the window on Windows, Linux and macOS: a run being started, the laboratory animation, a weak result with its identity and flags, and the databases](site/media/teaser.gif)
+
+> **Screening, not a diagnostic.** VirusMAPPER says that reads match a
+> reference. It does not say that a plant is infected. Confirm every result with
+> an independent targeted assay, as EPPO PM 7/151 asks.
+> [What it can and cannot tell you](#scope-and-disclaimer).
+
+## Start here
+
+You need no commands and no account. Three steps: get it, open it, try the
+sample that comes with it. The first start downloads one free program, BLAST+,
+from NCBI. After that it works without internet.
+
+### Windows
+
+1. Install **Python** from [python.org/downloads](https://www.python.org/downloads/).
+   In its first window, tick **Add python.exe to PATH**.
+2. On this page press the green **Code** button, then **Download ZIP**.
+3. Right-click the ZIP and choose **Extract All**.
+4. Open the new folder and double-click **Start VirusMAPPER**.
+   If a blue box says *Windows protected your PC*, press **More info**, then
+   **Run anyway**. It appears because the file is not signed.
+
+### Linux
+
+1. Python is already there on Linux Mint and Ubuntu.
+2. On this page press the green **Code** button, then **Download ZIP**.
+3. Right-click the ZIP and choose **Extract Here**.
+4. Open the new folder, right-click an empty spot, choose **Open in Terminal**,
+   type this and press Enter:
+
+   ```sh
+   sh start.sh
+   ```
+
+### macOS
+
+1. Install **Python** from [python.org/downloads](https://www.python.org/downloads/).
+2. On this page press the green **Code** button, then **Download ZIP**. If it
+   does not unpack by itself, double-click it.
+3. Open **Terminal**. Type `cd`, a space, drag the new folder onto the
+   Terminal window and press Enter.
+4. Type this and press Enter:
+
+   ```sh
+   sh start.sh
+   ```
+
+| Windows | Linux | macOS |
+| --- | --- | --- |
+| ![A result in the window on Windows](site/media/interface-windows.png) | ![A result in the window on Linux](site/media/interface-linux.png) | ![A result in the window on macOS](site/media/interface-macos.png) |
+
+A small black window opens too. Leave it open while you work.
+
+### Your first result
+
+![Choosing the bundled sample, dragging the plane to start, and the result: two references matched](site/media/first-run.gif)
+
+1. Beside **Try it with**, press **demo_positive**. It is a made-up sample that
+   comes with the program.
+2. At the bottom left, **drag the plane along the runway and let go**. That
+   starts the analysis. *Start without dragging* does the same.
+3. In a few seconds you see two rows, **Potato virus Y** and **Potato virus X**.
+   That is the right answer for this sample.
+
+Then try **demo_divergent**. It gives a *Weak signal*: the reads resemble Potato
+virus Y but are too different to be called that species, and the window says so.
+
+**Read each row as a whole:** the call, the identity and the flags together.
+
+### Your own samples
+
+1. Press **Choose…** for *Reads 1* and *Reads 2* and pick your FASTQ files.
+   `.gz` files are fine.
+2. Under **Database**, press **Build new…**. The database that comes with the
+   program has five potato viruses and is only for trying it out. The window
+   shows how to get sequences from NCBI.
+3. Drag the plane. Results are kept under **History**.
+
+Your reads never leave your computer.
+
+**Stuck?** See the page for [Windows](docs/walkthrough-windows.md),
+[Linux](docs/walkthrough-linux.md) or [macOS](docs/walkthrough-macos.md), or
+[Troubleshooting](#troubleshooting).
+
+---
+
+# In detail
+
+Everything below is reference: what the tool claims and does not, the command
+line, databases, and how the project is kept.
 
 Reference-guided screening of sequencing reads for plant viruses, for a computer
 on a laboratory bench. It takes Illumina FASTQ, searches it against a reference
@@ -11,22 +103,21 @@ sequence reconstructed from them.
 It runs offline. There is no account, no upload, and no service deciding what is
 in the database.
 
-> ### Scope and disclaimer
->
-> **VirusMAPPER is a screening and triage tool. It is not a diagnostic.**
->
-> - It reports that **reads align to a reference**. It does not report that a
->   plant is infected, and its outputs are worded so they cannot be read that way.
-> - **Every reported record requires confirmation by an independent targeted
->   assay**, as **EPPO PM 7/151** asks of any high-throughput sequencing result.
->   `confirmation_required` is true on every record and no option turns it off.
-> - **There has been no wet-lab validation.** No sensitivity, no specificity, no
->   false positive rate and no limit of detection (LoD) has been measured for
->   this tool, so none is stated anywhere in it, and a test fails the build if
->   one appears.
-> - `confidence` is a **read-distribution score**, not a probability of
->   infection. See [Interpreting results](#interpreting-results).
+## Scope and disclaimer
 
+**VirusMAPPER is a screening and triage tool. It is not a diagnostic.**
+
+- It reports that **reads align to a reference**. It does not report that a
+  plant is infected, and its outputs are worded so they cannot be read that way.
+- **Every reported record requires confirmation by an independent targeted
+  assay**, as **EPPO PM 7/151** asks of any high-throughput sequencing result.
+  `confirmation_required` is true on every record and no option turns it off.
+- **There has been no wet-lab validation.** No sensitivity, no specificity, no
+  false positive rate and no limit of detection (LoD) has been measured for
+  this tool, so none is stated anywhere in it, and a test fails the build if
+  one appears.
+- `confidence` is a **read-distribution score**, not a probability of
+  infection. See [Interpreting results](#interpreting-results).
 
 ![A run on the bundled positive sample, captured from the terminal](images/terminal-run-positive.svg)
 
@@ -38,8 +129,6 @@ terminal is redrawn from a run's real output and only part of the report is
 shown; the three windows are played at different speeds so that they end
 together; and the larger window after them is one run on Linux, cut for length,
 with simulated reads.*
-
----
 
 ## Status — read this first
 
@@ -447,11 +536,8 @@ overseas to be sequenced, or with a plain button beside it.
 
 ![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](site/media/interface-running.gif)
 
-| Windows | Linux | macOS |
-| --- | --- | --- |
-| ![A result in the window on Windows](site/media/interface-windows.png) | ![A result in the window on Linux](site/media/interface-linux.png) | ![A result in the window on macOS](site/media/interface-macos.png) |
-
-*The bundled `demo_positive` sample on each system. The Windows picture was
+*The three pictures under [Start here](#start-here) show the bundled
+`demo_positive` sample on each system. The Windows one was
 taken on Windows Server 2025, and the macOS one on macOS 26, the versions
 GitHub's build machines run.*
 

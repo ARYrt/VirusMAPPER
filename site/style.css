@@ -25,6 +25,7 @@
   --warn-bg: #40331a;
   --warn-border: #c98f2b;
   --warn-text: #ffcd76;
+  --unal: #94b43b;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 22px rgba(0, 0, 0, 0.2);
 }
@@ -87,7 +88,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
   background: color-mix(in srgb, var(--bg) 86%, transparent);
   backdrop-filter: saturate(160%) blur(14px);
   -webkit-backdrop-filter: saturate(160%) blur(14px);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 2px solid var(--unal);
 }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.6rem; }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 700; color: var(--text); text-decoration: none; }
@@ -100,7 +101,7 @@ section { padding-block: 3.2rem; }
 section + section { border-top: 1px solid var(--border); }
 
 .hero { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 2.5rem; align-items: center; padding-block: 3.5rem 3rem; }
-.eyebrow { color: var(--link); font-weight: 600; font-size: 0.9rem; margin: 0; }
+.eyebrow { color: var(--unal); font-weight: 600; font-size: 0.9rem; margin: 0; }
 .lead { font-size: 1.12rem; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.5rem; }
 .button {
