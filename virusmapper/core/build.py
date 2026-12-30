@@ -370,7 +370,7 @@ def _sha256(path):
 
 def build(genbank_paths, out_dir, catalogue_id=None, exclude_unverified=None,
           mask=False, ictv_msl=None, progress=None, metadata_path=None,
-          catalogue_class=CLASS_CUSTOM, description=None, query=None):
+          catalogue_class=CLASS_CUSTOM, description=None, query=None, on_step=None):
     """Write a catalogue directory. Returns its metadata.
 
     ``genbank_paths`` may mix GenBank and FASTA files; each is sniffed.
@@ -378,8 +378,14 @@ def build(genbank_paths, out_dir, catalogue_id=None, exclude_unverified=None,
     not. ``description`` and ``query`` are free text the builder supplies about
     what the catalogue is for and how its sequences were chosen -- the two
     things the thesis database never recorded.
+
+    ``on_step(name, counts)`` is called where each part of the work starts:
+    ``read``, then ``mask`` (also when masking was not chosen, so that a front
+    end can say so), then ``write``.
     """
 
+    step = on_step or (lambda _name, _counts: None)
+    step("read", {})
     if exclude_unverified is None:
         exclude_unverified = DEFAULT_EXCLUDE_UNVERIFIED
     if catalogue_class not in CLASS_DESCRIPTIONS:
@@ -454,12 +460,17 @@ def build(genbank_paths, out_dir, catalogue_id=None, exclude_unverified=None,
     fasta_path = os.path.join(out_dir, "sequences.fasta")
     _write_fasta(records, fasta_path)
 
+    step("mask", {
+        "chosen": bool(mask), "records": len(records),
+        "left_out": len(skipped_empty) + len(skipped_unverified) + len(duplicates),
+    })
     masking = None
     if mask:
         masked = os.path.join(out_dir, "sequences.masked.fasta")
         masking = _mask(fasta_path, masked, progress=progress)
         os.replace(masked, fasta_path)
 
+    step("write", {})
     document = {
         "catalogue_id": catalogue_id or os.path.basename(os.path.abspath(out_dir)),
         "version": datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d"),
@@ -658,7 +669,7 @@ def _blast_database_records(stem, progress=None):
 
 
 def import_database(source, out_dir, catalogue_id=None, thesis_test=False,
-                    metadata_path=None, description=None, progress=None):
+                    metadata_path=None, description=None, progress=None, on_step=None):
     """Turn a database that already exists into a catalogue with a manifest.
 
     ``source`` is a table in the thesis version's 13-column format, or the stem
@@ -730,6 +741,7 @@ def import_database(source, out_dir, catalogue_id=None, thesis_test=False,
             catalogue_class=CLASS_THESIS_TEST if thesis_test else CLASS_CUSTOM,
             description=THESIS_PROVENANCE if thesis_test else description,
             progress=progress,
+            on_step=on_step,
         )
 
     # Record what the import was, and for a thesis import whether its size

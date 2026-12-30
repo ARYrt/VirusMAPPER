@@ -17,7 +17,7 @@ import json
 import re
 
 from virusmapper import DISPLAY_NAME
-from virusmapper.core import blast, constraints, groups
+from virusmapper.core import blast, console, constraints, groups
 
 _UNSAFE = re.compile(r"[\s|>]+")
 
@@ -181,6 +181,58 @@ def host_line(run):
         host.get("reads_removed", 0), total, share, host.get("name", "?"))
 
 
+def host_text(run):
+    """The same, without its label: for a row that has the label already."""
+
+    return host_line(run).split(": ", 1)[1]
+
+
+def reference_block(record):
+    """One reference, one fact to a line.
+
+    The form is PVDP's result block. The order is this tool's: the call, the
+    mean identity, the score and the flags come first and together, because
+    any one of them read alone misleads, and a record below the species
+    demarcation says so directly under its name. A fact the record does not
+    carry is left out; nothing is printed as a guess.
+    """
+
+    taxonomy = record.get("taxonomy") or {}
+    title = "%s, %s" % (taxonomy.get("name") or "(unnamed)", record.get("reference", "?"))
+    placed = "/".join(str(taxonomy[key]) for key in ("genus", "family") if taxonomy.get(key))
+    if placed:
+        title += " (%s)" % placed
+    lines = [title]
+    note = below_demarcation_note(record)
+    if note:
+        lines.append("  ! " + note)
+
+    identity = (record.get("identity") or {}).get("mean_percent")
+    reads = record.get("reads") or {}
+    coverage = record.get("coverage") or {}
+    evalue = (record.get("evalue") or {}).get("median")
+    facts = [
+        ("Call", record.get("call")),
+        ("Mean identity", "n/a" if identity is None else "%.1f%%" % identity),
+        ("Confidence score", None if record.get("confidence_percent") is None else
+         "%.1f (read distribution, not a probability)" % record["confidence_percent"]),
+        ("Flags", ", ".join(record["flags"]) or "none" if "flags" in record else None),
+        ("Reads", None if reads.get("total") is None else console.count(reads["total"])),
+        ("Reads per million", None if reads.get("rpm") is None
+         else "{:,.1f}".format(reads["rpm"])),
+        ("Breadth of coverage", None if coverage.get("breadth_fraction") is None
+         else "%.1f%%" % (100 * coverage["breadth_fraction"])),
+        ("Median depth", None if coverage.get("depth_median") is None
+         else "%.1f" % coverage["depth_median"]),
+        ("Median E-value", None if evalue is None else "%.1e" % evalue),
+        ("Evenness", None if record.get("evenness") is None else "%.2f" % record["evenness"]),
+        ("Dispersion", None if record.get("dispersion") is None
+         else "%.2f" % record["dispersion"]),
+    ]
+    lines.extend(console.block_row(label, value) for label, value in facts if value is not None)
+    return lines
+
+
 def _text_row(record):
     identity = record["identity"]["mean_percent"]
     return "%-14s %-30s %-16s %8s %10s %7.1f%% %6s%% %5.1f" % (
@@ -214,24 +266,25 @@ def render_text_report(payload, full=False):
     lines.append("")
     run = payload.get("run", {})
     lines.append("%s, run %s" % (DISPLAY_NAME, run.get("run_id", "?")))
-    lines.append("sample: %s" % run.get("sample", "?"))
+    lines.append(console.row("Sample", run.get("sample", "?")))
     catalogue = payload.get("catalogue", {})
-    lines.append("catalogue: %s %s (%s references searched)" % (
+    lines.append(console.row("Catalogue", "%s %s (%s references searched)" % (
         catalogue.get("catalogue_id", "?"),
         catalogue.get("version") or "(unversioned)",
-        catalogue.get("record_count", "?"),
-    ))
+        console.count(catalogue.get("record_count", "?")),
+    )))
     # What kind of database stood behind this result is part of the result.
     catalogue_class = catalogue.get("catalogue_class")
     if catalogue_class:
-        lines.append("catalogue class: %s" % catalogue_class)
+        lines.append(console.row("Catalogue class", catalogue_class))
         note = catalogue.get("catalogue_class_description")
         if note and catalogue_class != "custom":
             for line in constraints._wrap(note, 75):
                 lines.append("  ! " + line)
-    lines.append("reads: %s total, %s non-redundant" % (
-        run.get("total_reads", "?"), run.get("collapsed_reads", "?")))
-    lines.append(host_line(run))
+    lines.append(console.row("Reads", "%s total, %s non-redundant" % (
+        console.count(run.get("total_reads", "?")),
+        console.count(run.get("collapsed_reads", "?")))))
+    lines.append(console.row("Host subtraction", host_text(run)))
     lines.append("")
 
     records = payload.get("viruses", [])
@@ -287,13 +340,19 @@ def render_text_report(payload, full=False):
             note = below_demarcation_note(record)
             if note:
                 lines.append("%-14s   -> %s" % ("", note))
+        # Under the table, the same records one fact to a line. A list long
+        # enough to be printed in full with --full is a table and no more.
+        if not groups.is_long(records):
+            for record in records:
+                lines.append("")
+                lines.extend(reference_block(record))
     lines.append("")
     flags = payload.get("flags", [])
     if flags:
         lines.append("QC flags:")
         for flag in flags:
-            lines.append("  [%s] %s x%s - %s" % (
-                flag["severity"], flag["flag"], flag["count"], flag["description"]))
+            lines.append("  [%s] %s x%s" % (flag["severity"], flag["flag"], flag["count"]))
+            lines.append("  %s %s" % (" " * (len(flag["severity"]) + 2), flag["description"]))
         lines.append("")
     lines.extend(constraints.notice_lines())
     return "\n".join(lines)

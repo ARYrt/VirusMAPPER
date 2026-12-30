@@ -62,8 +62,11 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
     ``name`` is ``collapse``, ``search``, ``score`` or ``write``; ``fraction``
     is 0 when a stage starts and 1 when it ends, and moves in between only
     where the engine can measure it (BLAST reports nothing until it finishes).
-    Host subtraction is the first part of ``search``. ``stop()`` is polled, and
-    ends the run as ``cancelled`` once it is true.
+    Host subtraction is the first part of ``search``. ``counts`` carries what a
+    front end needs to say what the stage is doing and what it did: the
+    sequences a search starts with and the name of what it searches, the
+    alignments kept, the files written. ``stop()`` is polled, and ends the run
+    as ``cancelled`` once it is true.
     """
 
     progress = progress or _noop
@@ -89,7 +92,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
     if host_db is not None:
         # A host database that cannot be searched is a mistake in the command,
         # and is refused before anything is read rather than after the collapse.
-        hostfilter.resolve(host_db)
+        host_name = os.path.basename(hostfilter.resolve(host_db))
 
     run_id = paths.new_run_id()
     output_root = paths.ensure_writable(output_root or paths.default_output_root())
@@ -173,7 +176,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
             manifest["host_database"] = None
         else:
             started = time.time()
-            stage("search", 0.0, doing="host")
+            stage("search", 0.0, doing="host", sequences=written, host=host_name)
             search_fasta = os.path.join(workspace, sample + "_nr_nohost.fasta")
             host_record = hostfilter.subtract(
                 nr_fasta, host_db, search_fasta, multiplicities=multiplicities,
@@ -195,7 +198,11 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         # 3. search
         started = time.time()
         stage("search", 0.0, doing="viruses",
-              host_reads_removed=host_record["reads_removed"] if host_record else None)
+              host_reads_removed=host_record["reads_removed"] if host_record else None,
+              # What the search starts with once the host is out, and the
+              # name of what it searches: a front end says both.
+              sequences=searched,
+              catalogue=catalogue.metadata.get("catalogue_id") or database_name)
         if searched:
             hits, hit_records = _search(
                 aligner, blast_db, search_fasta, workspace, sample, threads,
@@ -278,7 +285,10 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         manifest.write(workspace)
         _write_pdf_report(workspace, outputs, manifest, progress)
         if on_stage is not None:
-            on_stage("write", 1.0, {})
+            # Every file now in the folder, the manifest and the PDF included.
+            on_stage("write", 1.0, {"files": sum(
+                1 for name in os.listdir(workspace)
+                if os.path.isfile(os.path.join(workspace, name)))})
         return RunResult(run_id, workspace, payload, manifest.document, flags,
                          depth=depth_by_reference)
 

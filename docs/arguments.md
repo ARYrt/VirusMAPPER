@@ -47,8 +47,10 @@ expect some host reads to get through; the filter reduces the background, it
 does not promise its absence. These thresholds are this tool's own and are not
 arguments.
 
-**It is never silent.** The report prints `host subtraction: N of M reads
-removed against <name>`, or `host subtraction: none`. The run manifest records
+**It is never silent.** The host filter is step 2 of every run and says what it
+did, or that no host database was given. The report has a `Host subtraction:`
+row that reads `N of M reads (P%) removed against <name>`, or `none (no
+--host-db given)`. The run manifest records
 the database, the checksum of its sequence files, the thresholds, and the
 number of sequences and reads removed and kept, as a `host` stage. The flag is
 `host_reads_subtracted` when reads were removed and `host_filter_skipped` when

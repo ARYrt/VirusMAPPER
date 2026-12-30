@@ -148,7 +148,7 @@ class StressStopped(Exception):
 
 def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
              virus_share=0.02, identity=97, background_mb=50, read_length=101,
-             error_rate=0.002, progress=None, stop=None):
+             error_rate=0.002, progress=None, stop=None, on_step=None):
     """Write the stress set into ``out_dir`` and return what was written.
 
     ``catalogue`` is a path ``Catalogue.load`` accepts. ``size_gb`` is the size
@@ -166,6 +166,9 @@ def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
     set this call does not write again, so that the folder always matches its
     truth file. Raises ``ValueError`` for an argument that cannot be used and
     when the disk has less free space than 1.05 times what will be written.
+
+    ``on_step(name)`` is called where each part starts: ``background``,
+    ``mixed``, and ``virus_only`` when that set is written.
 
     Returns the content of ``stress_truth.json`` with the paths of the files
     added under ``files``.
@@ -225,7 +228,9 @@ def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
         for job in ("background", "genomes", "qualities", "mixed", "virus_only")
     }
     _remove(paths.values())
+    step = on_step or (lambda _name: None)
     try:
+        step("background")
         run.report(", making the background")
         background = _background(seeds["background"], background_bases, run.check)
         _write_fasta(paths["background_fasta"], background, run.check)
@@ -240,6 +245,7 @@ def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
             error_chance=error_rate * read_length,
             code_width=code_width,
         )
+        step("mixed")
         sets = {
             "mixed": _write_set(
                 run, reads, random.Random(seeds["mixed"]), "mixed",
@@ -248,6 +254,7 @@ def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
             "virus_only": None,
         }
         if virus_only_pairs:
+            step("virus_only")
             sets["virus_only"] = _write_set(
                 run, reads, random.Random(seeds["virus_only"]), "virus_only",
                 paths["virus_only_r1"], paths["virus_only_r2"],
