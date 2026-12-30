@@ -197,7 +197,7 @@ with simulated reads.*
 | **Licence** | **MIT.** The [`LICENSE`](LICENSE) file was added on 30 December 2026. Its copyright lines repeat what the thesis version's source has declared since 2020 and add the author for this version. No PVDP source file or database is included. See [Licence and provenance](#licence-and-provenance) and [`NOTICE`](NOTICE). |
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
 | **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
-| **Where your data goes** | **Nowhere.** The program runs on your own computer and uploads nothing. There is no online version. |
+| **Where your data goes** | **Nowhere.** The program runs on your own computer and uploads nothing. There is no online version. BLAST+ is started with its own usage report to NCBI turned off. |
 | **Project page** | [aryrt.github.io/VirusMAPPER](https://aryrt.github.io/VirusMAPPER/) is built from `site/` on `dev`. It says at the top that this is a development version with no release, offers no download and runs nothing. |
 | **Desktop window** | Works, and is an optional extra over the same engine. [What it looks like](#the-optional-window). |
 
@@ -474,6 +474,13 @@ whose results are complete never fails because the PDF could not be written: the
 manifest says so, and `virusmapper report RUN --pdf` writes it afterwards.
 `--paper light` writes a second copy on white, for printing.
 
+**Each read is counted once.** A read that aligns to several references is
+counted for the one it fits best, so two records of one virus in a catalogue
+are not two findings, and the RPM of a run cannot add up to more than a
+million. When some reads of a reference fit another reference equally well,
+the report says how many and names the other references. It does not decide
+which of them is in the sample.
+
 **A long list is shown by name group.** A run that reports more than 20
 references is printed, and drawn in its PDF, with one row for each group of
 references whose names start the same. Every reference stays in the summary
@@ -748,6 +755,7 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 | `virusmapper/core/aligner.py` | Magic-BLAST, as an alternative backend |
 | `virusmapper/core/sam.py` | SAM parsing, CIGAR-aware |
 | `virusmapper/core/pileup.py` | Per-position counts and the consensus call |
+| `virusmapper/core/assign.py` | Each read is counted for one reference, the one it fits best; ties are named |
 | `virusmapper/core/evidence.py` | Breadth, depth, RPM, evenness, dispersion, the read-distribution score |
 | `virusmapper/core/report.py` | FASTA, TSV, JSON, the text report and the status line |
 | `virusmapper/core/pdfcanvas.py` | A small PDF writer, standard library only |
@@ -903,8 +911,8 @@ authorities". That does not hold as written: checking **Resolución ICA 3593 of
 any of its three categories**. The PVDP paper instead cites Colombia's **seed
 certification tolerances** — below 5% for PVX, PVS, PLRV and PVY, and 1% for
 PYVV — which is the likelier source and a different kind of instrument: a
-certification tolerance is not a quarantine listing. Which was meant is still an
-open question, and the sentence is not repeated here until it is settled.
+certification tolerance is not a quarantine listing. The thesis does not say
+which was meant, so the sentence is not repeated here.
 
 **Speed, measured.** Every row below is one run of `virusmapper benchmark` on
 one computer, and the table is built from the files in

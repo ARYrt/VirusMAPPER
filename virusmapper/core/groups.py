@@ -1,11 +1,11 @@
 """Name groups: a way to read a long list of reported references.
 
-A read is counted for every reference it aligns to, up to the number of
-targets the search keeps. A catalogue built for real work holds many records
-of one virus (isolates, strains, single genes), so one virus in a sample can
-come back as hundreds of references, each with the same reads. Printed one row
-each, that is a report of fifty pages in which the second virus of the sample
-is somewhere on page nine.
+A read is counted for one reference, the one it fits best (``core/assign.py``).
+A catalogue built for real work holds many records of one virus (isolates,
+strains, single genes), and different reads fit different records best, so
+one virus in a sample can still come back as many references. Printed one row
+each, that is a long report in which the second virus of the sample is hard to
+find.
 
 A *name group* is every reported reference whose name starts the same: up to
 the word that ends in "virus" or "viroid" and the single letter or number
@@ -35,10 +35,10 @@ GROUP_LIMIT = 40
 #: Why one virus can come back as hundreds of references. ``%d`` is the number
 #: of references the search keeps for one read.
 WHY_MANY = (
-    "A read is counted for every reference it aligns to, up to %d of them. A catalogue with "
-    "many records of one virus therefore reports many of them for the same reads, and their "
-    "RPM add up to more than a million. The tool does not decide which record of a group is "
-    "the one in the sample."
+    "A read is counted for one reference, the one it fits best among up to %d that the "
+    "search keeps for it. A catalogue with many records of one virus can still report "
+    "several of them, because different reads fit different records best. The tool does "
+    "not decide which record of a group is the one in the sample."
 )
 
 RULE = (

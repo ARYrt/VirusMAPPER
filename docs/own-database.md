@@ -3,7 +3,7 @@
 The download ships a five-genome demo catalogue so that the walkthrough works
 out of the box. **It is not a screening database.** Five references can only
 find those five viruses, and a sample containing anything else comes back
-clean. Before you use this on real material you need a database of your own.
+with nothing reported. Before you use this on real material you need a database of your own.
 
 This page covers the whole path: download, build, select, run.
 

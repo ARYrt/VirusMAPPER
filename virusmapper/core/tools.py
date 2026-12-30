@@ -78,6 +78,20 @@ _NAME_LISTS = {"makeblastdb": ("-out", "-in", "-mask_data")}
 _NAME_LIST = ("-db",)
 
 
+def quiet_environment():
+    """Return the environment for a program we start, with BLAST+'s usage report turned off.
+
+    NCBI's BLAST+ sends a short usage report to NCBI when a search ends, unless
+    ``BLAST_USAGE_REPORT`` is ``false`` (NCBI's manual, "Configuring BLAST").
+    A run is promised to use no network, so every program is started with the
+    report turned off, whatever the user's own shell says.
+    """
+
+    environment = dict(os.environ)
+    environment["BLAST_USAGE_REPORT"] = "false"
+    return environment
+
+
 class NameWithSpace(ToolError):
     """A name with a space that BLAST+ cannot be given in any other way."""
 
@@ -264,7 +278,7 @@ def execute(argv, stop=None):
     with WithoutSpaces(argv) as safe:
         process = subprocess.Popen(
             safe.argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            **HIDE_CONSOLE
+            env=quiet_environment(), **HIDE_CONSOLE
         )
         while True:
             try:
@@ -388,7 +402,7 @@ def _probe(path):
         try:
             completed = subprocess.run(
                 argv, capture_output=True, text=True, timeout=30, check=False,
-                **HIDE_CONSOLE
+                env=quiet_environment(), **HIDE_CONSOLE
             )
         except subprocess.TimeoutExpired:
             failure = "it did not answer `%s` within 30 seconds" % argv[1]
@@ -728,7 +742,7 @@ def self_test():
                 with WithoutSpaces(argv) as safe:
                     completed = subprocess.run(
                         safe.argv, capture_output=True, text=True, timeout=120,
-                        check=False, **HIDE_CONSOLE
+                        check=False, env=quiet_environment(), **HIDE_CONSOLE
                     )
             except ToolError as error:
                 return False, str(error)

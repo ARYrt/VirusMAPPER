@@ -19,10 +19,10 @@
 > code-signing certificate, an installer adds a SmartScreen prompt and a
 > Gatekeeper refusal without adding anything a user wants.
 
-**Status:** draft for review. **Date:** 2026-12-30. **Branch:** `dev`.
-Design only. Nothing has been built and no release has been made.
+**Date of the plan:** 2026-12-30. The text below is the plan as it was written, before anything
+was built. No release has been made.
 
-Requirements from the intake form: installation and first use **as simple as possible**; the CLI
+The requirements: installation and first use **as simple as possible**; the CLI
 is the native interface and the UI is an extra; **no code-signing certificates**, so the unsigned
 path and its warnings must be documented; **test files ship in the download**; users must be able
 to bring their own databases, with instructions to download, select, install and run; and each of

@@ -8,8 +8,8 @@ reimplemented here from the paper; the code is not PVDP's.
 
 The paper gives the length as a range. PVDP's own search uses 21,
 so 21 is the default here, to keep a run comparable with the published
-results. It is settable, and a shorter template is the more sensitive choice
-for a divergent target.
+results. It is settable: a shorter template lets an alignment start from a
+shorter exact match, which matters for a divergent target.
 
 The tabular output carries ``qseq`` and ``sseq``, the aligned sequences with
 their gap characters, which give the same reference-to-query mapping a CIGAR
@@ -174,8 +174,8 @@ MASK_OWED = (
     "not use it. To add it, run: virusmapper db index \"%s\""
 )
 
-#: References kept for one read. A read counts for each of them, which is why a
-#: catalogue with many records of one virus reports many of them (core/groups.py).
+#: References kept for one read. The read is then counted for one of them,
+#: the one it fits best (core/assign.py).
 MAX_TARGET_SEQS = 50
 
 

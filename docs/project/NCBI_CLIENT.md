@@ -1,8 +1,7 @@
 # VirusMAPPER 2.0 — NCBI Client and Database Build (Phase 2)
 
-**Status:** draft for review. **Date:** 2026-12-30. **Branch:** `dev`.
-Design only. No client has been written, no database has been built, and no NCBI request has been
-made from this session.
+**Date:** 2026-12-30. Design only. The client is not written yet, and no database has been built
+with it. Nothing in this design has been tested against NCBI's live service (section 6).
 
 Today the application never contacts NCBI at all: the database arrives as a manual Google Drive
 download, last refreshed June 2020. The only NCBI code in the repository is
@@ -51,10 +50,10 @@ virusmapper db install  <path|url>     # a user's own FASTA or BLAST index  <- b
 virusmapper db info     <dir>          # prints catalogue.json
 ```
 
-`db build` is a separate, resumable command and never part of `run`. That is the "modular DB build
-script, no huge bundled database" default from the intake form: a release carries the application,
-the aligners and the test data; the catalogue is either built locally by this command or fetched as
-a versioned, checksummed release asset.
+`db build` is a separate, resumable command and never part of `run`. The database build is
+modular and no large database is bundled: a release carries the application, the aligners and the
+test data; the catalogue is either built locally by this command or fetched as a versioned,
+checksummed release asset.
 
 ### Stages
 
@@ -62,25 +61,25 @@ a versioned, checksummed release asset.
    Solanaceae hosts, Colombia-weighted.
 2. **Search** → E-utilities ESearch per taxon, RefSeq first, then curated GenBank. Every query
    string is stored verbatim in `catalogue.json.source_queries` so a rebuild is reproducible and a
-   reviewer can see exactly what was asked for.
+   reader can see exactly what was asked for.
 3. **Fetch** → EFetch in batches, or the Datasets v2 REST API for assembly-level records. Each
    record is checksummed on arrival.
 4. **Annotate** → map to ICTV species and record the MSL version (currently **MSL41**, announced
    20 March 2026). Attach host and vector metadata with NCBI taxids. Taxonomy fields without an
    MSL pin are rejected, because ICTV renames species with each release.
 5. **Curate** → deduplicate, mask, and record every inclusion decision in
-   `curation.included_because`. **This stage requires a human.** It is where the curated-GenBank
-   half of the intake decision actually happens, and it is not automatable. Masking follows the
-   PVDP paper's method, **WindowMasker followed by DustMasker**, which the paper applies to the
-   potato host genome; whether it was also applied to the virus database is one of the open
-   questions. For a host database the paper's own choice, SolTub_3.0 (`GCF_000226075.1`) plus
-   mitogenomes, is the documented starting point for potato.
+   `curation.included_because`. **This stage requires a person.** It is where the GenBank records
+   of the curated half of the catalogue are chosen, and it cannot be automated. Masking follows
+   the PVDP paper's method, **WindowMasker followed by DustMasker**, which the paper applies to the
+   potato host genome; whether it was also applied to the virus database was not known when this
+   design was written. For a host database the paper's own choice, SolTub_3.0
+   (`GCF_000226075.1`) plus mitogenomes, is the documented starting point for potato.
 6. **Index** → `makeblastdb`, then checksum every index file into `catalogue.json`.
 7. **Verify** → reconcile the index against the catalogue and fail on any mismatch.
 
 ## 4. Optional GPU
 
-Per the intake form, GPU is a helper and never a requirement. Scope: an optional
+GPU is a helper and never a requirement. Scope: an optional
 alignment/classification backend selected with `--accel gpu`, which falls back to CPU with a
 warning if no device is found. The default stays CPU, every published default threshold is
 measured on CPU, and the manifest records `gpu_used`. No GPU-only code path, no GPU-only result.
@@ -93,10 +92,9 @@ measured on CPU, and the manifest records `gpu_used`. No GPU-only code path, no 
 - No telemetry. The client contacts NCBI and nothing else.
 - No submission of user data anywhere, ever.
 
-## 6. Blocked from this session
+## 6. What has not been tested
 
-**This environment cannot reach `eutils.ncbi.nlm.nih.gov`** — the proxy refuses it with HTTP 403.
-So the client can be designed and written here, but it cannot be run, and **no accession in any
-Phase 2 document has been verified against NCBI**. Verifying the v1 accession list and
-exercising the client against the live service has to happen either on a machine with NCBI access
-or after the host is allowed for this environment.
+**Nothing in this design has been run against NCBI's live service**, and **no accession in any
+Phase 2 document has been verified against NCBI**. Both checks need a computer that can reach
+`eutils.ncbi.nlm.nih.gov`. The v1 accession list is verified there, and the client is exercised
+against the live service there, before either is relied on.

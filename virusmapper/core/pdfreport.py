@@ -385,7 +385,35 @@ def comparability_warnings(runs):
     kinds = distinct(_kind(run) for run in runs)
     if len(kinds) > 1:
         warnings.append("Test runs on the demo catalogue and other runs are mixed here.")
+    counting = {_counting(run) for run in runs} - {None}
+    if len(counting) > 1:
+        warnings.append(
+            "Some of these runs counted a read for every reference it aligned to, and some "
+            "counted it for one reference only, so their read counts are not like for like. "
+            "Run the older ones again to compare them.")
     return warnings
+
+
+def _counting(run):
+    """Return how a run counted a read: "once", "every" for an older run, or None.
+
+    Since manifest version 1.3 a read is counted for one reference. A run
+    with no manifest is read by its records, which carry ``reads.tied`` since
+    then; a run with no record tells nothing.
+    """
+
+    version = (run.get("manifest") or {}).get("manifest_version")
+    if version:
+        try:
+            parts = tuple(int(part) for part in str(version).split(".")[:2])
+        except ValueError:
+            parts = None
+        if parts:
+            return "once" if parts >= (1, 3) else "every"
+    records = run["payload"].get("viruses") or []
+    if not records:
+        return None
+    return "once" if "tied" in records[0].get("reads", {}) else "every"
 
 
 def _kind(run):
@@ -1100,6 +1128,9 @@ def _reference_rows(records, lines=None):
         note = text_report.below_demarcation_note(record)
         if note:
             notes.append(("! " + note, "warn_text"))
+        note = text_report.tied_note(record)
+        if note:
+            notes.append((note, "muted"))
         rows.append({
             "cells": [
                 (record["reference"], "bold"),
@@ -1212,7 +1243,9 @@ def _run_record(flow, run):
     ]
     _facts(flow, pairs)
     flow.y += 5
-    outputs = manifest.get("outputs", [])
+    # The report is not on its own list: a report written at the end of a run
+    # and one written again later then show the same files.
+    outputs = [item for item in manifest.get("outputs", []) if item.get("kind") != "report_pdf"]
     if outputs:
         rows = [{"cells": [os.path.basename(str(item.get("path", ""))), item.get("kind", ""),
                            _count(item.get("bytes")),
@@ -1394,6 +1427,44 @@ def write_run_pdf(run_directory, path=None, paper="dark", created=None, full=Fal
         created = datetime.datetime.now().astimezone()
     return render_run(run, path or run_pdf_path(run, paper=paper, full=full), paper=paper,
                       created=created, full=full)
+
+
+def record_run_pdf(run_directory, path):
+    """Bring the manifest's line for a run's own PDF up to date after it was written again.
+
+    The manifest lists every file of the run with its size and checksum. A
+    report written again later is a new file, so its line is corrected, and a
+    run whose report could not be written at the time gets its line now. Only
+    that line and the ``report_pdf`` block change. Returns whether a manifest
+    was there to correct.
+    """
+
+    from virusmapper.core.catalogue import file_sha256
+
+    manifest_path = os.path.join(run_directory, "run_manifest.json")
+    if not os.path.isfile(manifest_path):
+        return False
+    with open(manifest_path, "r", encoding="utf-8") as handle:
+        document = json.load(handle)
+    name = os.path.basename(path)
+    outputs = document.setdefault("outputs", [])
+    lines = [item for item in outputs if item.get("kind") == "report_pdf"
+             and os.path.basename(str(item.get("path", ""))) == name]
+    if not lines:
+        lines = [{"path": path, "kind": "report_pdf"}]
+        outputs.append(lines[0])
+    for line in lines:
+        line["bytes"] = os.path.getsize(path)
+        line["sha256"] = file_sha256(path)
+    block = dict(document.get("report_pdf") or {})
+    block.pop("error", None)
+    block.update({"written": True, "name": name,
+                  "summarised": is_summarised(load_run(run_directory))})
+    document["report_pdf"] = block
+    with open(manifest_path, "w", encoding="utf-8") as handle:
+        json.dump(document, handle, indent=2, sort_keys=False)
+        handle.write("\n")
+    return True
 
 
 # ------------------------------------------------------- several runs

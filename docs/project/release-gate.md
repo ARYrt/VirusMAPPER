@@ -13,11 +13,30 @@ Three branches carry the work.
 | `qa` | A commit of `dev` put forward as a release candidate. | A fast-forward push of a `dev` commit: `git push origin dev:qa`. |
 | `master` | The release. | Only by the promotion below. |
 
-## 1. What GitHub enforces: three rulesets
+## 1. What GitHub enforces: four rulesets
 
 They are set under **Settings, Rules, Rulesets**. The same values are kept as
 files in [`.github/rulesets/`](../../.github/rulesets/), which is where the tests
 read them, so this page, the files and the CI jobs cannot drift apart.
+
+### What is in force today
+
+Read from GitHub on 30 December 2026, with the command of section 5.
+
+| Ruleset of this page | Its name in GitHub | In force |
+| --- | --- | --- |
+| 1, on `master` | `Ary's Approval` (id 30905785) | **Yes**, since 30 December 2026: no deletion, no force push, the six checks. |
+| 2, on `master` | not entered | **No.** It is entered when the next promotion is prepared, because it needs the deploy key and the environment of section 2. |
+| 3, on `dev` and `qa` | `dev and qa: history kept` (id 30915199) | **Yes**, since 30 December 2026: no deletion, no force push. |
+| 4, on `thesis-v1.0` | not entered | **No.** A CI job compares the branch with its commit on every run (see ruleset 4). |
+
+So today `master` takes only a commit that has passed the six checks, and it
+cannot be deleted or rewritten. Without ruleset 2, a person with write access
+can still push such a commit to `master` directly, without the promotion of
+section 3.
+
+Ruleset 1 has another name in GitHub than in its file. A name is a label: the
+rules are the ones of the table below.
 
 `master` has **two** rulesets and that is deliberate. A bypass applies to every
 rule of the ruleset it is on. The promotion has to be let past one rule, the
@@ -78,6 +97,25 @@ alone can read it, after an approval.
 
 Lighter on purpose. The working branches cannot be deleted or rewritten, and
 everything else about them stays as it is.
+
+### Ruleset 4: `thesis-v1.0: kept as it is`
+
+| Field | Value |
+| --- | --- |
+| Ruleset Name | `thesis-v1.0: kept as it is` |
+| Enforcement status | Active |
+| Bypass list | empty |
+| Target branches | Include by pattern: `thesis-v1.0` |
+| Rules | **Restrict deletions**, **Block force pushes**, **Restrict updates** ("Allow fork syncing" unticked) |
+
+The branch `thesis-v1.0` is the thesis version of 2020, at commit
+`206cb4d303da65cda91a9d041d818520a145e668`. Nothing is added to it, so with
+this ruleset nobody can push to it at all.
+
+One thing holds the branch whether the ruleset is entered or not: on every run,
+a CI job asks GitHub where `thesis-v1.0` points and fails when the answer is not
+that commit. So a branch that was moved or deleted turns the next run red. The
+job cannot stop the change; the ruleset can.
 
 ### Rules that must stay off
 
@@ -184,14 +222,16 @@ deploy keys as a kind and cannot name one key.
   to a commit of `dev` that had passed all six CI jobs, on the author's
   instruction, with no forced push and no merge commit. That is the same end
   state the workflow produces, reached without its checks on who approved. So
-  the next promotion is still the first time the key, the two rulesets and the
-  workflow meet. Each part rests on what is written in section 6. If GitHub
+  the next promotion is still the first time the key, the two rulesets of
+  `master` and the workflow meet. Each part rests on what is written in section 6. If GitHub
   refuses the push, the last row of the table in section 4 applies, and nothing
   has been changed on `master`.
-- **Until the rulesets of section 1 are entered, nothing but habit protects
-  `master`.** On 30 December 2026 a pull request was merged into it ahead of
-  any decision, and was undone by a forced push. The command at the top of
-  this section shows whether that is still the case.
+- **Rulesets 1 and 3 have been in force since 30 December 2026; rulesets 2 and
+  4 are not entered.** Earlier on that day nothing but habit protected
+  `master`: a pull request was merged into it ahead of any decision, and was
+  undone by a forced push. GitHub refuses both of those now. The command at
+  the top of this section shows what is in force at any moment, and the table
+  "What is in force today" in section 1 is corrected when that changes.
 - **A repository administrator can always edit or disable a ruleset.** The gate
   stops accidents and anything acting with ordinary write access. It is not a
   control on the owner.

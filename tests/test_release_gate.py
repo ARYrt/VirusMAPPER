@@ -1,5 +1,6 @@
 """The gate in front of ``master`` is three things that have to agree: the CI
-jobs, the rulesets entered in GitHub, and the workflow that promotes.
+jobs, the rulesets entered in GitHub, and the workflow that promotes. The
+thesis version on its own branch is held here too.
 
 GitHub reads its own settings, not the files in ``.github/rulesets/``, so
 nothing here can prove the settings are right. What it can do is keep the
@@ -19,6 +20,9 @@ RULESETS = os.path.join(REPO, ".github", "rulesets")
 GATE_DOC = os.path.join(REPO, "docs", "project", "release-gate.md")
 
 GITHUB_ACTIONS_APP = 15368
+
+#: The thesis version of 2020: the commit that the branch ``thesis-v1.0`` holds.
+THESIS_COMMIT = "206cb4d303da65cda91a9d041d818520a145e668"
 
 
 def read(path):
@@ -83,6 +87,9 @@ class RulesetFileTests(unittest.TestCase):
             for ref in include:
                 # By name, so the rules stay put if the default branch changes.
                 self.assertRegex(ref, r"^refs/heads/(master|dev|qa)$", record["name"])
+        self.assertEqual(sorted(os.listdir(RULESETS)),
+                         ["dev-qa-history.json", "master-history-and-checks.json",
+                          "master-promotion-only.json", "thesis-kept.json"])
         for record in (self.checks, self.lock):
             self.assertEqual(record["conditions"]["ref_name"]["include"], ["refs/heads/master"])
         self.assertEqual(sorted(self.working["conditions"]["ref_name"]["include"]),
@@ -123,6 +130,60 @@ class RulesetFileTests(unittest.TestCase):
             for refused in ("pull_request", "required_signatures", "required_linear_history",
                             "merge_queue"):
                 self.assertNotIn(refused, rule_types(record), record["name"])
+
+
+class ThesisVersionTests(unittest.TestCase):
+    """The thesis version stays where it is: a ruleset file, a CI step, the page."""
+
+    def setUp(self):
+        self.kept = ruleset("thesis-kept.json")
+        self.ci = read(os.path.join(WORKFLOWS, "ci.yml"))
+        self.doc = " ".join(read(GATE_DOC).split())
+
+    def test_the_ruleset_lets_nobody_change_or_delete_the_branch(self):
+        self.assertEqual(self.kept["target"], "branch")
+        self.assertEqual(self.kept["enforcement"], "active")
+        self.assertEqual(self.kept["bypass_actors"], [])
+        self.assertEqual(self.kept["conditions"]["ref_name"],
+                         {"include": ["refs/heads/thesis-v1.0"], "exclude": []})
+        self.assertEqual(sorted(rule_types(self.kept)),
+                         ["deletion", "non_fast_forward", "update"])
+
+    def test_ci_compares_the_branch_with_its_commit_on_every_run(self):
+        step = self.ci.split("- name: The thesis version is where it was", 1)[1]
+        step = step.split("\n      - name:", 1)[0]
+        self.assertIn("git ls-remote", step)
+        self.assertIn("refs/heads/thesis-v1.0", step)
+        self.assertIn('test "$found" = "%s"' % THESIS_COMMIT, step)
+        # A step that may fail without failing the job would hold nothing.
+        self.assertNotIn("continue-on-error", self.ci)
+        self.assertNotIn("|| true", step)
+        self.assertNotIn("|| echo", step)
+
+    def test_the_page_names_the_same_commit_and_says_what_is_in_force(self):
+        self.assertIn("`%s`" % THESIS_COMMIT, self.doc)
+        self.assertIn("### What is in force today", self.doc)
+        for needle in ("`Ary's Approval` (id 30905785)",
+                       "`dev and qa: history kept` (id 30915199)",
+                       "| 2, on `master` | not entered |",
+                       "| 4, on `thesis-v1.0` | not entered |"):
+            self.assertIn(needle, self.doc)
+
+    def test_a_checkout_that_knows_the_branch_has_it_at_that_commit(self):
+        import subprocess
+
+        if not os.path.exists(os.path.join(REPO, ".git")):
+            self.skipTest("not a git checkout")
+        try:
+            known = subprocess.run(
+                ["git", "-C", REPO, "rev-parse", "--verify", "--quiet",
+                 "refs/remotes/origin/thesis-v1.0"],
+                capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            self.skipTest("git could not be run")
+        if known.returncode != 0:
+            self.skipTest("this checkout did not fetch thesis-v1.0; the CI step asks GitHub")
+        self.assertEqual(known.stdout.strip(), THESIS_COMMIT)
 
 
 class PromotionWorkflowTests(unittest.TestCase):

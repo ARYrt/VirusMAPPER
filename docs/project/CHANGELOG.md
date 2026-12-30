@@ -5,6 +5,86 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### Each read is counted once
+
+- **A read is counted for one reference: the one it fits best.** Until now a
+  read was counted for every reference it aligned to, up to 50. A catalogue
+  with two records of one virus gave two findings for the same reads, and the
+  RPM of one run could add up to more than a million (ADR-038).
+- **A tie is named, not decided.** When a read fits several references equally
+  well, the references are taken in turn, each time the one that the most of
+  the remaining reads fit best. The record then says how many of its reads
+  were such reads (`reads.tied`) and names the other references (`tied_with`),
+  the flag `ref_reads_tied` is raised, and the text report and the PDF print a
+  line under the row. The tool does not say which of the tied references is in
+  the sample.
+- **Nothing is dropped without a word.** Every alignment stays in
+  `SAMPLE_hits.jsonl`, with `counted` true or false, and the manifest records
+  how many were not counted.
+- **Runs from before and after are not comparable** where a read aligned to
+  more than one reference. The manifest is version 1.3 for that reason, and a
+  report over several runs says so when it joins runs counted in both ways.
+- **The numbers of the three bundled samples did not move**: no read in them
+  aligns to two references. `tests/golden/demo_numbers.json` was written again
+  only because each record has the new figure `reads.tied`, which is 0 there.
+- Not done: a count per genus, and a mark for near-ties (roadmap, item 5).
+
+### The base rules are held by tests
+
+- **A run is tried with every connection refused.** The three bundled samples,
+  `doctor`, `storage`, `report`, `consolidate` and `bug` are run while each
+  way to another computer is closed. No module of the engine imports a network
+  module, and the engine needs the standard library only. Until now this was
+  held by a sentence in four documents.
+- **BLAST+ no longer reports its use to NCBI.** NCBI's BLAST+ can send a short
+  usage report to NCBI when a search ends, unless it is told not to. Every
+  program is now started with that report turned off (`BLAST_USAGE_REPORT=false`,
+  the switch that NCBI's manual names). A test asks BLAST+ itself and it
+  answers "Phone home disabled" (ADR-037).
+- **The data contract is compared with real runs.** `DATA_CONTRACT.md` listed
+  keys and files as they were planned, and some were never written. It now
+  lists what a run writes, and `tests/test_contract.py` fails when the page and
+  a run differ in either direction. No file changed for this: only the page.
+- **The numbers of the three bundled samples are kept** in
+  `tests/golden/demo_numbers.json`. A change that moves one fails until the
+  file is written again on purpose with `scripts/make_golden.py`.
+- **One list of words for all the wording checks** (`tests/wording.py`): no
+  performance figure, no word of diagnosis, the score never a probability, no
+  note about how the project is run. It reads the documents, the code, the
+  project page and every file of a run, sentence by sentence.
+- **Nothing of a laboratory can be tracked by accident.** A test holds which
+  data files are in the repository and why, that `.gitignore` leaves out
+  reads, results, keys and passwords, and that no file holds a secret in a
+  usual form.
+- **The thesis version is watched.** On every run a CI job asks GitHub where
+  the branch `thesis-v1.0` points and fails when it is not commit `206cb4d`.
+  A ruleset for the branch is written down in `.github/rulesets/`.
+- **The release page says what is in force.** Since 30 December 2026 GitHub
+  refuses a deletion or a force push of `master`, `dev` and `qa`, and `master`
+  takes only a commit that has passed the six checks
+  ([`release-gate.md`](release-gate.md)).
+- **On CI a job without BLAST+ fails.** Before, the tests that search would
+  skip and the job stayed green.
+
+### Fixed: found by the new checks
+
+- **`report RUN --pdf` left the run's record out of date.** The report that
+  was written again had another size and checksum than the manifest said. The
+  manifest's line for the report is now corrected, and the report no longer
+  lists itself on its own last page.
+- **An `N` in a read could count as a match.** Identity could then pass 100%.
+  An `N` is never a match now.
+- **The flag for uneven coverage ignored `--min-evenness`.** It used a fixed
+  0.5. It now uses the same floor as the call.
+- **Every failure of every command is said in the plain form.** A `db` command
+  without its second word, lists of different lengths, a "no" at the threshold
+  warning and `report` on a folder without results printed a line of their own
+  form.
+- **`--version` prints the same line as the top of a run**:
+  "VirusMAPPER 2.0, v2.0.0".
+- **Five sentences** in the documents could be read as more than the tool may
+  say. They are reworded.
+
 ### The report is read inside the window
 
 - **A bar over the result stays in place** while the page scrolls. It holds the

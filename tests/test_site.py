@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.join(REPO, "scripts"))
 
 import build_site  # noqa: E402
 
-from tests.test_constraints import claims_in  # noqa: E402
+from tests import wording  # noqa: E402
+from tests.wording import claims_in  # noqa: E402
 from virusmapper.cli import build_parser  # noqa: E402
 from virusmapper.core import constraints  # noqa: E402
 
@@ -112,6 +113,37 @@ class GuardrailTests(BuiltSite):
             self.assertNotIn(phrase, lowered)
         self.assertIn("not a diagnostic", lowered)
         self.assertIn("EPPO PM 7/151", self.text)
+
+    def blocks(self):
+        """Return the built page as text, one block for each heading, paragraph or picture."""
+
+        text = wording.html_text(self.page)
+        self.assertGreater(len(text.split("\n\n")), 60)
+        return text
+
+    def test_no_block_of_the_page_makes_a_claim_of_performance(self):
+        """A heading or a list item is read alone, so a denial elsewhere does not cover it."""
+
+        self.assertEqual(wording.unexpected("claim", "site/index.html", self.blocks()), [])
+
+    def test_no_block_of_the_page_says_that_a_plant_is_infected_healthy_or_diagnosed(self):
+        """Check each block of the built page for wording about an infected or healthy plant."""
+
+        self.assertEqual(wording.unexpected("neutral", "site/index.html", self.blocks()), [])
+
+    def test_no_block_of_the_page_calls_the_score_a_probability(self):
+        """Check each block of the built page for wording that calls the score a probability."""
+
+        self.assertEqual(wording.unexpected("probability", "site/index.html", self.blocks()), [])
+        self.assertIn("NOT a probability of infection", self.text)
+
+    def test_the_page_carries_no_note_about_how_the_project_is_run(self):
+        """Check the built page for notes about how the project is run."""
+
+        self.assertEqual(wording.unexpected("process", "site/index.html", self.blocks()), [])
+        lowered = self.text.lower()
+        for pattern in wording.NOT_HERE:
+            self.assertNotRegex(lowered, pattern)
 
     def test_the_2020_database_is_a_thesis_test_database(self):
         self.assertIn("37,019", self.text)

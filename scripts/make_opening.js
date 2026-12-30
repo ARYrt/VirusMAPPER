@@ -100,7 +100,7 @@ function draw(t){
     await Promise.all([...Array(PAGES)].map((_, w) => shoot(all.filter((_job, i) => i % PAGES === w))));
     const input = ["-y", "-v", "error", "-framerate", String(FPS), "-i", path.join(work, "%04d.png")];
     execFileSync("ffmpeg", [...input, "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", path.join(out, "opening.mp4")]);
-    execFileSync("ffmpeg", [...input, "-vf", "fps=10,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", path.join(out, "opening.gif")]);
+    execFileSync("ffmpeg", [...input, "-vf", "fps=8,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", path.join(out, "opening.gif")]);
   }
   await browser.close();
   fs.rmSync(work, { recursive: true, force: true });

@@ -159,31 +159,20 @@ export" the original brief asked for.
 
 ### Tier 2 — High value, real work.
 
-**5. Best-hit assignment and genus-level aggregation.** *Three to five days.*
-*Seen for real on 30 December 2026:* the demo sample against a catalogue of
-36,521 references gave a 56-page report, one row for every isolate the reads
-aligned to. The reports now show such a list by name group, which makes it
-readable and changes nothing about the counting. This item is the counting.
-This is a genuine gap, not a feature, and it is demonstrable in one command. A
-read currently contributes to the pileup of every reference it hits, up to 50
-targets. Building a catalogue with the same PVY genome under two accessions and
-running `demo_positive` against it gives:
+**5. Genus-level aggregation.** *Two to three days.*
+The first half of this item is done: each read is counted for one reference,
+the one it fits best, and a tie is named and not decided (ADR-038). A catalogue
+with the same PVY genome under two accessions used to give two rows with the
+same 2,400 reads and an RPM column that summed to 1,000,000 for one virus; it
+now gives one row, which says that all of its reads fit the other record
+equally well.
 
-```
-ACCESSION   VIRUS                            CALL        READS        RPM  BREADTH
-ISO_A.1     Potato virus Y isolate ISO_A.1   detected     2400   500000.0    99.7%
-ISO_B.1     Potato virus Y isolate ISO_B.1   detected     2400   500000.0    99.7%
-```
-
-The same 2,400 reads are counted twice, two detections are reported where there
-is one virus, and the RPM column sums to 1,000,000 across two rows from a single
-virus — which is itself the giveaway, since RPM across all references cannot
-honestly exceed the reads in the sample. Any real catalogue holds several
-isolates per species, so this is not a contrived case. Mixed infections are the norm in potato, so the tool has to distinguish
-*five isolates of one virus* from *five viruses*, and right now it cannot. The
-fix is to assign each read to its best hit and report per genus as well as per
-accession, with ties and near-ties flagged rather than hidden. Until this is
-done, a co-infection report would be misleading, so this ranks above item 8.
+What is left is the report per genus as well as per accession. A potato plant
+often carries more than one virus, so the tool has to help a reader tell *five
+isolates of one virus* from *five viruses*. The name groups of the reports do part of that
+from the names in the catalogue; a count per genus from the taxonomy of the
+records does not exist yet. Near-ties are not flagged either: a read whose
+second reference scores one point less is counted for the first with no mark.
 
 **6. Segmented viruses handled as viruses, not as segments.** *Two to three days.*
 PYVV is a segmented crinivirus and the demo catalogue carries one of its
@@ -196,8 +185,7 @@ nanoviruses and bipartite begomoviruses, which is to say for a real plant virus
 catalogue.
 
 **7. A database fetcher that pins and records a version.** *Three to five days.*
-Already designed in [`docs/project/NCBI_CLIENT.md`](NCBI_CLIENT.md) and not built, because
-this container cannot reach NCBI. Throttled, cached, API-key aware, with the
+Already designed in [`docs/project/NCBI_CLIENT.md`](NCBI_CLIENT.md) and not built. Throttled, cached, API-key aware, with the
 query and the fetch date recorded in the catalogue so a rebuild is reproducible.
 The value is not convenience — `db build` already works from a manual download —
 it is that the query becomes part of the record instead of living in someone's

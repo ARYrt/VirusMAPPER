@@ -39,13 +39,16 @@ EPILOG = _epilog()
 def build_parser():
     """Build the command line parser, with every command and its options."""
 
+    from virusmapper.core import console
+
     parser = argparse.ArgumentParser(
         prog="virusmapper",
         description="Reference-guided detection of plant viruses in sequencing reads.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version="virusmapper " + __version__)
+    # The same line that opens every command and every report.
+    parser.add_argument("--version", action="version", version=console.title())
     subparsers = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     run = subparsers.add_parser(
@@ -445,7 +448,7 @@ def _run_settings(args, thresholds):
 def command_run(args):
     """Run the `run` command: search one sample against a catalogue and print the report."""
 
-    from virusmapper.core import console, constraints, pipeline, report
+    from virusmapper.core import console, constraints, pipeline, report, tools
 
     thresholds = _thresholds_from(args)
     # The steps go to stderr and the report to stdout, so that
@@ -460,11 +463,12 @@ def command_run(args):
             "recorded on the report.", 79)) + "\n")
         for line in thresholds.warning():
             sys.stderr.write("  " + line + "\n")
-        if not args.yes and sys.stdin.isatty():
-            answer = input("Continue? [y/N] ").strip().lower()
-            if answer not in ("y", "yes"):
-                sys.stderr.write("aborted\n")
-                return 2
+        # Asked only where a person can read the question and answer it.
+        if not args.yes and _at_a_terminal():
+            if _ask("Continue? [y/N] ") not in ("y", "yes"):
+                # A person who says no did not meet an error. It is said the
+                # way every stop is said, and nothing was searched or written.
+                raise tools.RunStopped("the changed thresholds were not accepted")
         sys.stderr.write("\n")
 
     teller = _RunStory(story)
@@ -621,10 +625,9 @@ def command_db(args):
     from virusmapper.core.catalogue import Catalogue
 
     if args.db_command is None:
-        sys.stderr.write(
-            "virusmapper db: choose a subcommand (build, links, template, import, index, "
-            "info, verify)\n")
-        return 2
+        raise ValueError(
+            "`virusmapper db` needs a subcommand: build, links, template, import, index, "
+            "info or verify.")
     if args.db_command == "links":
         from virusmapper.core import ncbi_links
 
@@ -652,10 +655,14 @@ def command_db(args):
         return 0
     mismatches = catalogue.verify_lengths()
     if mismatches:
-        sys.stderr.write("length mismatch in %d record(s):\n" % len(mismatches))
-        for accession, stated, actual in mismatches[:20]:
-            sys.stderr.write("  %s: stated %s, sequence %s\n" % (accession, stated, actual))
-        return 1
+        from virusmapper.core import console
+
+        shown = "; ".join("%s states %s bases and its sequence has %s" % mismatch
+                          for mismatch in mismatches[:20])
+        more = "" if len(mismatches) <= 20 else "; and %d more" % (len(mismatches) - 20)
+        raise ValueError(
+            "the catalogue states a length that the sequence does not have, for %s: %s%s."
+            % (console.counted(len(mismatches), "record"), shown, more))
     sys.stdout.write("%d records, lengths consistent\n" % len(catalogue))
     return 0
 
@@ -881,15 +888,16 @@ def _index_catalogue(path, force=False):
 def command_report(args):
     """Print the report of a finished run again, or write its PDF report again."""
 
-    from virusmapper.core import report
+    from virusmapper.core import pdfreport, report
 
     if args.pdf:
-        from virusmapper.core import pdfreport
-
         run = pdfreport.load_run(args.run_directory)
         target = pdfreport.run_pdf_path(run, paper=args.paper, full=args.full)
         written = pdfreport.write_run_pdf(args.run_directory, path=target, paper=args.paper,
                                           full=args.full)
+        if args.paper == "dark" and not args.full:
+            # The run's own report was replaced: its checksum in the manifest follows.
+            pdfreport.record_run_pdf(args.run_directory, written)
         sys.stdout.write("PDF report written to %s\n" % written)
         if pdfreport.is_summarised(run) and not args.full:
             sys.stdout.write(
@@ -905,8 +913,10 @@ def command_report(args):
             results = os.path.join(args.run_directory, name)
             break
     if results is None:
-        sys.stderr.write("no *_results.json in " + args.run_directory + "\n")
-        return 1
+        # The same sentence as for --pdf: both read the same folder.
+        raise pdfreport.ReportError(
+            "%s holds no *_results.json, so it is not a finished run and there is nothing "
+            "to report on." % args.run_directory)
     with open(results, "r", encoding="utf-8") as handle:
         payload = json.load(handle)
     if args.json:
@@ -1092,6 +1102,20 @@ def _at_a_terminal():
     return sys.stdin is not None and sys.stdin.isatty() and sys.stderr.isatty()
 
 
+def _ask(question):
+    """Ask the person a question on stderr and return the answer in lower case, or None."""
+
+    # The question is not given to input(): input() can write it to stdout, and
+    # stdout is for the result, which may be going into a file. None means that
+    # there was nobody to answer.
+    sys.stderr.write(question)
+    sys.stderr.flush()
+    try:
+        return input().strip().lower()
+    except EOFError:
+        return None
+
+
 def _offer_blast(args):
     """Offer to download BLAST+ when it is missing, and return whether it is there now.
 
@@ -1108,12 +1132,7 @@ def _offer_blast(args):
     sys.stderr.write(
         "It can be downloaded now from NCBI into VirusMAPPER's own folder. This is done\n"
         "once and takes a few minutes.\n")
-    sys.stderr.flush()
-    try:
-        answer = input("Download it now? [Y/n] ").strip().lower()
-    except EOFError:
-        return False
-    if answer not in ("", "y", "yes"):
+    if _ask("Download it now? [Y/n] ") not in ("", "y", "yes"):
         return False
     return tools.fetch_blast()
 

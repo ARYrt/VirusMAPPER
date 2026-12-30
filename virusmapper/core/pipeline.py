@@ -13,6 +13,7 @@ import os
 import time
 
 from virusmapper.core import (
+    assign,
     blast,
     constraints,
     dedup,
@@ -231,14 +232,20 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         started = time.time()
         progress("building consensus")
         stage("score", 0.0)
+        # Each sequence is counted for one reference, the one it fits best.
+        # Every alignment stays in the hits file, marked counted or not.
+        assignment = assign.one_reference_each(hits)
+        for hit, record in zip(hits, hit_records):
+            record["counted"] = assignment.is_counted(hit)
         records, consensus_by_reference, depth_by_reference = _score(
-            hits, catalogue, collapsed.total_reads, thresholds, flags, progress,
+            assignment, catalogue, collapsed.total_reads, thresholds, flags, progress,
             on_scored=lambda done, total: stage(
                 "score", done / total, scored=done, references=total),
         )
         stage("score", 1.0, scored=len(records), references=len(records))
         manifest.add_stage("consensus", time.time() - started,
-                           inputs=len(hits), outputs=len(records))
+                           inputs=len(hits), outputs=len(records),
+                           dropped=assignment.not_counted)
 
         # 5. write
         stage("write", 0.0)
@@ -520,9 +527,10 @@ def _hit_record(hit, aligner):
     }
 
 
-def _score(hits, catalogue, total_reads, thresholds, flags, progress, on_scored=None):
-    """Group the hits by reference and build the record, consensus and depth of each."""
+def _score(assignment, catalogue, total_reads, thresholds, flags, progress, on_scored=None):
+    """Group the counted hits by reference and build the record, consensus and depth of each."""
 
+    hits = assignment.counted
     missing = catalogue.reconcile(hit.reference for hit in hits)
     if missing:
         raise KeyError(
@@ -554,6 +562,8 @@ def _score(hits, catalogue, total_reads, thresholds, flags, progress, on_scored=
         record = build_record(
             reference, pileup, consensus, ties, identities, evalues,
             total_reads, thresholds, flags=reference_flags,
+            tied_reads=assignment.tied_reads.get(accession, 0),
+            tied_with=assignment.tied_with.get(accession, ()),
         )
         record["flags"] = reference_flags.names()
         for name in reference_flags.names():

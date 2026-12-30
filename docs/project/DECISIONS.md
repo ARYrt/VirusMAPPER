@@ -1055,3 +1055,88 @@ consolidate` takes any number of runs.
 *What guards it.* `tests/test_gui.py` compares the figures with those of a run started alone.
 
 ---
+
+## ADR-037 — A base rule is held by a test, and BLAST+ is started with its usage report off
+**2026-12-30. Accepted.**
+
+The rules that make this tool what it is are each held by a test that fails when the rule is
+broken: a run opens no connection, the engine needs the standard library only, no output and no
+page states a performance figure or a diagnosis, the score is never called a probability, the data
+contract lists what a run writes, the bundled samples give the same numbers, every failure is said
+in plain words, and nothing of a laboratory is tracked. `docs/project/CONTRIBUTING.md` lists each
+rule with the test that holds it, and what no test holds.
+
+*Why.* Several of these rules were held by a sentence and by nothing else. A sentence does not
+fail when somebody breaks it. The first run of the new checks showed it: the data contract listed
+keys that no run wrote, a report written again left the manifest out of date, and BLAST+ was
+started with its usage report left on.
+
+*BLAST+'s usage report.* NCBI's BLAST+ can send a short usage report to NCBI when a search ends
+(NCBI's manual, "Configuring BLAST": <https://www.ncbi.nlm.nih.gov/books/NBK569858/>). The tool
+says that it contacts nothing during a run, so every program is started with
+`BLAST_USAGE_REPORT=false`, the switch that the manual names, whatever the user's own shell says.
+There is no option to turn the report back on.
+
+*What was checked, and what was not.* With the builds of BLAST+ 2.16.0 and 2.17.0 that were
+tried, `blastn` and `makeblastdb` say "Phone home enabled" when they are started plainly and
+"Phone home disabled" when VirusMAPPER starts them. The build of Debian and Ubuntu (2.12.0) keeps
+the report off by itself. On Linux, one small search with the report left on was watched with
+`strace` for each of the three builds, and none opened a connection, so it is not known whether a
+run of VirusMAPPER ever sent a report. NCBI's own builds for Windows and macOS were not watched.
+The tests do not watch what BLAST+ does on the network: they read how it is started and ask it
+which state it is in.
+
+*Consequences.* A number of a bundled sample cannot change without `tests/golden/demo_numbers.json`
+being written again on purpose. A new key or file in a results folder fails until the data
+contract lists it. A new sentence with a word from the lists of `tests/wording.py` fails until it
+is reworded, or until it is entered in that file as said on purpose, with the reason.
+
+*What would change it.* A measured validation study changes what may be claimed (ADR-018), and
+with it the lists of words.
+
+*What guards it.* `tests/test_base.py`, `tests/test_contract.py`, `tests/wording.py` and the
+tests that use it, and `tests/test_release_gate.py` for the thesis branch.
+
+---
+
+## ADR-038 — A read is counted for one reference, and a tie is named
+**2026-12-30. Accepted.**
+
+A sequence is counted for one reference: the reference of its alignment with the highest bit
+score. When several references share that score, the references are taken in turn, each time the
+one that the most of the remaining reads fit best, and it takes all of those reads; when two are
+equal, the accession that sorts first. The rule is `virusmapper/core/assign.py`.
+
+*Why.* The search keeps up to 50 references for one sequence, and each of them counted it. On a
+catalogue of 36,521 references the bundled sample gave a report of 56 pages, one row for every
+isolate the reads aligned to. Two records of one genome gave two findings with the same reads,
+and the RPM of one run added up to more than a million. That is counting, not evidence.
+
+*What the rule does not do.* It does not decide which of several tied references is in the
+sample. Reads that fit two records equally well carry no information about which one it is, and
+the order of two accessions carries none either. So the record of the reference that took the
+reads says how many of its reads were tied and names the other references, a flag is raised, and
+the reports print it under the row. A reference that lost every read to another one has no
+record of its own; its alignments stay in the hits file, marked as not counted.
+
+*Consequences.* The sum of the reads of the records of a run is the number of reads that aligned,
+and the RPM of a run cannot pass a million. Figures of runs made before and after this record are
+not comparable where a read aligned to more than one reference, so the manifest is version 1.3
+and a report over several runs says when it joins both kinds. The name groups of ADR-031 stay: a
+catalogue with many isolates of one virus can still report many of them, because different reads
+fit different isolates best. With `--aligner magicblast` nothing changes, because that program
+gives one alignment for a sequence.
+
+*What was checked, and what was not.* On made-up catalogues that hold Potato virus Y under two
+and under four records (the same genome twice, and copies changed at 2% and 10% of the
+positions), with the bundled reads. Not checked: a real catalogue with hundreds of isolates, and
+how long the choice takes there. Near-ties are not marked: a sequence whose second reference
+scores one point less is counted for the first with no note.
+
+*What would change it.* A count per genus (roadmap, item 5), or a rule that shares tied reads
+out between references, which would need a reason that this one does not have.
+
+*What guards it.* `tests/test_assign.py`, and `tests/test_contract.py`, which runs a catalogue
+with one genome under two names.
+
+---

@@ -39,14 +39,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      # BLAST+ is only needed for the integration tests, which skip without it.
+      # BLAST+ is needed by the tests that search. Without it they would skip,
+      # so tests/test_base.py fails on a job that has none.
       - name: Install BLAST+ (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ncbi-blast+
 
       - name: Install BLAST+ (macOS)
         if: runner.os == 'macOS'
-        run: brew install blast || echo "BLAST+ unavailable; integration tests will skip"
+        run: brew install blast
 
       # The same script the release uses, so the Windows bundle's BLAST+ is
       # exercised on every push. It keeps the DLLs NCBI ships beside the
@@ -122,6 +123,17 @@ jobs:
       - name: The start file for Linux and macOS
         if: runner.os != 'Windows' && matrix.python == '3.13'
         run: sh start.sh --check --fetch
+
+      # The thesis version of 2020 is kept on a branch of its own. If that
+      # branch is moved or deleted, this step fails on the next run. The
+      # commit is the one docs/project/release-gate.md names.
+      - name: The thesis version is where it was
+        if: runner.os == 'Linux' && matrix.python == '3.13'
+        run: |
+          set -euo pipefail
+          found="$(git ls-remote https://github.com/${{ github.repository }}.git refs/heads/thesis-v1.0 | cut -f1)"
+          echo "thesis-v1.0 is at: ${found:-nothing, the branch is gone}"
+          test "$found" = "206cb4d303da65cda91a9d041d818520a145e668"
 
       # The bundled test files are generated. If the generator and the
       # committed bytes disagree, one of the two is stale.

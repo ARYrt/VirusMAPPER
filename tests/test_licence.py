@@ -1,11 +1,9 @@
 """The code is open source under the MIT licence, and every copy says so.
 
-Decided by the author on 30 December 2026, without waiting for the answer on
-the copyright line. The file names two holders. The first line is the thesis
-source's own declaration, word for word, and whether it should read
-differently is still asked of the group's two supervisors. So these tests
-hold three things together: what the licence file says, what travels with a
-copy, and that no page claims the question is closed.
+The licence file was added on 30 December 2026. It names two holders. The
+first copyright line is the thesis source's own declaration, word for word.
+These tests hold three things together: what the licence file says, what
+travels with a copy, and that no page says that anybody approved the licence.
 
 None of these need BLAST+.
 """

@@ -156,6 +156,44 @@ def below_demarcation_note(record):
     )
 
 
+def tied_note(record):
+    """Return the note for a record whose reads fit another reference too, or None.
+
+    The sentence that goes under a record when some of its reads fit another
+    reference equally well. One wording, used by every interface. A record
+    written before each read was counted once has no such figure, and no note.
+    """
+
+    reads = record.get("reads", {})
+    tied = reads.get("tied") or 0
+    if not tied:
+        return None
+    names = list(record.get("tied_with") or ())
+    return (
+        "{:,} of its {:,} reads fit {} equally well ({}). Which of these references "
+        "is in the sample is not decided here.".format(
+            tied, reads.get("total", tied),
+            "another reference" if len(names) == 1 else "other references",
+            ", ".join(names) if names else "not named",
+        )
+    )
+
+
+def _notes_under(record):
+    """Return the lines printed under the row of a record in the text report."""
+
+    lines = []
+    note = below_demarcation_note(record)
+    if note:
+        lines.append("%-14s   -> %s" % ("", note))
+    note = tied_note(record)
+    if note:
+        # A long sentence: it is broken so that it stays under its row.
+        for number, part in enumerate(constraints._wrap(note, 76)):
+            lines.append("%-14s   %s %s" % ("", "->" if number == 0 else "  ", part))
+    return lines
+
+
 def status_line(payload):
     """One line for a status bar. Never the call without the caveat beside it.
 
@@ -292,9 +330,7 @@ def render_text_report(payload, full=False):
         for group in shown:
             lines.append(_text_row(group["leader"]))
             lines.append("%-14s   -> %s" % ("", groups.line(group)))
-            note = below_demarcation_note(group["leader"])
-            if note:
-                lines.append("%-14s   -> %s" % ("", note))
+            lines.extend(_notes_under(group["leader"]))
         lines.append("")
         if len(shown) < len(grouped):
             lines.append("The %d strongest name groups of %d are printed."
@@ -312,9 +348,7 @@ def render_text_report(payload, full=False):
         lines.append(header)
         for record in records:
             lines.append(_text_row(record))
-            note = below_demarcation_note(record)
-            if note:
-                lines.append("%-14s   -> %s" % ("", note))
+            lines.extend(_notes_under(record))
     lines.append("")
     flags = payload.get("flags", [])
     if flags:

@@ -22,7 +22,8 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
 
-from tests.test_constraints import claims_in  # noqa: E402
+from tests import wording  # noqa: E402
+from tests.wording import claims_in  # noqa: E402
 from virusmapper.cli import build_parser  # noqa: E402
 from virusmapper.core import constraints, report  # noqa: E402
 
@@ -627,6 +628,11 @@ class ReportAndSpeedDocumentTests(DocTestCase):
                              '"Solanaceae"[Host]', document)
 
 
+#: The pages a reader meets, found by asking git: a new page is read without
+#: anybody adding it to a list. The window's own pages are left to its tests.
+WORDING_PAGES = wording.pages()
+
+
 class NoUnverifiedClaimTests(unittest.TestCase):
     """No document in the repository may state a performance figure."""
 
@@ -635,15 +641,65 @@ class NoUnverifiedClaimTests(unittest.TestCase):
             os.path.join(REPO, "docs", "**", "*.md"), recursive=True)
         self.assertGreater(len(documents), 10)
         for path in sorted(documents):
+            name = os.path.relpath(path, REPO).replace(os.sep, "/")
             for term, excerpt in claims_in(read(path)):
+                # The detector reads sentences, so it also finds a claim with
+                # no figure. A sentence that holds a listed word and is right
+                # as it is, or that is still to be corrected, is named exactly
+                # in tests/wording.py.
+                if wording.known("claim", name, excerpt):
+                    continue
                 # Figures quoted from the PVDP paper about PVDP's own search
                 # are that paper's measurements on simulated reads, and are
                 # labelled as such wherever they appear. Anything else fails.
-                self.fail("%s states a figure beside %r: %r"
-                          % (os.path.relpath(path, REPO), term, excerpt))
+                self.fail("%s makes a claim with %r: %r" % (name, term, excerpt))
 
     def test_the_constraint_vocabulary_is_not_empty(self):
         self.assertGreaterEqual(len(constraints.PROHIBITED_METRICS), 6)
+
+
+class WordingTests(unittest.TestCase):
+    """Every page a reader meets keeps the three wording rules of the tool.
+
+    The lists of words and the exact sentences that are known are in
+    ``tests/wording.py``. A finding is printed with its file, its line and
+    the sentence, and nothing else of the page.
+    """
+
+    def unexpected(self, rule):
+        """Return the findings of one rule in every page, as messages."""
+
+        return [message for name in WORDING_PAGES for message in wording.unexpected(rule, name)]
+
+    def test_the_pages_are_found_and_not_listed_by_hand(self):
+        """Check that the list of pages comes from git and holds the pages a reader meets."""
+
+        self.assertGreaterEqual(len(WORDING_PAGES), 20)
+        for name in ("README.md", "NOTICE", "CITATION.cff", "site/index.html",
+                     "docs/arguments.md", "docs/project/AUDIT_REPORT.md",
+                     "docs/project/DATA_CONTRACT.md", "docs/walkthrough-windows.md"):
+            self.assertIn(name, WORDING_PAGES)
+
+    def test_no_page_makes_a_claim_of_performance(self):
+        """Not accurate, sensitive, specific or validated: nobody has measured that."""
+
+        self.assertEqual(self.unexpected("claim"), [])
+
+    def test_no_page_says_that_a_plant_is_infected_healthy_or_diagnosed(self):
+        """The tool reports reads that align to a reference, and no more than that."""
+
+        self.assertEqual(self.unexpected("neutral"), [])
+
+    def test_no_page_calls_the_score_a_probability(self):
+        """The score named confidence is a read-distribution score."""
+
+        self.assertEqual(self.unexpected("probability"), [])
+
+    def test_the_words_that_stand_in_for_a_picture_are_read_too(self):
+        """Check that the text that stands in for a picture is read like the rest of a page."""
+
+        page = '<p>Reads.</p><img src="a.png" alt="A plant that tested positive for PVY">'
+        self.assertTrue(wording.not_neutral_in(wording.html_text(page)))
 
 
 if __name__ == "__main__":

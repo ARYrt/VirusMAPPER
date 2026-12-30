@@ -25,7 +25,8 @@ STAGES = (
      "(blastn, dc-megablast).",
      "sequences, reference catalogue", "alignments to references"),
     ("consensus", "Score", False,
-     "Pile the alignments up on each reference: reads, breadth and depth of "
+     "Count each sequence for the one reference it fits best, then pile the "
+     "counted alignments up on each reference: reads, breadth and depth of "
      "coverage, identity, a consensus sequence, the read-distribution score, the "
      "call and the QC flags.",
      "alignments, catalogue", "one evidence record per reference"),
