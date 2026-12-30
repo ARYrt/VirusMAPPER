@@ -1,6 +1,6 @@
 # Does this bring value, and what is worth adding
 
-Written as an annex to [`docs/project/PROPOSAL.md`](PROPOSAL.md), for the same two readers.
+Written for anybody deciding whether to use this tool or to add to it.
 
 Two questions, answered in that order: whether the tool is worth having at all,
 and what would make it worth more. Nothing here claims sensitivity, specificity
@@ -23,9 +23,9 @@ that is a difference in kind, not in convenience. It is also the difference
 that still holds on the day the internet is down, which is usually the day it
 matters.
 
-It is now a rule and not only an advantage: **the laboratory's sequence data
-does not leave the laboratory's computers** (ADR-024). Nothing on this list may
-break it.
+It is now a rule and not only an advantage: **the tool uploads nothing, and a
+person's sequence data stays on the computer where the tool runs.** Nothing on
+this list may break it.
 
 **It produces consensus scaffolds, which the group's own pipeline does not.**
 PVDP states plainly that it is not an assembly tool. VirusMAPPER reconstructs a
@@ -152,7 +152,7 @@ from a project into a command.
 `<sample>_report.pdf` into its own folder (ADR-027).
 The coverage plots exist but are optional and scattered. One self-contained HTML
 file per sample — the table, a coverage plot per reported reference, the flags,
-the thresholds, the manifest summary — is what a supervisor actually looks at
+the thresholds, the manifest summary — is what the person in charge actually looks at
 and what gets attached to an email. No new computation; it is a template over
 `results.json`. Low effort, high perceived value, and it is the "multi-report
 export" the original brief asked for.
@@ -280,9 +280,8 @@ feed the contigs in as a query.
 the window is a convenience. Effort spent on the window is effort not spent on
 items 1 to 6, and the window is not what makes the tool trustworthy.
 
-**A hosted version for the laboratory, or any computing outside it.** The
-laboratory's sequence data does not leave the laboratory's computers. The tool
-is installed and run where the data is, and nothing else is proposed.
+**A hosted version, or any computing outside the user's own computer.** The
+tool is installed and run where the data is, and nothing else is proposed.
 
 **Anything that states diagnostic performance** before item 11 exists.
 
