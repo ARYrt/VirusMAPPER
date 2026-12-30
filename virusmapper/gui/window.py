@@ -122,7 +122,8 @@ def _app_mode(application, url):
     try:
         status = subprocess.call(
             [browser, "--app=" + url, "--user-data-dir=" + profile, "--no-first-run",
-             "--no-default-browser-check", "--window-size=%d,%d" % SIZE],
+             "--no-default-browser-check", "--disable-background-networking",
+             "--disable-component-update", "--disable-sync", "--window-size=%d,%d" % SIZE],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return False

@@ -171,7 +171,7 @@ the bundled test files.
 ### `gui`
 
 `virusmapper gui` opens the optional window over the same engine. It is a page
-served to this computer only, on 127.0.0.1, and nothing leaves the machine.
+served to this computer only, on 127.0.0.1, and no reads or results leave the machine.
 
 | Option | What it does |
 | --- | --- |

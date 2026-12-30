@@ -300,8 +300,8 @@ The notice at the foot of the window never goes away: every record needs an
 independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the
 text report the command line prints, word for word.
 
-The window runs on this computer only. Nothing leaves it, and no installation
-is needed: it uses the web view, Edge or Chrome the computer already has, and
+The window runs on this computer only. Your reads and results never leave it,
+and no installation is needed: it uses the web view, Edge or Chrome the computer already has, and
 otherwise your default browser. `virusmapper gui --mode browser` asks for the
 browser directly.
 
