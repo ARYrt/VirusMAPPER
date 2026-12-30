@@ -11,7 +11,7 @@ import os
 import pathlib
 import sys
 
-from virusmapper import __version__
+from virusmapper import DISPLAY_NAME, __version__
 
 
 # Taken from core.constraints, so the help text, every report and the run
@@ -452,7 +452,7 @@ def command_doctor(args):
         json.dump(payload, sys.stdout, indent=2)
         sys.stdout.write("\n")
     else:
-        sys.stdout.write("VirusMAPPER %s\n\n" % __version__)
+        sys.stdout.write("%s, version %s\n\n" % (DISPLAY_NAME, __version__))
         for name, tool in found.items():
             if tool.available:
                 mark, note = "ok  ", "%s  (%s)" % (tool.version or "version not reported",

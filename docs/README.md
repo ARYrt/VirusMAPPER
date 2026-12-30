@@ -1,4 +1,4 @@
-# What is in `docs/`
+# VirusMAPPER 2.0 — what is in `docs/`
 
 ## To use the program
 

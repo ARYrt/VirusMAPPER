@@ -163,7 +163,8 @@ class CitationTests(Case):
 
     def test_it_is_citation_file_format_1_2_0(self):
         for pattern in (r"(?m)^cff-version: 1\.2\.0$", r"(?m)^type: software$", r"(?m)^message: ",
-                        r'(?m)^title: "VirusMAPPER"$', r"(?m)^authors:$", r"(?m)^license: MIT$",
+                        r'(?m)^title: "VirusMAPPER 2\.0"$', r"(?m)^authors:$",
+                        r"(?m)^license: MIT$",
                         r'(?m)^repository-code: "https://github\.com/ARYrt/VirusMAPPER"$'):
             self.assertRegex(self.head, pattern)
 

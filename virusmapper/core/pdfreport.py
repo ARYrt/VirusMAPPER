@@ -29,6 +29,7 @@ import json
 import math
 import os
 
+from virusmapper import DISPLAY_NAME
 from virusmapper.core import blast, constraints, groups, pdfcanvas, stages
 from virusmapper.core import report as text_report
 
@@ -409,8 +410,8 @@ class _Flow:
 
     def new_page(self):
         self.page = self.document.new_page(background=self.c["page"])
-        self.page.text(self.left, 30, "VirusMAPPER", size=9, font="bold", color=self.c["accent"])
-        offset = pdfcanvas.text_width("VirusMAPPER", 9, "bold") + 7
+        self.page.text(self.left, 30, DISPLAY_NAME, size=9, font="bold", color=self.c["accent"])
+        offset = pdfcanvas.text_width(DISPLAY_NAME, 9, "bold") + 7
         self.page.text(self.left + offset, 30, self.label, size=9, color=self.c["muted"])
         self.page.text(self.right, 30, pdfcanvas.fit(self.subject, 300, 9), size=9,
                        color=self.c["muted"], align="right")
@@ -1130,8 +1131,9 @@ def _title(flow, title, subtitle, badge=None):
 
 
 def _document(title, subject, created, version):
-    return pdfcanvas.Document(title, subject=subject, author="VirusMAPPER",
-                              creator="VirusMAPPER %s" % version, created=created)
+    return pdfcanvas.Document(title, subject=subject, author=DISPLAY_NAME,
+                              creator="%s, version %s" % (DISPLAY_NAME, version),
+                              created=created)
 
 
 def _version():
@@ -1167,7 +1169,7 @@ def render_run(run, path, paper="dark", created=None, full=False):
     manifest = run["manifest"] or {}
     version = manifest.get("virusmapper", {}).get("version") or _version()
 
-    document = _document("VirusMAPPER run report: %s" % sample,
+    document = _document("%s run report: %s" % (DISPLAY_NAME, sample),
                          "Screening result, not a diagnosis. Run %s." % details.get("run_id"),
                          created, version)
     flow = _Flow(document, c, "Run report", sample)
@@ -1246,8 +1248,9 @@ def render_run(run, path, paper="dark", created=None, full=False):
     _qc_flags(flow, payload)
     _how_to_read(flow)
     _run_record(flow, run)
-    flow.finish("VirusMAPPER %s. Run %s, sample %s. Written from %s." % (
-        version, details.get("run_id", "?"), sample, os.path.basename(run["results_path"])))
+    flow.finish("%s, version %s. Run %s, sample %s. Written from %s." % (
+        DISPLAY_NAME, version, details.get("run_id", "?"), sample,
+        os.path.basename(run["results_path"])))
     document.save(path)
     return path
 
@@ -1614,7 +1617,7 @@ def write_consolidated(run_directories, out_directory=None, title=None, paper="d
     warnings = comparability_warnings(runs)
 
     label = "%d run%s" % (len(runs), "" if len(runs) == 1 else "s")
-    document = _document(title or "VirusMAPPER consolidated report",
+    document = _document(title or "%s consolidated report" % DISPLAY_NAME,
                          "Screening results, not diagnoses. %s." % label, created, version)
     flow = _Flow(document, c, "Consolidated report", label)
     _title(flow, title or "Consolidated report",
@@ -1693,8 +1696,8 @@ def write_consolidated(run_directories, out_directory=None, title=None, paper="d
                       "notes": [(run["folder"], "muted")]})
     _table(flow, (("#", 20, "left"), ("Results file", 280, "left"), ("Run id", 110, "left"),
                   ("SHA-256, first 16", 113, "right")), table)
-    flow.finish("VirusMAPPER %s. Consolidated report over %s, written %s." % (
-        version, label, created.isoformat(timespec="seconds")))
+    flow.finish("%s, version %s. Consolidated report over %s, written %s." % (
+        DISPLAY_NAME, version, label, created.isoformat(timespec="seconds")))
     _check(stop)
 
     parent = out_directory or os.path.dirname(runs[0]["directory"])

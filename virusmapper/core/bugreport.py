@@ -10,12 +10,12 @@ import platform
 import re
 from urllib.parse import quote
 
-from virusmapper import __version__
+from virusmapper import DISPLAY_NAME, __version__
 from virusmapper.core import tools
 
 EMAIL = "amrivillast@unal.edu.co"
 ISSUES = "https://github.com/ARYrt/VirusMAPPER/issues/new"
-SUBJECT = "VirusMAPPER bug report"
+SUBJECT = "%s bug report" % DISPLAY_NAME
 
 TEMPLATE = """What I was doing:
 {doing}
@@ -49,7 +49,7 @@ def without_names(text):
 def facts(error=None, detail=None, interface="command line"):
     blast = tools.inspect(tools.REQUIRED).get("blastn")
     lines = [
-        "VirusMAPPER %s, %s" % (__version__, interface),
+        "%s, version %s, %s" % (DISPLAY_NAME, __version__, interface),
         platform.platform(),
         "Python %s" % platform.python_version(),
         "BLAST+ %s" % (blast.version if blast and blast.available else "not found"),

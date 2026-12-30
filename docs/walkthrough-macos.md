@@ -1,4 +1,4 @@
-# VirusMAPPER on macOS — first run
+# VirusMAPPER 2.0 on macOS — first run
 
 Everything here uses the test files that come with the download. Nothing is
 sent anywhere. No internet connection is needed after the download.

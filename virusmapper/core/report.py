@@ -16,6 +16,7 @@ breaks any downstream parser on a field containing a tab or a newline.
 import json
 import re
 
+from virusmapper import DISPLAY_NAME
 from virusmapper.core import blast, constraints, groups
 
 _UNSAFE = re.compile(r"[\s|>]+")
@@ -212,7 +213,7 @@ def render_text_report(payload, full=False):
         lines.append("! " + line)
     lines.append("")
     run = payload.get("run", {})
-    lines.append("VirusMAPPER run %s" % run.get("run_id", "?"))
+    lines.append("%s, run %s" % (DISPLAY_NAME, run.get("run_id", "?")))
     lines.append("sample: %s" % run.get("sample", "?"))
     catalogue = payload.get("catalogue", {})
     lines.append("catalogue: %s %s (%s references searched)" % (
