@@ -154,6 +154,23 @@ class ToolProbeTests(unittest.TestCase):
             2, "BLAST Database error: No alias or index file found for nucleotide database")
         self.assertIn("virusmapper db index", message)
 
+    def test_an_unreadable_index_is_explained_whatever_the_build_calls_it(self):
+        """Ubuntu's BLAST+ 2.16 words the same fault differently, and CI found it."""
+
+        for stderr in (
+            "BLAST Database error: Database memory map file error",
+            "BLAST Database error: LMDB runtime error: mdb_env_open: MDB_VERSION_MISMATCH",
+        ):
+            message = tools.explain_failure(3, stderr)
+            self.assertIsNotNone(message, stderr)
+            self.assertIn("db index --force", message)
+
+    def test_a_missing_index_is_not_mistaken_for_an_unreadable_one(self):
+        message = tools.explain_failure(
+            2, "BLAST Database error: No alias or index file found for nucleotide database")
+        self.assertIn("db index <catalogue>", message)
+        self.assertNotIn("--force", message)
+
     def test_an_ordinary_failure_is_left_alone(self):
         self.assertIsNone(tools.explain_failure(1, "Error: something else"))
 

@@ -119,6 +119,15 @@ def _sha256(path):
     return "sha256:" + digest.hexdigest()
 
 
+#: What different BLAST+ builds print when an index exists and cannot be read.
+_UNREADABLE_INDEX = (
+    "LMDB",
+    "MDB_",
+    "Database memory map file error",
+    "BLAST Database error",
+)
+
+
 def explain_failure(returncode, stderr=""):
     """Turn an exit status into something a person can act on, or ``None``.
 
@@ -137,16 +146,20 @@ def explain_failure(returncode, stderr=""):
             % (_WINDOWS_LOADER_FAILURES[status], status)
         )
     text = stderr or ""
-    if "LMDB" in text or "not an LMDB file" in text:
-        return (
-            "the BLAST index beside this database was written by a different "
-            "BLAST+ build, and this one cannot read it. The index is derived "
-            "data: rebuild it with `virusmapper db index --force <catalogue>`."
-        )
     if "No alias or index file found" in text:
         return (
             "this database has no BLAST index yet. Build it with "
             "`virusmapper db index <catalogue>`."
+        )
+    # The index is there and this BLAST+ cannot read it. The wording differs
+    # by build: Homebrew's 2.17 says "File is not an LMDB file", Ubuntu's 2.16
+    # says "Database memory map file error". Either way the remedy is the same.
+    if any(marker in text for marker in _UNREADABLE_INDEX):
+        return (
+            "this BLAST+ cannot read the BLAST index beside this database. It "
+            "was written by a different BLAST+ build, or it is damaged. The "
+            "index is derived data: rebuild it with "
+            "`virusmapper db index --force <catalogue>`."
         )
     return None
 

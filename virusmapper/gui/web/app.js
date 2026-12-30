@@ -255,10 +255,12 @@ function missing() {
 }
 function viewNew() {
   const form = app.form; const gap = missing(); const scroll = $("content").scrollTop;
+  // The toggle event comes late: a redraw before it would close the options.
+  const shown = $("options"); if (shown) form.open = shown.open;
   const start = el("button", { class: "button primary large", id: "start", disabled: Boolean(gap), onclick: startRun }, "Start analysis");
   const samples = app.state.samples;
   const changed = Object.keys(form.thresholds).length;
-  const details = el("details", { class: "card", open: form.open, ontoggle: (event) => { form.open = event.target.open; } }, el("summary", {}, "Options", changed ? el("span", { class: "tag warn" }, plural(changed, "threshold") + " changed") : null),
+  const details = el("details", { class: "card", id: "options", open: form.open, ontoggle: (event) => { form.open = event.target.open; } }, el("summary", {}, "Options", changed ? el("span", { class: "tag warn" }, plural(changed, "threshold") + " changed") : null),
     el("div", { class: "row" }, el("span", { class: "label" }, "Results"), el("div", { class: "grow ellipsis", title: app.state.output_root }, app.state.output_root),
       el("button", { class: "button", onclick: attempt(async () => { const p = await pick("folder", "Where should results go?"); if (p) { app.state.output_root = p[0]; viewNew(); } }) }, "Choose…")),
     el("div", { class: "row" }, el("span", { class: "label" }, "Processors"), el("div", { class: "grow quiet" }, "Of " + app.state.threads + " on this computer. Left empty, BLAST decides."),

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VirusMAPPER — plant virus screening for the lab's own computer</title>
+<meta name="description" content="VirusMAPPER screens Illumina reads for plant viruses against a reference catalogue you control, offline. In review on its development branch; not released.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5fd6'/%3E%3Cpath d='M7 10l5 13h1.6L16 16.5 18.4 23H20l5-13h-2.6l-3.2 9-2.4-6.6h-1.6L12.8 19 9.6 10z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="ribbon" role="status">
+  <strong>In review, not released.</strong>
+  This page describes the development branch, version {{version}}. It is awaiting
+  review by the research group's two supervisors. There is no download yet.
+</div>
+
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true">VM</span>VirusMAPPER</a>
+    <nav aria-label="Sections">
+      <a href="#does">What it does</a>
+      <a href="#result">Reading a result</a>
+      <a href="#install">Install</a>
+      <a href="#databases">Databases</a>
+      <a href="#status">Status</a>
+      <a href="#credits">Credits</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero wrap">
+  <div class="hero-text">
+    <p class="eyebrow">Biotecnología Microbiana · Universidad Nacional de Colombia, Medellín</p>
+    <h1>Plant virus screening that runs on the lab's own computer</h1>
+    <p class="lead">
+      VirusMAPPER takes Illumina reads, searches them against a reference catalogue
+      you control, and reports for each reference how many reads aligned, how much of
+      the genome they cover, at what identity, and a consensus sequence rebuilt from
+      them. It runs offline. There is no account, no upload, and no service deciding
+      what is in the database.
+    </p>
+    <p class="actions">
+      <a class="button primary" href="{{repo}}/blob/dev/PROPOSAL.md">Read the proposal</a>
+      <a class="button" href="#install">Try it from source</a>
+      <a class="button" href="{{repo}}/tree/dev">Source on GitHub</a>
+    </p>
+  </div>
+  <figure class="hero-figure">
+    <!-- slot:teaser media/teaser.gif | VirusMAPPER on the command line and in its window on Windows, Linux and macOS -->
+    <a href="images/terminal-run-positive.svg"><img src="images/terminal-run-positive.svg" alt="Terminal capture of a VirusMAPPER run on the bundled positive sample: two references reported as detected, with reads, coverage, identity and score on one row each, followed by the screening notice."></a>
+    <figcaption>A real run on the bundled positive sample, captured from the terminal.</figcaption>
+    <!-- /slot:teaser -->
+  </figure>
+</section>
+
+<section class="wrap" aria-labelledby="scope-title">
+  <div class="scope">
+    <h2 id="scope-title">What it is, and what it is not</h2>
+    <ul>
+      <li><strong>What it is.</strong> {{scope}}</li>
+      <li><strong>What a result means.</strong> {{detection_meaning}}</li>
+      <li><strong>Confirmation.</strong> {{confirmation}}</li>
+      <li><strong>Performance.</strong> {{no_performance_claim}}</li>
+    </ul>
+    <p class="fine">These four statements are printed by the tool itself, in every report and every
+    output file. The wording on this page is taken from the same source.</p>
+  </div>
+</section>
+
+<section class="wrap" id="does">
+  <h2>What it does</h2>
+  <div class="cards">
+    <article>
+      <h3>Runs offline</h3>
+      <p>On a bench computer with no internet. The command line is the native
+      interface. A desktop window is an optional extra over the same engine.</p>
+    </article>
+    <article>
+      <h3>Shows everything, and says how sure it is</h3>
+      <p>Any reference with a retained alignment is reported. Thresholds decide
+      whether it is called <code>detected</code>, <code>weak</code> or
+      <code>below_threshold</code>. They never decide whether you see it, and
+      whatever the pipeline drops raises a named flag.</p>
+    </article>
+    <article>
+      <h3>Rebuilds the sequence</h3>
+      <p>A consensus per reported reference, always exactly the reference length,
+      with ties written as ambiguity codes instead of being dropped.</p>
+    </article>
+    <article>
+      <h3>Records how each result was made</h3>
+      <p>Every run writes a manifest: tool versions and checksums, the catalogue
+      and its checksum, every threshold and which were overridden, and read counts
+      per stage. It is written when a run fails as well as when it succeeds.</p>
+    </article>
+    <article>
+      <h3>Your database</h3>
+      <p>Build a catalogue from GenBank or FASTA files you already have, or adopt
+      an existing BLAST database. No network access and no API key.</p>
+    </article>
+    <article>
+      <h3>Host reads removed first</h3>
+      <p>Give it a host database and reads that are plainly host are subtracted
+      before the virus search, conservatively, and counted on the report.</p>
+    </article>
+  </div>
+</section>
+
+<section class="wrap" id="result">
+  <h2>Reading a result</h2>
+  <div class="split">
+    <figure>
+      <a href="images/report-divergent.svg"><img src="images/report-divergent.svg" alt="Report for the bundled divergent sample: one row for Potato virus Y with call weak, identity 86.2 percent and score 100.0, and beneath it a line saying the reads are evidence of a virus in genus Potyvirus, not of Potato virus Y."></a>
+      <figcaption>The bundled <code>demo_divergent</code> sample, simulated at 85% identity to Potato virus Y.</figcaption>
+    </figure>
+    <div>
+      <h3>Read the call, the identity, the score and the flags together</h3>
+      <p>They are printed on one row so that you can. In this sample the score is
+      100.0 and the call is still <code>weak</code>, because the identity is below
+      the species demarcation. The reads are evidence of a virus in the genus
+      <em>Potyvirus</em>. They are not evidence of Potato virus Y, and the line
+      under the row says so in words.</p>
+      <p class="callout">{{confidence_is}}</p>
+    </div>
+  </div>
+  <div class="split reverse">
+    <figure>
+      <a href="images/report-negative.svg"><img src="images/report-negative.svg" alt="Report for the bundled negative control: no reference in the catalogue had a retained alignment, followed by a sentence that this is not evidence the sample is free of viruses."></a>
+      <figcaption>The bundled negative control.</figcaption>
+    </figure>
+    <div>
+      <h3>An empty report is not a clean sample</h3>
+      <p>It means nothing in <em>this catalogue</em> matched. A virus that is not
+      in the catalogue cannot be reported. The report says so every time, and
+      names the catalogue and its class above the result so the reader knows what
+      was searched.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="install">
+  <h2>Install</h2>
+  <p class="note"><strong>There is no download yet.</strong> Portable bundles for
+  Windows, Linux and macOS, each carrying everything the tool needs, are built by
+  the repository and will be published when the project is approved and released.
+  Until then it installs from source in a few commands. No licence has been
+  granted yet, so reading and trying the code is fine and redistributing it is
+  not.</p>
+
+  <div class="tabs">
+    <input type="radio" name="os" id="os-windows" checked>
+    <label for="os-windows">Windows 11</label>
+    <input type="radio" name="os" id="os-linux">
+    <label for="os-linux">Linux</label>
+    <input type="radio" name="os" id="os-macos">
+    <label for="os-macos">macOS</label>
+
+    <div class="panel" data-os="windows">
+      <p>You need <a href="https://www.python.org/downloads/windows/">Python</a> 3.9 or
+      newer, with <em>Add python.exe to PATH</em> ticked in its installer, and Git. In
+      PowerShell:</p>
+<pre><code>git clone https://github.com/ARYrt/VirusMAPPER.git
+cd VirusMAPPER
+git checkout dev
+py -m venv .venv
+.\.venv\Scripts\python -m pip install -e .
+
+# BLAST+, fetched from NCBI and checked against NCBI's checksum
+.\.venv\Scripts\python packaging\fetch_blast.py --version 2.17.0 --platform windows --out blast
+$env:Path = "$PWD\.venv\Scripts;$PWD\blast;$env:Path"
+
+# check the installation, then run the bundled positive sample
+virusmapper doctor
+virusmapper run --r1 testdata\reads\demo_positive_R1.fastq.gz `
+                --r2 testdata\reads\demo_positive_R2.fastq.gz `
+                --db testdata\catalogue --out results</code></pre>
+      <p><a class="more" href="{{repo}}/blob/dev/docs/walkthrough-windows.md">The Windows walkthrough</a>
+      goes through every step, the three test samples, and what to do if something goes wrong.</p>
+    </div>
+
+    <div class="panel" data-os="linux">
+      <p>You need Python 3.9 or newer and Git.</p>
+<pre><code>git clone https://github.com/ARYrt/VirusMAPPER.git
+cd VirusMAPPER
+git checkout dev
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+
+# BLAST+, from your distribution
+sudo apt install ncbi-blast+
+
+# check the installation, then run the bundled positive sample
+virusmapper doctor
+virusmapper run --r1 testdata/reads/demo_positive_R1.fastq.gz \
+                --r2 testdata/reads/demo_positive_R2.fastq.gz \
+                --db testdata/catalogue --out results</code></pre>
+      <p><a class="more" href="{{repo}}/blob/dev/docs/walkthrough-linux.md">The Linux walkthrough</a>
+      goes through every step, the three test samples, and what to do if something goes wrong.</p>
+    </div>
+
+    <div class="panel" data-os="macos">
+      <p>The <code>python3</code> that comes with the Xcode command line tools is enough.</p>
+<pre><code>git clone https://github.com/ARYrt/VirusMAPPER.git
+cd VirusMAPPER
+git checkout dev
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+
+# BLAST+, with Homebrew
+brew install blast
+
+# check the installation, then run the bundled positive sample
+virusmapper doctor
+virusmapper run --r1 testdata/reads/demo_positive_R1.fastq.gz \
+                --r2 testdata/reads/demo_positive_R2.fastq.gz \
+                --db testdata/catalogue --out results</code></pre>
+      <p><a class="more" href="{{repo}}/blob/dev/docs/walkthrough-macos.md">The macOS walkthrough</a>
+      goes through every step, the three test samples, and what to do if something goes wrong.</p>
+    </div>
+  </div>
+
+  <div class="split">
+    <figure>
+      <a href="images/terminal-doctor.svg"><img src="images/terminal-doctor.svg" alt="Terminal capture of virusmapper doctor listing each tool with its version, a passing self-test, and the line Everything a run needs is present."></a>
+      <figcaption><code>virusmapper doctor</code> runs each tool instead of only finding it.</figcaption>
+    </figure>
+    <div>
+      <h3>Three test samples come with it</h3>
+      <p>A positive sample that must report both of its viruses and nothing else, a
+      negative control that must report nothing, and a divergent sample that must
+      never be reported as the species it resembles. Each expected answer is
+      written down and checked on every change, on all three systems.</p>
+      <p>These are simulated reads. They exercise the pipeline. They are not
+      evidence of how the tool performs on real material, and no such claim is made
+      from them.</p>
+      <p><a class="more" href="{{repo}}/blob/dev/docs/arguments.md">Every option, explained</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="databases">
+  <h2>Bring your own database</h2>
+  <div class="split">
+    <div>
+      <p>Bringing your own database is the supported path, not an advanced option.
+      A catalogue is built from files already on your disk, and records what it is
+      for and how its sequences were chosen, so that a result can always be traced
+      to the exact database behind it.</p>
+<pre><code>virusmapper db build refseq.gb local-isolates.fasta \
+    --out my-viruses --name potato-colombia-2026 \
+    --metadata local-isolates.tsv \
+    --description "Potato viruses, Antioquia, RefSeq plus our isolates"
+
+virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results</code></pre>
+      <p><a class="more" href="{{repo}}/blob/dev/docs/own-database.md">The database guide</a></p>
+    </div>
+    <div class="aside">
+      <h3>About the group's April 2020 database</h3>
+      <p>The reference database used in the thesis, 37,019 sequences built on
+      27 April 2020, is a <strong>thesis test database</strong>. It was built for
+      the thesis and, by the thesis author's account, was exercised then against
+      real laboratory sequencing outputs. That is a record of how it was used, not
+      a validation. How it was curated was never written down, so it is not
+      presented as an audited reference catalogue, and the tool labels it for
+      what it is on every report.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="interface">
+  <h2>The optional window</h2>
+  <p>The command line is the native interface. A desktop window over the same
+  engine is available for people who prefer one, and it shows the same report.</p>
+  <!-- gallery:interface media/interface-windows.png=Windows 11 | media/interface-linux.png=Linux | media/interface-macos.png=macOS -->
+  <p class="placeholder">The window is being redesigned. Pictures of it will be added here when it is ready.</p>
+  <!-- /gallery:interface -->
+</section>
+
+<section class="wrap" id="status">
+  <h2>Status</h2>
+  <div class="status">
+    <dl>
+      <dt>Review</dt>
+      <dd>Awaiting review by Pablo Gutiérrez and Mauricio Marín. Nothing reaches the
+      release branch without their approval.
+      <a href="{{repo}}/blob/dev/PROPOSAL.md">The proposal</a> is the document to read.</dd>
+      <dt>Release</dt>
+      <dd>None. The repository's main branch still holds the original thesis version, unchanged.</dd>
+      <dt>Licence</dt>
+      <dd>None yet. Nothing here is licensed for redistribution until that is settled.</dd>
+      <dt>Validation</dt>
+      <dd>None in the laboratory. Everything verified so far is simulated data or arithmetic.</dd>
+      <dt>Online version</dt>
+      <dd>There is none. This page runs nothing and accepts no data.</dd>
+    </dl>
+  </div>
+  <p class="links">
+    <a href="{{repo}}/blob/dev/README.md">README</a>
+    <a href="{{repo}}/blob/dev/ROADMAP.md">Where the value is, and is not</a>
+    <a href="{{repo}}/blob/dev/CHANGELOG.md">Changelog</a>
+    <a href="{{repo}}/blob/dev/DECISIONS.md">Decision records</a>
+    <a href="{{repo}}/blob/dev/CONTRIBUTING.md">Contributing</a>
+  </p>
+</section>
+
+<section class="wrap" id="credits">
+  <h2>Credits</h2>
+  <div class="split">
+    <div>
+      <p>Written by Ary Rivillas in the <strong>Biotecnología Microbiana</strong>
+      research group (COL0001119), Universidad Nacional de Colombia, Sede Medellín.</p>
+      <p>The original work was financed by the Secretaría de Agricultura y Desarrollo
+      Rural de Antioquia, MinCiencias, Universidad CES and Universidad Nacional de
+      Colombia Sede Medellín, under Convenio No. 4600007658-779, project
+      <em>“Desarrollo de una plataforma molecular y bioinformática para el diagnóstico
+      de virus en cultivos y material de siembra de papa (Solanum tuberosum y
+      S. phureja) en Antioquia”</em> (Código 1101-805-62787).</p>
+    </div>
+    <div>
+      <p>The evidence statistics are reimplemented from the published PVDP method:</p>
+      <p class="cite">Gutiérrez P., Rivillas A., Tejada D., Giraldo S., Restrepo A.,
+      Ospina M., Cadavid S., Gallo Y., Marín M. (2021) PVDP: A portable open source
+      pipeline for detection of plant viruses in RNAseq data. A case study on potato
+      viruses in Antioquia (Colombia). <em>Physiological and Molecular Plant
+      Pathology</em> 113:101604.
+      <a href="https://doi.org/10.1016/j.pmpp.2021.101604">doi:10.1016/j.pmpp.2021.101604</a></p>
+      <p>The search is NCBI BLAST+, which is in the public domain. Confirmation
+      follows EPPO standard PM 7/151.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>VirusMAPPER {{version}} · development branch · in review, not released.</p>
+    <p><a href="{{repo}}/tree/dev">github.com/ARYrt/VirusMAPPER</a></p>
+  </div>
+</footer>
+
+<script>
+// Open the install tab for the visitor's system. Without scripts, Windows is shown.
+(function () {
+  var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  var id = /mac/i.test(p) ? "os-macos" : /linux|x11/i.test(p) ? "os-linux" : null;
+  if (id) { document.getElementById(id).checked = true; }
+})();
+</script>
+</body>
+</html>

@@ -26,3 +26,6 @@ packaging/vendor/
 # is used. scripts/make_pvy_pvx_demo.py and the tests both rebuild it.
 Databases/*.n[a-z][a-z]
 node_modules/
+
+# The built project page. scripts/build_site.py writes it; site/ is the source.
+_site/

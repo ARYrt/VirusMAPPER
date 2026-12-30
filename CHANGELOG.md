@@ -43,7 +43,7 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
 
 - **A new optional window**, `virusmapper gui`, in place of the Tk one: a local
   page with light and dark appearance, shown in a native window, Edge, Chrome or
-  the default browser (ADR-023). No dependency is added to the install.
+  the default browser (ADR-024). No dependency is added to the install.
 - **The call, the identity and the flags are in the same row, always**, and the
   notice asking for an independent assay is on every view.
 - **The database is chosen, added or built from the window**, and its class and
@@ -133,10 +133,32 @@ looked at. Three separate causes:
 - Linux: the runner image no longer offers Python 3.9. The matrix is now 3.9
   and 3.13 on Windows and macOS, 3.10 and 3.13 on Linux.
 
+A fourth appeared on the first build after those: BLAST+ 2.16 on the Linux
+runner reports an unreadable index as "Database memory map file error" where
+Homebrew's reports "File is not an LMDB file", so the advice to rebuild it was
+only given for one wording. Both are now recognised.
+
 Building the portable bundle locally found two more faults that would have
 broken the download: the test files and documentation were placed where the
 walkthrough's commands could not find them, and the window could not start
 from a bundle because it imported a library the bundle excluded.
+
+### Project page
+
+- **The GitHub Pages site is rebuilt.** It used to be the thesis version's
+  README rendered by a Jekyll theme from `master` (`_config.yml`). It is now a
+  page in `site/`, built by `scripts/build_site.py` and deployed by
+  `.github/workflows/pages.yml` from `dev`.
+- It says first that the project is **in review and not released**, offers no
+  download and links no release, and takes its statements about what the tool
+  may claim from `core/constraints.py`. Install steps per system link to the
+  three walkthroughs. Search engines are asked not to index it while the
+  project is in review. `tests/test_site.py` holds it to all of that, and the
+  workflow does not deploy a page that fails.
+- `site/media/` is where the interface's teaser and screenshots go; the page
+  shows them as soon as the files exist (`site/README.md`).
+- `_config.yml` is removed from this branch, since nothing renders the README
+  as a site any more. `master` still has it.
 
 ### README
 

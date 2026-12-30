@@ -287,10 +287,10 @@ class ReadmeImageTests(DocTestCase):
     def test_every_picture_comes_from_a_script(self):
         # Terminal pictures are text and are read below. Pictures of the window
         # are photographs of a run: scripts/capture_window.py takes them on each
-        # system and scripts/make_window_images.py cuts them to size.
+        # system. The project page shows the same files.
         for image in self.images:
-            self.assertTrue(image.startswith("images/"), image)
-            if image.startswith("images/window/"):
+            self.assertTrue(image.startswith(("images/", "site/media/")), image)
+            if image.startswith("site/media/"):
                 self.assertTrue(image.endswith((".png", ".gif")), image)
                 self.assertLess(os.path.getsize(os.path.join(REPO, image)), 5_000_000, image)
             else:

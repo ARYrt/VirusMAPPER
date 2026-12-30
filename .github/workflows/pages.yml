@@ -1,0 +1,71 @@
+name: Pages
+
+# Builds the project page from site/ and deploys it to GitHub Pages, at
+# https://aryrt.github.io/VirusMAPPER/.
+#
+# The page describes a project that is in review and not released. It offers no
+# download and runs nothing; tests/test_site.py holds it to that, and this
+# workflow does not deploy a page that fails those tests. See site/README.md
+# and ADR-023.
+#
+# Deploying needs two settings in the repository, both under Settings:
+#   Pages > Build and deployment > Source: GitHub Actions
+#   Environments > github-pages > Deployment branches: allow `dev`
+# Without the second, GitHub refuses the deploy job with "Branch "dev" is not
+# allowed to deploy to github-pages due to environment protection rules."
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "site/**"
+      - "images/**"
+      - "scripts/build_site.py"
+      - "tests/test_site.py"
+      - "virusmapper/__init__.py"
+      - "virusmapper/core/constraints.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time, and never cancel one that has started.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Check the page against the tool
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest -q tests/test_site.py
+
+      - name: Build the page
+        run: python scripts/build_site.py --out _site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
