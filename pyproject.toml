@@ -15,20 +15,27 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
-dependencies = [
-  "pandas>=1.5,<3",
-]
+# None. The engine and the CLI are standard library only, which is what lets the
+# portable bundle stay small and lets `virusmapper doctor` be the whole of the
+# installation check. pandas was listed here and is imported nowhere, so every
+# install pulled in pandas and numpy for nothing.
+dependencies = []
 
 [project.optional-dependencies]
-report = ["matplotlib>=3.6,<4", "seaborn>=0.12,<1"]
-gui = ["pillow>=9,<12", "matplotlib>=3.6,<4", "seaborn>=0.12,<1"]
+# Coverage plots. matplotlib only; seaborn was listed and is imported nowhere.
+report = ["matplotlib>=3.6,<4"]
+# The optional desktop window. tkinter comes with Python; Pillow is for the
+# banner image and matplotlib for the plots shown in the window.
+gui = ["pillow>=9,<12", "matplotlib>=3.6,<4"]
 dev = ["pytest>=7", "ruff>=0.4"]
 
 [project.scripts]
 virusmapper = "virusmapper.cli:main"
 
 [tool.setuptools]
-packages = ["virusmapper", "virusmapper.core"]
+# virusmapper.simulate was missing, so an installed copy had no
+# `virusmapper simulate` and could not regenerate the test files.
+packages = ["virusmapper", "virusmapper.core", "virusmapper.simulate"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
