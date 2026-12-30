@@ -87,9 +87,10 @@ thresholds, but the tool warns before the run and marks the override on the
 report, so a tuned result cannot be mistaken for a default one.
 
 **The search is now dc-megablast**, with the parameters your paper calibrated:
-`template_type coding/optimal`, template length 18–21 nt, which still recovers
-ten percent of simulated reads at 68.9% identity where plain megablast needs
-84.1%. Magic-BLAST remains available as an option.
+`template_type coding/optimal`, template length 21 nt to match your own
+`virusBLAST`, which still recovers ten percent of simulated reads at 68.9%
+identity where plain megablast needs 84.1%. Magic-BLAST remains available as an
+option but is no longer required.
 
 **Every run writes `run_manifest.json`** — the tool versions and their
 checksums, the catalogue version and its checksum, every parameter and which
@@ -106,9 +107,52 @@ tie positions. Each of those is now a flag on the report.
 The test suite was replaced. The previous one was written to prove the Phase 1
 refactor changed nothing, so several of its tests asserted the defects above —
 `test_complement_does_not_reverse` is the clearest. The new suite argues for
-correct biology instead: 64 tests, including an end-to-end run over the demo
-data. They pass, and the integration tests confirm that the 13-read demo set is
-reported as `weak`, not `detected`, which is the correct answer.
+correct biology instead: **111 tests**, including end-to-end runs over all three
+bundled test samples, and they pass.
+
+**It is now an installable program.** Portable bundles for Windows, Linux and
+macOS, each carrying the Python runtime, the tool, the test files and the BLAST+
+binaries, so there is nothing to install first — BLAST+ is in the public domain,
+which is what makes that possible. There is no code-signing certificate, so each
+bundle is unsigned and each of the three walkthroughs documents exactly what
+that operating system shows the user and what to check instead. A SHA-256 is
+published beside every archive.
+
+**There are test files, and they argue for themselves.** Three samples ship with
+every download, generated from the five reference genomes by your group's own
+read simulator — Ary's `Reads-Simulator`, folded in — with a fixed seed, so they
+can be rebuilt byte-for-byte and CI fails if they drift. PVY and PVX at 97%
+identity, which must both be detected and must not drag the other three
+references in with them. A synthetic non-viral sample, which must report
+nothing. And PVY at 85% identity, below the species demarcation, which must come
+back as a divergent virus in the genus and never as PVY. Each expected answer is
+written down and asserted.
+
+Writing that third sample is what found that **the identity floor was in the
+threshold table and on the command line and was never applied to the call**, so
+a sample simulated at 85% identity to PVY was being reported as "Potato virus Y,
+detected". That is now fixed, and a hit below the demarcation raises a flag that
+reaches the text report rather than sitting in the JSON where nobody looks.
+
+**Anyone can build their own database.** `virusmapper db build` takes GenBank
+flat files that are already on disk — what NCBI's "Send to: File, GenBank"
+button gives you — and writes a catalogue with provenance, optionally masked
+with DustMasker and WindowMasker using your parameters. No network access and no
+API key: a database build that needs a live API fails on the day the internet is
+down, which on a lab machine is the day it is needed.
+
+This folds in Ary's `Genbank-Info-Extractor`, which turns out to be where the
+repository's `database_viral.tsv` came from — its output columns are exactly the
+13 the loader expects, in order. It is rewritten rather than copied, because it
+has a defect that silently attaches metadata to the wrong accession: it builds
+parallel lists and zips them at the end, so a record with a second `/host`
+qualifier outside the `source` feature shifts every later record by one. It also
+reads the taxonomic lineage two lines deep, which loses the genus; leaves a
+leading space on every family value in the shipped table; counts GC on lowercase
+bases only; and appends to its output, so running it twice doubles the database.
+All five are now covered by tests. The rewrite also records **topology**, which
+the old table had no column for — circular genomes were all being treated as
+linear, which truncates their coverage at both ends.
 
 ## The engine has been checked against a known answer
 
@@ -196,8 +240,14 @@ as using an assumed scale. Sight of `outputTables.py` settles it in one look.
 1. **Read the audit and this proposal, and say whether the direction is right.**
 2. **Answer the licence question.** Nothing can be redistributed, and no
    `LICENSE` can be added, until you do.
-3. **Settle the two points above** — which phytosanitary instrument was meant,
-   and the scaling in the dispersion formula.
+3. **Settle the phytosanitary question** — which instrument the README's "health
+   risk" sentence meant, the ICA regulated-pest list or the seed certification
+   tolerances your paper cites. The dispersion scaling is no longer a question:
+   it has been settled against `selectionOfPositives.py`, and both readings this
+   implementation had already chosen from the paper turned out to be the ones
+   your script uses. Details, including one erratum in the published paper and
+   one observation about three thresholds PVDP parses but never applies, are in
+   [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) §3.
 4. **Approve, or do not, the promotion of this work past `dev`.** The proposed
    model is `dev` for development, a `qa` branch where the installers are built
    and tested on all three systems, and `master` as the release branch, which
@@ -205,10 +255,18 @@ as using an assumed scale. Sight of `outputTables.py` settles it in one look.
    a required reviewer on the release workflow would enforce it rather than rely
    on anyone remembering.
 
+5. **Consider the hosted-service annex**, [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md),
+   separately and probably later. It proposes running the tool from a page on a
+   personal site, on infrastructure that already exists, for about three dollars
+   a month, as a three-month trial behind a 200 dollar cap. Nothing in it has
+   been built. The question it turns on is not technical: it is whether sequence
+   data may leave lab computers at all, which is yours and Mauricio's to answer
+   and not a detail of the design. If the answer is no, the annex closes and the
+   installed tool already does everything the lab needs.
+
 What follows, once approved, is the reference database rebuilt from NCBI with
-provenance recorded; installers for the three systems with the test data
-included and a per-system walkthrough; and the documentation for bringing your
-own database.
+provenance recorded. The installers, the test data and the per-system
+walkthroughs are now done, and are in `docs/`.
 
 The intention is for this to be something the group installs and keeps using,
 in a laboratory whose work is mostly molecular — a tool on the bench computers

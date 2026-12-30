@@ -172,3 +172,176 @@ too makes a failed run as auditable as a successful one, which matters when the 
 429 or a checksum mismatch.
 
 *What would change it.* Nothing.
+
+---
+
+## ADR-011 — The portable bundle ships BLAST+, and that is what makes one-step install possible
+**2026-12-30. Accepted.**
+
+*Why.* "Install and first use as simple as possible" is incompatible with "first, install BLAST+
+yourself". BLAST+ is in the public domain by NCBI's own statement, so the released binaries can be
+redistributed unmodified inside a bundle. `packaging/fetch_blast.py` downloads them from NCBI,
+verifies the published md5, and extracts only the four executables this tool uses — `blastn`,
+`makeblastdb`, `dustmasker`, `windowmasker` — out of a release that is over 200 MB and mostly
+protein search.
+
+The bundle appends its `blast` folder to `PATH` rather than prepending it, so a BLAST+ the user
+installed themselves still wins and the run manifest records which binary actually ran. Overriding
+a user's deliberate choice of version, invisibly, would be worse than the convenience is worth.
+
+Magic-BLAST is **not** bundled and is no longer a required tool. The default search is
+dc-megablast, which needs only `blastn`; listing Magic-BLAST as required made `virusmapper doctor`
+report a working installation as broken.
+
+*What would change it.* NCBI changing the licence status of BLAST+, which would mean falling back to
+a package-manager dependency and a longer first page in each walkthrough.
+
+---
+
+## ADR-012 — The bundles are unsigned, and each walkthrough documents the consequence
+**2026-12-30. Accepted.** Supersedes nothing; records a decision already taken.
+
+*Why.* There is no code-signing certificate and none is being bought: an EV certificate for Windows
+is several hundred dollars a year and an Apple Developer account is 99 dollars a year, and a
+research group with no distribution agreement cannot justify either. The consequence is not
+uniform across the three systems and the walkthroughs say so rather than glossing it:
+
+- **Linux** — nothing blocks it. Costs the user nothing.
+- **Windows** — SmartScreen on download and again on first run, plus Mark of the Web on the archive,
+  plus occasional antivirus heuristics against PyInstaller-packed binaries. All clickable past.
+- **macOS** — Gatekeeper *refuses*, and the message on macOS 15 reads like a malware finding
+  ("Apple could not verify ... is free of malware"). The fix is `xattr -dr com.apple.quarantine` on
+  the unpacked folder, which has to cover the bundled BLAST+ binaries too.
+
+Two things follow. A SHA-256 is published beside every archive, because a checksum is the only
+integrity check available without a signature. And **no `.app` is shipped for macOS**: an
+unsigned, un-notarized `.app` is harder for a user to get past than an unsigned command-line
+program, so shipping one would make the experience worse, not better.
+
+*What would change it.* Someone paying for the certificates. That is a budget decision, not a
+technical one, and macOS is where it would buy the most.
+
+---
+
+## ADR-013 — `virusmapper db build` reads GenBank files from disk and never fetches
+**2026-12-30. Accepted.**
+
+*Why.* The user asked for users to be able to bring their own databases. The build step takes
+GenBank flat files that are already on disk — what NCBI's "Send to: File, GenBank" button produces
+— and needs no network access and no API key. A database build that requires a live API fails on
+the day the internet is down, which on a lab machine is the day it is needed. Fetching stays a
+separate, optional step with its own throttle and cache (`NCBI_CLIENT.md`).
+
+This folds in `ARYrt/Genbank-Info-Extractor`, which is where the repository's
+`Databases/database_viral.tsv` came from: its output columns are exactly `catalogue.LEGACY_COLUMNS`,
+in order. It is MIT licensed and the same author's, so there is no licence question. It is
+**rewritten rather than copied**, because of one defect that silently attaches metadata to the wrong
+accession: it collects each field into a parallel list and zips them at the end, so a record with a
+second `/host` qualifier on a feature other than `source` shifts every later record by one, and the
+table comes out with the right columns against the wrong accessions with nothing to show for it.
+Four smaller defects are fixed with it — an unstripped family column (every family value in the
+shipped TSV carries a leading space), a two-line lineage window that loses the genus, a GC
+calculation that only counts lowercase bases, and `a+` output that doubles the database on a second
+run. All five are covered by tests in `tests/test_genbank.py`.
+
+The rewrite also captures **topology**, which the old table had no column for. Every reference
+loaded from the legacy TSV is assumed linear; circular genomes — geminiviruses, nanoviruses — have
+alignments that wrap the origin, and treating them as linear truncates their coverage at both ends.
+
+*What would change it.* Nothing. Fetching can be added beside this, not in place of it.
+
+---
+
+## ADR-014 — The bundled test files are generated, and assert their own answers
+**2026-12-30. Accepted.**
+
+*Why.* The download has to contain test files. Committing opaque FASTQ would mean nobody could say
+what was in them or regenerate them. Instead `scripts/make_testdata.py` generates all of
+`testdata/` from the five reference genomes, using `virusmapper.simulate` — which is
+`ARYrt/Reads-Simulator`, the same author's, folded in as a sub-package — with a fixed seed, so a
+rebuild is byte-identical. CI rebuilds them and fails on any difference, so the committed bytes and
+the generator cannot drift apart.
+
+Three samples, because one is not enough to show the tool works:
+
+- `demo_positive` — PVY and PVX at 97% identity. Both must come back `detected`, and the other three
+  references in the catalogue must not be reported at all.
+- `demo_negative` — a synthetic non-viral sequence. Nothing must be reported. A detection tool that
+  cannot report nothing is not telling you anything when it reports something.
+- `demo_divergent` — PVY at 85% identity, below the species demarcation. Must come back `weak` with
+  `ref_below_species_demarcation`, never `detected` against a named species.
+
+Each expected answer is written in `testdata/testdata.json` and asserted in
+`tests/test_testdata.py`. Writing `demo_divergent` is what found that the identity floor was in the
+threshold table and on the command line but was **never applied** to the call, so a sample simulated
+at 85% identity was being reported as "Potato virus Y, detected".
+
+These are simulated reads. They exercise the pipeline and pin the coordinate arithmetic. They are
+not evidence of sensitivity or specificity on real material, and no such claim is made from them.
+
+*What would change it.* Real characterised samples with known content, which would be better and
+which the group may have.
+
+---
+
+## ADR-015 — Promotion to `master` is gated on a human approval in GitHub, not on a convention
+**2026-12-30. Accepted.**
+
+*Why.* `master` is the official release branch and nothing reaches it without the principal author's
+approval, relayed by the maintainer. A convention that people remember is not a gate.
+`.github/workflows/promote-to-master.yml` requires a typed confirmation, refuses unless `qa` is
+actually ahead of `master`, refuses unless CI is uniformly green on that exact commit, and then
+waits on a **required reviewer** on a GitHub `release` environment before fast-forwarding. The merge
+is `--ff-only`, so a promotion can never rewrite `master` or create a merge commit on it; if it
+refuses, `qa` needs rebasing first, which is a deliberate stop rather than something to work
+around.
+
+*What would change it.* Nothing. The required reviewer has to be configured in repository settings
+for the gate to exist at all, which is the one part of this that is not in the repository.
+
+---
+
+## ADR-016 — PVDP's unapplied thresholds are applied, and that is called an improvement
+**2026-12-30. Accepted.** Refines ADR-005 and ADR-006.
+
+*Why.* Reading `selectionOfPositives.py` settled every open point in the statistics — the cumulative
+sum is on a 0–100 scale, `N` is the hit count for the virus being scored, the residual carries an
+offset the paper omits, and the logistic coefficients are `−4.43302 + 14.64103·E − 0.08278·D`. Both
+readings VirusMAPPER had already chosen from the paper turned out to be the ones the script uses, so
+`confidence_scaling_unverified` is retired. The group's own output table heads that column
+`Certainty`, which independently confirms the naming in ADR-006.
+
+It also showed that **`-RPM`, `-counts` and `-eveness` are parsed by PVDP and never applied**, and
+that `counts` is overwritten before use. PVDP's only effective gates are probability and mean
+identity. VirusMAPPER applies all of them, at PVDP's documented defaults (RPM 0.1, evenness 0.5)
+except the read floor, which is 10 rather than 1 because one collapsed read is not evidence and the
+audit found single reads being reported as detections.
+
+The consequence for how this is described: a VirusMAPPER result **does not reproduce** a PVDP
+result, it is a stricter version of one. That is stated in `DATA_CONTRACT.md` §4.2.1 and in the
+questions to the principal author, so that nobody reads the two as interchangeable.
+
+*What would change it.* The principal author preferring a different description, or preferring that
+the unapplied thresholds stay unapplied for comparability.
+
+---
+
+## ADR-017 — A hosted service is proposed, not built, and stays secondary
+**2026-12-30. Proposed.**
+
+*Why.* Running the tool from a page on actuallysmart.dev would let somebody try it without
+installing anything, on infrastructure — the site, the AWS account, Cloudflare — that already
+exists. The incremental cost is one instance and the storage for one reference database. The design
+in `HOSTED_SERVICE.md` keeps that near three dollars a month by giving the instance no inbound
+address at all, starting it on demand from an S3 upload and having it stop itself, and expiring
+every upload and result after 24 hours through an S3 lifecycle rule rather than through anyone
+remembering.
+
+Two things are deliberate and are not negotiable parts of the proposal. **The installed offline tool
+stays the primary product** — a diagnostic tool has to work on a lab machine with no internet, and
+the hosted version is not allowed to become the thing that gets maintained while the installed one
+rots. And **whether sequence data may leave lab computers at all is a decision for the two
+supervisors**, not a detail of the design; the annex is written so that it can be closed unbuilt if
+the answer is no.
+
+*What would change it.* The data-governance answer, either way.

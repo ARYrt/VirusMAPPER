@@ -14,3 +14,10 @@ results/
 tempQuery.fasta
 tempSubject.fasta
 tempOut.txt
+
+# BLAST indexes are derived from sequences.fasta. `virusmapper db index`
+# rebuilds them in seconds, and committing binary indexes would mean the
+# repository carried a build artefact that can silently disagree with the
+# sequences beside it.
+testdata/catalogue/sequences.n*
+packaging/vendor/

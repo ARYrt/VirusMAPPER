@@ -1,0 +1,107 @@
+{
+  "catalogue_id": "virusmapper-demo",
+  "version": "1",
+  "built_by": "scripts/make_testdata.py",
+  "ictv_msl": null,
+  "sequence_file": "sequences.fasta",
+  "record_count": 5,
+  "notes": "Demo catalogue for the bundled walkthrough. Five complete potato virus reference genomes. Not a screening database: build a real one with `virusmapper db build`. ICTV species names are unset because they were not verified against a release.",
+  "records": [
+    {
+      "accession": "NC_001616.1",
+      "molecule": {
+        "length": 9704,
+        "topology": "linear",
+        "segment": null
+      },
+      "taxonomy": {
+        "name": "Potato virus Y",
+        "family": "Potyviridae",
+        "genus": "Potyvirus",
+        "ictv_species": null,
+        "ictv_msl": null
+      },
+      "curation": {
+        "is_demo_slice": false,
+        "source": "NCBI RefSeq, as distributed with ARYrt/Reads-Simulator"
+      }
+    },
+    {
+      "accession": "NC_001747.1",
+      "molecule": {
+        "length": 5987,
+        "topology": "linear",
+        "segment": null
+      },
+      "taxonomy": {
+        "name": "Potato leafroll virus",
+        "family": "Solemoviridae",
+        "genus": "Polerovirus",
+        "ictv_species": null,
+        "ictv_msl": null
+      },
+      "curation": {
+        "is_demo_slice": false,
+        "source": "NCBI RefSeq, as distributed with ARYrt/Reads-Simulator"
+      }
+    },
+    {
+      "accession": "NC_006062.1",
+      "molecule": {
+        "length": 8035,
+        "topology": "linear",
+        "segment": null
+      },
+      "taxonomy": {
+        "name": "Potato yellow vein virus",
+        "family": "Closteroviridae",
+        "genus": "Crinivirus",
+        "ictv_species": null,
+        "ictv_msl": null
+      },
+      "curation": {
+        "is_demo_slice": false,
+        "source": "NCBI RefSeq, as distributed with ARYrt/Reads-Simulator",
+        "note": "Potato yellow vein virus is a segmented crinivirus. This record is one segment, not the whole genome, so breadth is breadth of this segment alone."
+      }
+    },
+    {
+      "accession": "NC_007289.1",
+      "molecule": {
+        "length": 8478,
+        "topology": "linear",
+        "segment": null
+      },
+      "taxonomy": {
+        "name": "Potato virus S",
+        "family": "Betaflexiviridae",
+        "genus": "Carlavirus",
+        "ictv_species": null,
+        "ictv_msl": null
+      },
+      "curation": {
+        "is_demo_slice": false,
+        "source": "NCBI RefSeq, as distributed with ARYrt/Reads-Simulator"
+      }
+    },
+    {
+      "accession": "NC_011620.1",
+      "molecule": {
+        "length": 6435,
+        "topology": "linear",
+        "segment": null
+      },
+      "taxonomy": {
+        "name": "Potato virus X",
+        "family": "Alphaflexiviridae",
+        "genus": "Potexvirus",
+        "ictv_species": null,
+        "ictv_msl": null
+      },
+      "curation": {
+        "is_demo_slice": false,
+        "source": "NCBI RefSeq, as distributed with ARYrt/Reads-Simulator"
+      }
+    }
+  ]
+}

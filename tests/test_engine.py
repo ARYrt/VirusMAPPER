@@ -354,7 +354,9 @@ class BlastTests(unittest.TestCase):
         argv = blast.DiscontiguousMegablast("db").argv("q.fa", "out.tsv")
         self.assertIn("dc-megablast", argv)
         self.assertIn("coding_and_optimal", argv)
-        self.assertIn("18", argv)
+        # 21, matching the group's own virusBLAST, so a run stays comparable
+        # with the published results. The paper gives the range 18-21.
+        self.assertEqual(argv[argv.index("-template_length") + 1], "21")
 
 
 class DedupTests(unittest.TestCase):

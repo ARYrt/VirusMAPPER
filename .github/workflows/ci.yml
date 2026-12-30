@@ -39,6 +39,14 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install blast || echo "BLAST+ unavailable; integration tests will skip"
 
+      - name: Install BLAST+ (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python packaging/fetch_blast.py --version 2.17.0 --platform windows \
+            --out "${RUNNER_TEMP}/blast"
+          echo "${RUNNER_TEMP}/blast" >> "$GITHUB_PATH"
+
       - name: Lint
         run: python -m ruff check virusmapper tests
 
@@ -46,10 +54,24 @@ jobs:
         # No network: the integration tests use the demo data in the repository.
         run: python -m pytest -q
 
+      # The same commands the walkthroughs tell a new user to type, run on
+      # every supported system, so a walkthrough cannot drift from the tool.
       - name: Walkthrough smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m virusmapper doctor
+          python -m virusmapper db index testdata/catalogue
+          python -m virusmapper run \
+            --r1 testdata/reads/demo_positive_R1.fastq.gz \
+            --r2 testdata/reads/demo_positive_R2.fastq.gz \
+            --db testdata/catalogue --out "${RUNNER_TEMP}/vm"
+
+      # The bundled test files are generated. If the generator and the
+      # committed bytes disagree, one of the two is stale.
+      - name: The bundled test data is reproducible
         if: runner.os == 'Linux'
         run: |
-          python -m virusmapper doctor
-          python -m virusmapper run \
-            --r1 testfile_1.fastq --r2 testfile_2.fastq \
-            --db Databases/viral_refseqs --out "${RUNNER_TEMP}/vm"
+          set -euo pipefail
+          python scripts/make_testdata.py > /dev/null
+          git diff --exit-code -- testdata

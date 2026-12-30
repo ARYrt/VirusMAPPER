@@ -1,0 +1,153 @@
+name: Release bundles
+
+# Builds the portable download for each operating system and attaches it to a
+# release. There is no code-signing certificate, by decision, so every bundle
+# is unsigned and each walkthrough documents what that operating system shows
+# the user on first run. See docs/walkthrough-*.md and PACKAGING.md.
+#
+# The repository is private and nothing is redistributed until the licence
+# question is settled, so this runs only when it is asked to run, and it marks
+# the release as a draft. Publishing the draft is a separate human step.
+
+on:
+  workflow_dispatch:
+    inputs:
+      blast_version:
+        description: "BLAST+ release to bundle"
+        required: true
+        default: "2.17.0"
+      tag:
+        description: "Tag to build from (must already exist)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x64
+            blast_platform: linux
+          - os: macos-latest
+            label: macos-arm64
+            blast_platform: macos-arm64
+          - os: windows-latest
+            label: windows-x64
+            blast_platform: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller
+          python -m pip install -e .
+
+      - name: Vendor BLAST+
+        run: |
+          python packaging/fetch_blast.py \
+            --version "${{ inputs.blast_version }}" \
+            --platform "${{ matrix.blast_platform }}" \
+            --out "packaging/vendor/${{ matrix.blast_platform }}"
+        shell: bash
+
+      # The bundled test files are generated, not committed as opaque blobs,
+      # and the bundle must carry the same bytes the tests assert against.
+      - name: Regenerate the bundled test data
+        run: python scripts/make_testdata.py
+
+      - name: Build the bundle
+        run: pyinstaller --clean --noconfirm packaging/virusmapper.spec
+
+      - name: Smoke test the bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            BIN="dist/VirusMAPPER/virusmapper.exe"
+          else
+            BIN="dist/VirusMAPPER/virusmapper"
+          fi
+          "$BIN" --version
+          "$BIN" doctor
+          "$BIN" db index testdata/catalogue
+          "$BIN" run \
+            --r1 testdata/reads/demo_positive_R1.fastq.gz \
+            --r2 testdata/reads/demo_positive_R2.fastq.gz \
+            --db testdata/catalogue --out "${RUNNER_TEMP}/smoke" --json \
+            > "${RUNNER_TEMP}/smoke.json"
+          python - "${RUNNER_TEMP}/smoke.json" <<'EOF'
+          import json, sys
+          payload = json.load(open(sys.argv[1]))
+          calls = {v["reference"]: v["call"] for v in payload["viruses"]}
+          expected = {"NC_001616.1": "detected", "NC_011620.1": "detected"}
+          if calls != expected:
+              raise SystemExit("bundle gave %r, expected %r" % (calls, expected))
+          print("bundle reproduces the expected calls")
+          EOF
+
+      - name: Archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          NAME="virusmapper-${{ inputs.tag }}-${{ matrix.label }}"
+          mv dist/VirusMAPPER "dist/${NAME}"
+          cd dist
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a -tzip "${NAME}.zip" "${NAME}" > /dev/null
+          else
+            tar -czf "${NAME}.tar.gz" "${NAME}"
+          fi
+          # A checksum the user can compare, which is the only integrity check
+          # available without a signing certificate.
+          for f in "${NAME}".zip "${NAME}".tar.gz; do
+            [ -f "$f" ] && shasum -a 256 "$f" > "$f.sha256"
+          done || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.label }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.sha256
+
+  draft:
+    name: Draft the release
+    needs: bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          find artifacts -type f -printf '%p\n'
+          gh release create "${{ inputs.tag }}" \
+            --draft --title "VirusMAPPER ${{ inputs.tag }}" \
+            --notes-file - <<'EOF' || gh release upload "${{ inputs.tag }}" $(find artifacts -type f) --clobber
+          Unsigned portable bundles. Your operating system will warn you the
+          first time you run this; the walkthrough for your system in `docs/`
+          explains the warning and what to check instead. Verify the download
+          against the `.sha256` file beside it.
+
+          BLAST+ ${{ inputs.blast_version }} is bundled unmodified and is in the
+          public domain (NCBI).
+          EOF
+          gh release upload "${{ inputs.tag }}" $(find artifacts -type f) --clobber

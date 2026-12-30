@@ -13,7 +13,11 @@ ERROR = "error"
 # flag name -> (stage, severity, description)
 VOCABULARY = {
     "input_ambiguous_bases": ("input", INFO, "IUPAC codes beyond N present in the reads"),
-    "input_quality_low": ("input", WARN, "bases below the per-base Phred floor"),
+    "input_quality_low": (
+        "input",
+        WARN,
+        "collapsed reads whose mean Phred is below the floor",
+    ),
     "input_mate_mismatch": ("input", ERROR, "mates disagree on compression or record count"),
     "dedup_strand_collapsed": ("dedup", INFO, "reads collapsed with their reverse complement"),
     "host_filter_skipped": ("host", INFO, "no host database supplied"),
@@ -23,6 +27,12 @@ VOCABULARY = {
     "ref_terminal_reads_clipped": ("call", INFO, "alignments clipped at a linear reference end"),
     "ref_tie_position": ("call", WARN, "positions where no base won the vote"),
     "ref_uneven_coverage": ("call", WARN, "coverage concentrated in few regions"),
+    "ref_below_species_demarcation": (
+        "call",
+        WARN,
+        "identity below the species demarcation: evidence of a virus in the genus, "
+        "not of this species",
+    ),
     "ref_circular_wrap": ("call", INFO, "alignments wrapped across the origin"),
     "secondary_alignments_excluded": ("filter", INFO, "excluded by FLAG & 0x100"),
     "supplementary_alignments_excluded": ("filter", INFO, "excluded by FLAG & 0x800"),
@@ -30,10 +40,13 @@ VOCABULARY = {
     "db_stale": ("config", WARN, "catalogue older than the staleness window"),
     "ncbi_throttled": ("fetch", INFO, "requests delayed by the rate limiter"),
     "ncbi_retried": ("fetch", WARN, "requests retried after a transient failure"),
+    # Retired 2026-12-30: the scaling was confirmed against the group's own
+    # selectionOfPositives.py. Kept in the vocabulary so that a report written
+    # by an earlier build still reads back, since the vocabulary is closed.
     "confidence_scaling_unverified": (
         "call",
         WARN,
-        "dispersion uses an assumed cumulative-sum scale; see DATA_CONTRACT.md 4.2",
+        "retired: the cumulative-sum scale was an assumption and is now confirmed",
     ),
 }
 

@@ -3,9 +3,10 @@
 **Addressed to:** Pablo Gutiérrez (Pablo Andrés Gutiérrez Sánchez), first author of PVDP and
 author of its software.
 **Raised by:** Ary Rivillas, on the VirusMAPPER rework.
-**Date:** 2026-12-30. **Revision 2** — rewritten after reading the published paper. Six of the
-original fourteen questions are now answered by the paper itself and have been dropped; the method
-questions are narrowed to the three points the paper genuinely leaves open.
+**Date:** 2026-12-30. **Revision 3** — rewritten after reading the paper *and* the pipeline source
+and `LICENSE.txt` in the lab's own Drive copies. Every method question is now answered from the
+source and has been dropped. What is left is four questions about permission, which the source
+cannot answer because the copyright is the universities', and three about scope and credit.
 
 ---
 
@@ -34,15 +35,22 @@ that approach into VirusMAPPER, with credit, and possibly its code.
 
 **Nothing from PVDP is being used until you agree.** As of today:
 
-- No PVDP code has been copied. The scripts are distributed through Google Drive; neither
-  `ARYrt/Plant-Virus-Detection-Pipeline` nor
-  `biotecnologiamicrobianaunalmed/Plant-Virus-Detection-Pipeline` contains source code, so the
-  implementation has still not been read — only the paper.
+- **No PVDP code has been copied.** The source has now been read, in the Drive copies, to settle
+  the two scaling questions below. Reading it changed nothing that was implemented: both readings
+  VirusMAPPER had already chosen from the paper turned out to be the ones the script uses. The
+  statistics in `DATA_CONTRACT.md` §4.2 are still an independent implementation from the published
+  formulas, now with the script's full-precision coefficients and with the paper's two
+  transcription slips corrected.
 - No PVDP database has been copied or redistributed.
-- Neither repository carries a `LICENSE` file, so no licence is assumed in either direction.
-  VirusMAPPER declares MIT only as a string inside a Python module, which grants nothing.
-  **No `LICENSE` file is being added to either repository until this is settled**, and nothing
-  reaches the release branch without your approval.
+- **`LICENSE.txt` exists in the Drive copies and is MIT**, copyright the Universidad Nacional de
+  Colombia sede Medellín and the Universidad CES, with the same licence string in every script and
+  Ary named as a contributor. It was simply never pushed to GitHub, which is why neither repository
+  appears to carry one. So the licence question is largely answered: MIT permits reuse and
+  redistribution with attribution.
+- **Your word is still wanted**, because the copyright is the universities' and not yours or Ary's
+  to reassign, and because section 1 below asks about the funding conditions, which a licence file
+  does not cover. **No `LICENSE` file is being added to either repository until you confirm**, and
+  nothing reaches the release branch without your approval.
 
 Citation on record: Gutiérrez P., Rivillas A., Tejada D., Giraldo S., Restrepo A., Ospina M.,
 Cadavid S., Gallo Y., Marín M. (2021) "PVDP: A portable open source pipeline for detection of plant
@@ -96,15 +104,23 @@ funds often carry their own conditions on what may be redistributed.
 
 ---
 
-## 1. Permission and ownership — unchanged, and the real blocker
+## 1. Permission and ownership — the remaining blocker
 
-1. Do you agree that PVDP's code may be reused inside VirusMAPPER and distributed as an installer,
-   and under what licence?
-2. Who else holds rights in the code or in the curated database, and do they also need to agree?
-3. Is the Google Drive copy the canonical source, or is there a newer version somewhere else? The
-   paper points to the GitHub page, but neither GitHub repository contains any code.
-4. Does the Regalías/Secretaría de Agricultura de Antioquia/Minciencias funding, or any university
-   or Elsevier agreement, limit how this code may be redistributed?
+Finding `LICENSE.txt` answers most of this: MIT permits reuse and redistribution with attribution.
+What it does not answer is whether the two universities that hold the copyright, and the funders,
+are content with this particular use. Hence:
+
+1. The copyright line names the **Universidad Nacional de Colombia sede Medellín and the Universidad
+   CES**. Is anyone at either institution required to sign off before this is redistributed as an
+   installer, or does the MIT licence already settle it as far as they are concerned?
+2. Does the **Regalías / Secretaría de Agricultura de Antioquia / Minciencias** funding (grant
+   1101-805-62787, convenio 4600007658-779), or any university or Elsevier agreement, place a
+   condition on redistribution that the licence file does not mention?
+3. **Should `LICENSE.txt` be pushed to the GitHub repositories?** It exists in the Drive copies but
+   not on GitHub, which is why the repositories look unlicensed to anyone who finds them. That is a
+   one-line fix with your go-ahead, and it would remove the blocker permanently rather than for this
+   project alone.
+4. Is the Google Drive copy the canonical source, or is there a newer version somewhere else?
 
 ## 2. What exactly is reused
 
@@ -113,40 +129,64 @@ funds often carry their own conditions on what may be redistributed.
 6. May the curated virus database be redistributed, or should VirusMAPPER build its own from NCBI
    and only follow your method?
 
-## 3. The three method points the paper leaves open
+## 3. The method points — all closed, recorded here for the record
 
-These are what `outputTables.py` would settle. They are narrow, and each is a scaling or value
-question rather than a conceptual one.
+These were questions in revision 2. `selectionOfPositives.py` answers all of them, and this section
+is kept so that you can check the readings rather than take them on trust. **No answer is needed
+unless one of these is wrong.**
 
-7. **The scale of `CS` in the dispersion formula.** §2.4 defines `CSᵢ = (1/N)·Σ₀..ᵢ cᵢ`, which is a
-   cumulative fraction between 0 and 1, but then subtracts `i`, which runs from 0 to 100. As
-   printed, `D` cannot tend to zero for uniformly distributed data, as the text says it does, so
-   `CS` must be on a 0–100 scale in the implementation — presumably `CSᵢ = (100/N)·Σ cᵢ`. **Is that
-   right?** And relatedly: is `N` the total reads in the dataset, or the hits for that virus? For
-   `CS₁₀₀` to reach 100 it has to be the latter, but the text says "the total number of reads".
-   Getting this wrong changes `D`, and `D` feeds the confidence score.
-8. **The default values of `-RPM`, `-counts` and `-eveness`.** Table 2 lists all three parameters
-   but the paper gives a default only for `-probability` (50%) and `-species_demarcation` (90%).
-   What are the other three set to?
-9. **The database's sequence count and build date, and whether it has been updated since the
-   paper.** `PlantVirusesDB_0420v4_masked` reads as April 2020; the masking method is now known,
-   the size and date are not. Was the virus database masked as well, or only the host database?
-   §2.1 describes masking under the potato genome, and it is not clear whether it was applied to
-   both.
+7. **The scale of `CS`.** The paper's `CSᵢ = (1/N)·Σ cᵢ` is a mis-transcription of `(100/N)·Σ cᵢ`.
+   The cumulative sum is on a 0–100 scale, the same scale as the bin index.
+8. **What `N` is.** The hits for the single virus being scored, over that species' own hundred-bin
+   histogram — not the dataset read total, which appears only in RPM.
+9. **The residual offset.** The script computes `CSᵢ − (i+1)` over a zero-based index, which is the
+   paper's `CSᵢ − i` over a one-based one. With that offset a uniform histogram gives exactly zero,
+   as §2.4 says it should. Verified here: 100 bins of equal count give `D = 0.0`, `E = 1.0`.
+10. **The coefficients**, at full precision: `logit(P) = −4.43302 + 14.64103·E − 0.08278·D`. These
+    are now what VirusMAPPER uses, in place of the paper's rounded three figures.
+11. **The defaults**: RPM 0.1, counts 1, evenness 0.5, probability 50, species demarcation 90.
+12. **The database**: 37,019 sequences, 112,542,625 bases, built 27 April 2020, masked with DUST at
+    window 64, level 20, linker 1 plus WindowMasker at defaults; 2,856 species across 137 genera, of
+    which 2,893 accessions are RefSeq. So the virus database *was* masked, not only the host
+    database.
+
+One thing the Drive folder does **not** contain, and this is the one remaining method question:
+
+13. **How was the reference database curated and annotated?** There is no build script in the
+    folder. The 37,019 sequences are clearly a filtered set rather than all of GenBank's plant
+    viruses, but the criteria — which hosts, which taxa, whether UNVERIFIED records were excluded,
+    what was done about duplicates and segments — are not recorded anywhere we can find. If you
+    still have the query or the script, it is the single most valuable thing left to recover.
+    Without it, VirusMAPPER's `db build` records its own criteria explicitly rather than inheriting
+    undocumented ones, which is the right thing to do regardless but means the two databases are not
+    comparable.
+
+And one observation that is not a question but that you should know, because it affects how the
+work is described:
+
+> **`-RPM`, `-counts` and `-eveness` are parsed by PVDP and never applied**, and `counts` is
+> overwritten before use. The effective gates are probability and mean identity. VirusMAPPER applies
+> all of them, which means its thresholds are an *improvement on the published pipeline, not a
+> reproduction of it*. It is labelled that way in `DATA_CONTRACT.md` §4.2.1 and in `DECISIONS.md`,
+> so that nobody reads a VirusMAPPER result as reproducing a PVDP result. If you would rather this
+> were described differently, say so.
+
+Also: `virusBLAST` uses `template_length` 21 where the paper gives the range 18–21. VirusMAPPER now
+uses 21 to match, so that a run stays comparable with the published results.
 
 ## 4. Scope and credit
 
-10. Should the scope stay on potato and Solanaceae in Colombia first, and are there locations or
+14. Should the scope stay on potato and Solanaceae in Colombia first, and are there locations or
     hosts in your other articles that should be used? The current plan draws on the group's record
     for eastern Antioquia — PVY, PVX, PVS, PVV, PLRV, PYVV, PMTV — with Cundinamarca, Boyacá,
     Nariño and Norte de Santander next, and viroids and satellites deferred to a second version.
-11. How do you want the work cited in the tool, in its reports and in its documentation?
-12. Do you want to review the result before anything reaches the release branch, and should you be
+15. How do you want the work cited in the tool, in its reports and in its documentation?
+16. Do you want to review the result before anything reaches the release branch, and should you be
     listed as a maintainer?
 
-## 5. One question from the audit, and one from the paper
+## 5. One question from the audit, and one erratum
 
-13. VirusMAPPER's README states that its reference set was filtered to pathogens "listed as a
+17. VirusMAPPER's README states that its reference set was filtered to pathogens "listed as a
     possible health risk according to the country's authorities". Checking the Colombian
     regulated-pest list — **Resolución ICA 3593 of 9 October 2015**, as amended by 6630/2017,
     29064/2018, 00032/2020 and 79193/2020 — **none of PVY, PVX, PVS, PVV, PLRV, PYVV or PMTV
@@ -158,6 +198,9 @@ question rather than a conceptual one.
     README meant? If so the sentence should be reworded to say so, since a certification tolerance
     is not a quarantine listing. (A frequently circulated list of 24 "high-risk potato viruses" is
     Mexican, from SENASICA, and should not be cited as ICA.)
-14. The paper names the scripts `plantVirusDetection.py` and `hostFilter.py`; the repository README
-    names the same steps `PVDP.py` and `genomeBLAST.py`. Which naming is current in the code you
-    would hand over?
+18. The paper names the scripts `plantVirusDetection.py` and `hostFilter.py`; the repository README
+    names the same steps `PVDP.py` and `genomeBLAST.py`. Which naming is current? **Related, and
+    worth knowing: the paper cites `outputTables.py`, which does not exist.** The script that
+    computes the tables is `selectionOfPositives.py`; the paper appears to have taken the old name
+    from a stale reference inside `PVDP.py`. That is a small erratum in a published paper, and it
+    is your call whether it is worth doing anything about.

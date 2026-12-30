@@ -1,5 +1,24 @@
 # VirusMAPPER — Packaging and First Use (Phase 2)
 
+> **Superseded in part, 2026-12-30.** This document was the Phase 2 plan. The
+> plan has now been built, and the implementation is the authority where the two
+> differ:
+>
+> | For | Read |
+> | --- | --- |
+> | First use on your system | [`docs/walkthrough-windows.md`](docs/walkthrough-windows.md), [`-linux`](docs/walkthrough-linux.md), [`-macos`](docs/walkthrough-macos.md) |
+> | Every option | [`docs/arguments.md`](docs/arguments.md) |
+> | Bringing your own database | [`docs/own-database.md`](docs/own-database.md) |
+> | How a bundle is built | [`packaging/`](packaging/) and `.github/workflows/release.yml` |
+> | Why it is unsigned | `DECISIONS.md` ADR-011, ADR-012 |
+>
+> Two things changed from the plan below. BLAST+ is **bundled**, not listed as a
+> prerequisite, because it is in the public domain — which is what made "install
+> and first use as simple as possible" achievable at all. And the route is a
+> **portable archive** on all three systems rather than an installer: with no
+> code-signing certificate, an installer adds a SmartScreen prompt and a
+> Gatekeeper refusal without adding anything a user wants.
+
 **Status:** draft for review. **Date:** 2026-12-30. **Branch:** `dev`.
 Design only. Nothing has been built and no release has been made.
 

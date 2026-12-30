@@ -1,0 +1,88 @@
+name: Promote qa to master
+
+# master is the official release branch and nothing reaches it without an
+# explicit human approval. The `release` environment carries the required
+# reviewer: configure it under Settings, Environments, release, "Required
+# reviewers", and add the approver there. Without that configuration this
+# workflow runs unguarded, so the check below refuses to proceed if the
+# environment is missing its reviewer.
+#
+# Approval for this repository is the principal author's, relayed by the
+# maintainer. See PROPOSAL.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "promote" to confirm'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    name: Check qa is green and ahead
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.head.outputs.sha }}
+    steps:
+      - name: Refuse an unconfirmed run
+        if: inputs.confirm != 'promote'
+        run: |
+          echo "::error::input 'confirm' must be exactly: promote"
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: head
+        run: |
+          set -euo pipefail
+          git fetch origin qa master
+          SHA="$(git rev-parse origin/qa)"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor origin/qa origin/master; then
+            echo "::error::qa has nothing master does not already have"
+            exit 1
+          fi
+          echo "promoting qa at ${SHA}"
+          git log --oneline origin/master..origin/qa
+
+      - name: Require CI to have passed on this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA="${{ steps.head.outputs.sha }}"
+          STATE="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs" \
+            --jq '[.check_runs[] | select(.name | startswith("ubuntu") or startswith("windows") or startswith("macos")) | .conclusion] | unique | join(",")')"
+          echo "check conclusions: ${STATE:-none}"
+          case "${STATE}" in
+            success) ;;
+            "") echo "::error::no CI check runs found for ${SHA}"; exit 1 ;;
+            *) echo "::error::CI is not uniformly green on ${SHA}"; exit 1 ;;
+          esac
+
+  promote:
+    name: Fast-forward master
+    needs: check
+    runs-on: ubuntu-latest
+    # The approval gate. Nothing below runs until a required reviewer approves.
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fast-forward master to qa
+        run: |
+          set -euo pipefail
+          git fetch origin qa master
+          git checkout master
+          # --ff-only, so a promotion can never rewrite or merge-commit master.
+          # If this refuses, qa needs rebasing on master first; that is a
+          # deliberate stop, not a failure to work around.
+          git merge --ff-only "${{ needs.check.outputs.sha }}"
+          git push origin master

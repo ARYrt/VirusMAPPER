@@ -3,6 +3,10 @@
 Nothing in the legacy code verified that ``magicblast`` or ``blastn`` were on
 ``PATH``, so a missing tool surfaced as an uncaught ``FileNotFoundError`` from
 inside a Tk callback. ``virusmapper doctor`` exists because of that.
+
+``shutil.which`` searches ``PATH``, and a portable bundle appends its own
+``blast`` folder to ``PATH`` rather than prepending it, so a BLAST+ the user
+installed themselves still wins and the run manifest records which one ran.
 """
 
 import hashlib
@@ -10,8 +14,13 @@ import os
 import shutil
 import subprocess
 
-REQUIRED = ("magicblast", "blastn")
-OPTIONAL = ("makeblastdb", "minimap2")
+# The default search is dc-megablast, so BLAST+ alone is enough for a run and
+# for building a database. Magic-BLAST is only needed for `--aligner
+# magicblast`, and listing it as required made `doctor` report a healthy
+# installation as broken. The maskers are needed to build a screening
+# database, not to use one.
+REQUIRED = ("blastn", "makeblastdb")
+OPTIONAL = ("magicblast", "dustmasker", "windowmasker", "minimap2")
 
 
 class ToolError(RuntimeError):

@@ -94,8 +94,14 @@ def collapse(paths, out_fasta, min_base_phred=20, progress=None, flags=None):
             count=collapsed.total_reads - len(collapsed),
         )
 
+    # Counted on the mean, not the minimum. Essentially every 101 nt read has
+    # one base under Q20, so the minimum raised this flag on 100 percent of
+    # reads in every run, which told the reader nothing. The floor is advisory
+    # on the dc-megablast path either way: BLAST takes no qualities, so no base
+    # is masked by it. See CHANGELOG.
     low_quality = sum(
-        1 for key in collapsed.multiplicity if collapsed.min_phred[key] < min_base_phred
+        1 for key in collapsed.multiplicity
+        if collapsed.mean_phred(key) < min_base_phred
     )
     if low_quality:
         flags.raise_flag("input_quality_low", count=low_quality)

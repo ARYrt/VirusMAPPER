@@ -1,0 +1,48 @@
+{
+  "generated_by": "scripts/make_testdata.py",
+  "generator": "virusmapper.simulate (ARYrt/Reads-Simulator)",
+  "caveat": "Simulated reads. They exercise the pipeline and pin the coordinate arithmetic. They are not evidence of sensitivity or specificity on real material.",
+  "catalogue": "catalogue/catalogue.json",
+  "samples": [
+    {
+      "sample": "demo_positive",
+      "r1": "demo_positive_R1.fastq.gz",
+      "r2": "demo_positive_R2.fastq.gz",
+      "simulated_from": [
+        "NC_001616.1",
+        "NC_011620.1"
+      ],
+      "simulated_identity_percent": 97,
+      "pairs": 2400,
+      "read_length": 101,
+      "seed": 20261230,
+      "expected_outcome": "PVY and PVX detected; the other three references absent."
+    },
+    {
+      "sample": "demo_divergent",
+      "r1": "demo_divergent_R1.fastq.gz",
+      "r2": "demo_divergent_R2.fastq.gz",
+      "simulated_from": [
+        "NC_001616.1"
+      ],
+      "simulated_identity_percent": 85,
+      "pairs": 1200,
+      "read_length": 101,
+      "seed": 20261231,
+      "expected_outcome": "a divergent potyvirus below the 90 percent species demarcation."
+    },
+    {
+      "sample": "demo_negative",
+      "r1": "demo_negative_R1.fastq.gz",
+      "r2": "demo_negative_R2.fastq.gz",
+      "simulated_from": [
+        "DECOY_0001"
+      ],
+      "simulated_identity_percent": 99,
+      "pairs": 600,
+      "read_length": 101,
+      "seed": 20261232,
+      "expected_outcome": "no virus reported."
+    }
+  ]
+}

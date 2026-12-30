@@ -18,14 +18,29 @@ published method:
 No PVDP source code was used. The formulas are taken from the paper and
 implemented here independently.
 
-One point the paper leaves underdetermined is recorded in
-``DATA_CONTRACT.md`` section 4.2 and surfaced as a QC flag rather than guessed
-silently: the paper writes the cumulative-sum vector as a fraction in [0, 1]
-and then subtracts a bin index running 0..100, which cannot give the stated
-behaviour of D tending to zero for uniform coverage. This implementation puts
-the cumulative sum on the same 0..100 scale as the index, which is the only
-reading consistent with the paper's own statement, and flags the result as
-using an assumed scale until ``outputTables.py`` confirms it.
+The paper underdetermines two details, which were settled on 2026-12-30 against
+the group's own `selectionOfPositives.py` (the paper names `outputTables.py`,
+a stale reference inside `PVDP.py`; the file does not exist). Both readings
+this implementation had already chosen are the ones the script uses:
+
+* The cumulative sum is on a 0..100 scale, ``100 * cumsum(c) / sum(c)``. The
+  paper's ``1/N`` is a mis-transcription of ``100/N``.
+* ``N`` is the hit count for the single virus being scored, over that species'
+  own hundred-bin histogram. The dataset read total appears only in RPM.
+* The residual is ``CS_i - (i + 1)`` over a zero-based index, which is the
+  paper's ``CS_i - i`` over a one-based one, so a uniform histogram gives
+  exactly zero.
+
+The logistic coefficients are therefore carried at the script's full precision
+rather than the paper's rounded three figures. The script heads the column
+``Certainty``, not probability, which is the name this implementation already
+chose for its own reasons.
+
+Three of PVDP's own thresholds -- ``-RPM``, ``-counts`` and ``-eveness`` -- are
+parsed by that pipeline and never applied, and ``counts`` is overwritten before
+use, so its only effective gates are probability and mean identity. The floors
+below are therefore an improvement on the published pipeline, not a
+reproduction of it, and are labelled that way wherever they are reported.
 """
 
 import math
@@ -34,12 +49,14 @@ BIN_COUNT = 100
 #: ln(100), the maximum Shannon index over one hundred bins.
 LOG_BINS = math.log(BIN_COUNT)
 
-#: Logistic coefficients from Gutierrez et al. 2021 section 2.4.
-LOGIT_INTERCEPT = -4.43
-LOGIT_EVENNESS = 14.64
-LOGIT_DISPERSION = -0.08
+#: Logistic coefficients from Gutierrez et al. 2021 section 2.4, at the full
+#: precision of the group's `selectionOfPositives.py` rather than the paper's
+#: rounded three figures.
+LOGIT_INTERCEPT = -4.43302
+LOGIT_EVENNESS = 14.64103
+LOGIT_DISPERSION = -0.08278
 
-CONFIDENCE_BASIS = "pvdp-2021-logistic-unverified-scaling"
+CONFIDENCE_BASIS = "pvdp-2021-logistic"
 
 
 def position_bins(midpoints, reference_length):
@@ -80,8 +97,9 @@ def evenness(counts):
 def dispersion(counts):
     """D, the divergence of the cumulative-sum vector from the uniform case.
 
-    The cumulative sum is scaled to 0..100 to match the bin index, for the
-    reason given in this module's docstring.
+    ``CS_i = 100 * cumsum(c)_i / sum(c)``, residual ``CS_i - (i + 1)`` over a
+    zero-based index, so a uniform histogram gives exactly zero. ``sum(c)`` is
+    this reference's own hit count. See this module's docstring.
     """
 
     total = sum(counts)
@@ -131,6 +149,13 @@ class Thresholds:
         "min_base_phred": 20,
         "min_confidence": 50.0,
         "species_demarcation": 90.0,
+        # PVDP parses -RPM, -counts and -eveness and then never applies them.
+        # These are its documented defaults, applied for real. min_reads is
+        # deliberately stricter than PVDP's `counts` default of 1: a single
+        # collapsed read is not evidence, and the audit found it was being
+        # reported as a detection.
+        "min_rpm": 0.1,
+        "min_evenness": 0.5,
     }
 
     def __init__(self, **overrides):
@@ -173,8 +198,6 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
     evenness_value = evenness(counts)
     dispersion_value = dispersion(counts)
     confidence = confidence_percent(evenness_value, dispersion_value)
-    if flags is not None:
-        flags.raise_flag("confidence_scaling_unverified")
 
     depth = pileup.depth_stats()
     breadth = pileup.breadth()
@@ -197,6 +220,17 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
          pileup.reads >= thresholds["min_reads"]),
         ("confidence", confidence, thresholds["min_confidence"],
          confidence >= thresholds["min_confidence"]),
+        # The identity floor was in the threshold table and on the command line
+        # but was never applied, so a sample simulated at 85 percent identity
+        # was called `detected` against a named species. A reference the reads
+        # only resemble must not pass as that species.
+        ("mean_identity", round(mean_identity, 2) if mean_identity is not None else 0.0,
+         thresholds["min_identity"],
+         mean_identity is not None and mean_identity >= thresholds["min_identity"]),
+        # The next two are PVDP's own thresholds, which PVDP never applies.
+        ("rpm", round(rpm, 2), thresholds["min_rpm"], rpm >= thresholds["min_rpm"]),
+        ("evenness", round(evenness_value, 4), thresholds["min_evenness"],
+         evenness_value >= thresholds["min_evenness"]),
     ):
         (reasons if ok else failures).append("%s=%s (floor %s)" % (label, value, floor))
 
@@ -228,6 +262,11 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
     divergent = (
         mean_identity is not None and mean_identity < thresholds["species_demarcation"]
     )
+    if divergent and flags is not None:
+        # Below the demarcation the reads are evidence of something in the
+        # genus, not of this species. Saying so is the whole point of the
+        # threshold, so it has to reach the report, not just the JSON.
+        flags.raise_flag("ref_below_species_demarcation", detail=reference.accession)
 
     return {
         "reference": reference.accession,

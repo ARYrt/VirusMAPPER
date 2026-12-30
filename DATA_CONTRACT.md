@@ -25,10 +25,11 @@ bundled database.
 - **Fields marked `PROVISIONAL`** are reserved with a name and a type but **no implementation and
   no default**, and the tool must refuse to emit them rather than guess.
 
-**Revision 2 (2026-12-30): the PVDP paper has been read, and it defines the evidence statistics in
-full.** Evenness, dispersion and the confidence score move from provisional to specified, with their
-formulas in §4.2 below. Two scaling details and three default values remain open; they are listed in
-§7 and in `PVDP_REVIEW_QUESTIONS.md` §3.
+**Revision 3 (2026-12-30): the statistics are closed.** The paper defined the evidence statistics in
+full; the two scaling details and the parameter defaults it left open have since been settled against
+the group's own `selectionOfPositives.py`. Nothing in §4.2 is provisional any more, and the
+`confidence_scaling_unverified` flag is retired. See §4.2 for what changed and §4.2.1 for the two
+places this tool deliberately diverges.
 
 ---
 
@@ -273,6 +274,10 @@ Defaults, not science. Every one is a CLI argument, and overriding any of them r
 | `--max-evalue` | 1e-10 | did not exist |
 | `--min-base-phred` | 20 | replaces the mean-Phred-over-30 cut |
 | `--weak-breadth` | 0.10 | at or above this, below `--min-breadth` → `call: "weak"` |
+| `--min-confidence` | 50.0 | PVDP's `-probability` default, applied |
+| `--min-rpm` | 0.1 | PVDP's `-RPM` default, which PVDP parses and never applies |
+| `--min-evenness` | 0.5 | PVDP's `-eveness` default, which PVDP parses and never applies |
+| `--species-demarcation` | 90.0 | below this, a hit is a divergent virus in the genus |
 
 Everything between `--weak-breadth` and `--min-breadth` is reported as `weak` with its reasons,
 which is where the old tool's silent false positives lived.
@@ -296,36 +301,62 @@ relative_position = 100 × (sstart + send) / (2 × slen)
 E = −Σ[pᵢ · ln(pᵢ)] / 4.6
 ```
 
-**Dispersion** — divergence of the cumulative-sum vector from the uniform case:
+**Dispersion** — divergence of the cumulative-sum vector from the uniform case. As published:
 
 ```
 CSᵢ = (1/N) · Σ₀..ᵢ cᵢ
 D   = ( Σᵢ₌₀¹⁰⁰ (CSᵢ − i)² / 100 )^½
 ```
 
-**Confidence** — a logistic fit trained on the paper's twelve characterised datasets:
+**As implemented**, after reading the script:
 
 ```
-logit(P) = −4.43 + 14.64·E − 0.08·D
+CSᵢ = (100/N) · Σ₀..ᵢ cᵢ          # N = hits for THIS reference
+D   = ( Σᵢ₌₀⁹⁹ (CSᵢ − (i+1))² / 100 )^½    # zero-based i
+```
+
+The paper's `1/N` is a mis-transcription of `100/N`: the cumulative sum is on a 0–100 scale, the
+same scale as the bin index. `N` is the hit count for the single virus being scored, over that
+species' own hundred-bin histogram; the dataset read total appears only in RPM. And the residual
+carries an offset the paper omits — zero-based `CSᵢ − (i+1)` is the paper's one-based `CSᵢ − i` —
+so that a uniform histogram gives **exactly** zero, as the text says it should. Verified: for 100
+bins of equal count, `D = 0.0` and `E = 1.0`.
+
+**Confidence** — a logistic fit trained on the paper's twelve characterised datasets, carried at the
+script's precision rather than the paper's rounded three figures:
+
+```
+logit(P) = −4.43302 + 14.64103·E − 0.08278·D
 P        = e^logit / (1 + e^logit)
 confidence_percent = 100 × P
 ```
 
-For uniformly distributed hits `D` tends to zero and `E` to one. PVDP's default cut-off is
+The group's own output table heads this column **`Certainty`**, not probability. This document and
+the implementation call it `confidence_percent` for the same reason, decided independently before
+the script was read (ADR-006).
+
+For uniformly distributed hits `D` is zero and `E` is one. PVDP's default cut-off is
 `confidence_percent ≥ 50`, and its species-demarcation default is 90% identity, below which reads
 are labelled a putative divergent virus within the genus. VirusMAPPER adopts both as defaults.
 
-**Two scaling points are open and are not guessed.** As printed, `CSᵢ` is a cumulative fraction in
-[0, 1] while `i` runs 0–100, so `D` cannot tend to zero for uniform data as the text states; the
-implementation must put `CS` on a 0–100 scale. And `N` is described as "the total number of reads",
-but for `CS₁₀₀` to reach the top of that scale it has to be the hits for that reference, not the
-dataset total. Until `outputTables.py` confirms both, `dispersion` and `confidence_percent` are
-computed but marked `confidence_basis: "pvdp-2021-logistic-unverified-scaling"` and flagged, so no
-number is presented as reproducing the paper when it may not.
+`confidence_basis` is now `"pvdp-2021-logistic"`. The flag `confidence_scaling_unverified` is
+retired: it stays in the closed vocabulary of §3 so that a report written by an earlier build still
+reads back, with its description changed to say it was retired.
 
-**What the paper does not give** and `--min-rpm`, `--min-counts` and `--min-evenness` therefore keep
-VirusMAPPER's own defaults: PVDP's Table 2 lists all three parameters but states a default only for
-`-probability` (50%) and `-species_demarcation` (90%).
+#### 4.2.1 Where this tool deliberately diverges
+
+**PVDP's own thresholds are dead code.** `-RPM`, `-counts` and `-eveness` are parsed by that
+pipeline and never applied, and `counts` is overwritten before use. Its only effective gates are
+probability and mean identity. So applying real floors is an **improvement on the published
+pipeline, not a reproduction of it**, and is labelled that way here and in `DECISIONS.md`. The
+documented defaults are RPM 0.1, counts 1, evenness 0.5, probability 50, species demarcation 90;
+this tool applies RPM 0.1 and evenness 0.5 as given, and uses **10** rather than 1 for the read
+floor, because one collapsed read is not evidence and the audit found single reads being reported
+as detections.
+
+**Template length.** The paper gives the range 18–21 nt. The group's `virusBLAST` uses **21**, so
+21 is the default here, to keep a run comparable with the published results. It remains settable,
+and a shorter template is the more sensitive choice against a divergent target.
 
 ### 4.3 Alignment parameters adopted from the paper
 
@@ -395,8 +426,16 @@ which database it came from nor which thresholds produced it.
 
 ## 7. Open items
 
-1. `outputTables.py`, for the two `CS` scaling points in §4.2 and the three missing parameter
-   defaults. The paper closed everything else about the statistics.
+1. ~~`outputTables.py`, for the two `CS` scaling points in §4.2 and the three missing parameter
+   defaults.~~ **Closed 2026-12-30.** There is no `outputTables.py`; the paper took that name from a
+   stale reference inside `PVDP.py`. The script is `selectionOfPositives.py`, and it settles both
+   scaling points and all five defaults. See §4.2.
+   Still unknown from that folder: **how the reference database was annotated.** It is 37,019
+   sequences and 112,542,625 bases, built 27 April 2020, masked with DUST at window 64, level 20,
+   linker 1 plus WindowMasker at defaults, covering 2,856 species across 137 genera of which 2,893
+   accessions are RefSeq — but no build script was in the folder, so the curation criteria are not
+   recorded anywhere. `virusmapper db build` therefore records its own criteria explicitly
+   (§1.1) rather than inheriting undocumented ones.
 2. Which instrument the README's "health risk" sentence meant — the ICA regulated-pest list or
    the seed certification tolerances the paper cites.
 3. The v1 accession list itself. The group's record gives the starting set for eastern Antioquia —

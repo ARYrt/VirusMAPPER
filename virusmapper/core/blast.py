@@ -6,6 +6,11 @@ recovers ten percent of simulated reads at 68.9 percent identity against 84.1
 percent for plain megablast (Gutierrez et al. 2021, section 3.2). It is
 reimplemented here from the paper; no PVDP source was used.
 
+The paper gives the length as a range. The group's own `virusBLAST` uses 21,
+so 21 is the default here, to keep a run comparable with the published
+results. It is settable, and a shorter template is the more sensitive choice
+for a divergent target.
+
 The tabular output carries ``qseq`` and ``sseq``, the aligned sequences with
 their gap characters, which give the same reference-to-query mapping a CIGAR
 does without a second alignment pass.
@@ -158,7 +163,7 @@ class DiscontiguousMegablast:
 
     name = "dc-megablast"
 
-    def __init__(self, database, threads=None, template_length=18,
+    def __init__(self, database, threads=None, template_length=21,
                  template_type="coding_and_optimal", max_target_seqs=50):
         self.database = database
         self.threads = threads
@@ -177,6 +182,10 @@ class DiscontiguousMegablast:
             "-template_type", self.template_type,
             "-max_target_seqs", str(self.max_target_seqs),
             "-max_hsps", "1",
+            # Explicit, not left to the task default, because a catalogue
+            # built with `db build --mask` is soft-masked and a silent change
+            # to this default would change what the search finds.
+            "-soft_masking", "true",
             "-out", out_table,
         ]
         if self.threads:
