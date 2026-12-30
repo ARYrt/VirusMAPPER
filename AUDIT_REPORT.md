@@ -244,6 +244,8 @@ Nothing checks that `magicblast` and `blastn` are on `PATH`. `subprocess.Popen` 
 
 The paper is published: Gutiérrez P., **Rivillas A.**, Tejada D., Giraldo S., Restrepo A., Ospina M., Cadavid S., Gallo Y., Marín M. (2021) "PVDP: A portable open source pipeline for detection of plant viruses in RNAseq data. A case study on potato viruses in Antioquia (Colombia)", *Physiological and Molecular Plant Pathology*, 101604. DOI [10.1016/j.pmpp.2021.101604](https://doi.org/10.1016/j.pmpp.2021.101604).
 
+**The full text is paywalled and I could not read it from this session.** ScienceDirect served the abstract, the opening of the Introduction and the "Section snippets" fragments only. From those fragments: the plant virus database was built from the complete set of plant viral genomes in NCBI's virus genome resource, downloaded in GenBank format and converted to FASTA with headers carrying accession, species, segment, genus, family, isolate, host and PubMed ID, with taxonomy standardized to ICTV guidelines. The abstract states the pipeline was calibrated on twelve earlier potato datasets and validated on new field samples of *S. tuberosum* and *S. phureja* from eastern Antioquia, and reports viral loads in reads per million; it gives no accuracy or error-rate figures. **Not obtainable from the preview, and still required:** the definition and derivation of the "Probability" score, the evenness and residual calculations, the certainty thresholds applied in `outputTables.py`, and the database sequence count, download date and masking method. A copy of the PDF, or the `outputTables.py` source, would close all of these.
+
 ### 4.2 PVDP's documented architecture
 
 Four Python scripts behind one driver (`PVDP.py`):
