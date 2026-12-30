@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
 # The default search is dc-megablast, so BLAST+ alone is enough for a run and
 # for building a database. Magic-BLAST is only needed for `--aligner
@@ -48,6 +49,16 @@ class ToolError(RuntimeError):
     pass
 
 
+class MissingProgram(ToolError):
+    """BLAST+ is not on this computer: the one problem that a download solves."""
+
+    def __init__(self, message, missing=()):
+        """Keep the message and the names of the programs that were not found."""
+
+        super().__init__(message)
+        self.missing = tuple(missing)
+
+
 class RunStopped(RuntimeError):
     """The user asked for the run to stop. Recorded as ``cancelled``."""
 
@@ -59,6 +70,68 @@ HIDE_CONSOLE = (
 )
 
 
+#: Options whose value BLAST+ reads as a list of names and cuts at every space.
+#: A folder such as "VirusMAPPER-dev (2)", which is what a second download is
+#: called on Windows, or a user name with a space, cut the name in two and the
+#: program found nothing. For every program but makeblastdb it is ``-db``.
+_NAME_LISTS = {"makeblastdb": ("-out", "-in")}
+_NAME_LIST = ("-db",)
+
+#: Options that name one file. A space does them no harm. They are made
+#: absolute when the program is started from another folder.
+_ONE_FILE = ("-query", "-out", "-in", "-mask_data", "-ustat", "-seqidlist", "-logfile")
+
+
+def _program_name(argv):
+    """Return the name of the program a command starts, without folder or ``.exe``."""
+
+    name = os.path.basename(str(argv[0])).lower()
+    return name[:-4] if name.endswith(".exe") else name
+
+
+def in_a_safe_folder(argv):
+    """Return the command and the folder to run it in, so that no name is cut at a space.
+
+    BLAST+ cuts a database name at a space, and quoting does not help
+    ``makeblastdb`` at all. A name without its folder has no space to cut, so
+    the program is started in the folder of the database and given the bare
+    name. A command without a space in those names is returned as it came,
+    with no folder, and runs exactly as it always did.
+    """
+
+    argv = [str(item) for item in argv]
+    program = _program_name(argv)
+    listed = _NAME_LISTS.get(program, _NAME_LIST)
+    places = [index + 1 for index, item in enumerate(argv[:-1]) if item in listed]
+    if not any(re.search(r"\s", argv[index]) for index in places):
+        return argv, None
+
+    # The folder of the database: -out for makeblastdb, -db for the others.
+    anchor = min(places, key=lambda index: listed.index(argv[index - 1]))
+    folder = os.path.dirname(os.path.abspath(argv[anchor]))
+    safe = list(argv)
+    for index in range(1, len(argv)):
+        option, value = argv[index - 1], argv[index]
+        if index in places:
+            absolute = os.path.abspath(value)
+            try:
+                name = os.path.relpath(absolute, folder)
+            except ValueError:  # another drive, on Windows
+                name = absolute
+            if re.search(r"\s", name):
+                if program == "makeblastdb":
+                    raise ToolError(
+                        "BLAST+ cannot build an index for a file whose own name has a "
+                        "space, or that lies in another folder with a space: %s. "
+                        "Rename it without spaces." % absolute)
+                # Inner quotes keep a name whole for -db.
+                name = '"%s"' % name
+            safe[index] = name
+        elif option in _ONE_FILE and value and not os.path.isabs(value):
+            safe[index] = os.path.abspath(value)
+    return safe, folder
+
+
 def execute(argv, stop=None):
     """Run a tool to completion, or kill it when ``stop()`` turns true.
 
@@ -67,8 +140,10 @@ def execute(argv, stop=None):
     not be a stop.
     """
 
+    argv, folder = in_a_safe_folder(argv)
     process = subprocess.Popen(
-        argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **HIDE_CONSOLE
+        argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=folder,
+        **HIDE_CONSOLE
     )
     while True:
         try:
@@ -99,7 +174,7 @@ class ExternalTool:
 
     @property
     def found(self):
-        """A file of that name is on ``PATH``. It may still be unable to run."""
+        """A file of that name was found. It may still be unable to run."""
 
         return self.path is not None
 
@@ -312,12 +387,48 @@ def threading_used(threads, by_query=True, name="blastn"):
     return "by query" if by_query and supports_query_threading(name) else "by database"
 
 
-def find(name):
-    """Look for a tool on PATH, check that it starts, and return what was found."""
+def copy_root():
+    """Return the folder of a downloaded copy of VirusMAPPER, or None if this is not one.
+
+    A downloaded copy has the ``packaging`` folder with the script that fetches
+    BLAST+ beside the package. An installed package and a bundle do not.
+    """
+
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+    return root if os.path.isfile(os.path.join(root, "packaging", "fetch_blast.py")) else None
+
+
+def own_folders():
+    """Return the folders where VirusMAPPER keeps a BLAST+ of its own.
+
+    The start files download BLAST+ into the ``blast`` folder of the copy they
+    are in. The command line looks there too, so that a person who opened the
+    window once, or said yes to the download, never has to know what a search
+    path is.
+    """
+
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+    return [os.path.join(root, "blast")]
+
+
+def locate(name):
+    """Return the path of a program: the computer's own first, then VirusMAPPER's own copy."""
 
     path = shutil.which(name)
     if path is None:
-        return ExternalTool(name, error="not found on PATH")
+        for folder in own_folders():
+            path = shutil.which(name, path=folder)
+            if path is not None:
+                break
+    return path
+
+
+def find(name):
+    """Look for a tool, check that it starts, and return what was found."""
+
+    path = locate(name)
+    if path is None:
+        return ExternalTool(name, error="not found on this computer")
     version, error = _probe(path)
     return ExternalTool(name, path=path, version=version, error=error)
 
@@ -327,6 +438,60 @@ def inspect(names=None):
 
     names = names if names is not None else (REQUIRED + OPTIONAL)
     return {name: find(name) for name in names}
+
+
+#: Said wherever BLAST+ is missing, in words for somebody who has never heard of it.
+WHAT_BLAST_IS = (
+    "BLAST+ is not on this computer yet. It is the free search program from "
+    "NCBI that VirusMAPPER works with."
+)
+
+#: NCBI's own folder of BLAST+ installers, for a copy that cannot fetch it itself.
+#: It is the folder ``packaging/fetch_blast.py`` downloads from.
+BLAST_INSTALL_PAGE = "https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/LATEST/"
+
+
+def how_to_get_blast():
+    """Return the one thing to do to get BLAST+, for the way this copy was installed."""
+
+    if copy_root():
+        python = os.path.basename(sys.executable or "python")
+        python = python[:-4] if python.lower().endswith(".exe") else python
+        return (
+            "run this once in VirusMAPPER's folder. It downloads BLAST+ from NCBI into "
+            "that folder, checks it, and needs the internet for a few minutes:\n"
+            "    %s packaging/start.py --check" % python
+        )
+    return (
+        "install BLAST+ from NCBI's download folder (%s), then run "
+        "`virusmapper doctor` to check it." % BLAST_INSTALL_PAGE
+    )
+
+
+def fetch_blast():
+    """Download BLAST+ into this copy's own ``blast`` folder, and say whether it is there.
+
+    The same download the start files make, with the same script and the same
+    version: both are read from ``packaging/start.py``, so there is one place
+    that says which BLAST+ a copy fetches.
+    """
+
+    root = copy_root()
+    if root is None:
+        return False
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "virusmapper_start", os.path.join(root, "packaging", "start.py"))
+    start = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(start)
+    start.certificates()
+    done = subprocess.run(
+        [sys.executable, os.path.join(root, "packaging", "fetch_blast.py"),
+         "--version", start.VERSION, "--platform", str(start.blast_platform()),
+         "--out", start.BLAST],
+        check=False)
+    return done.returncode == 0 and all(locate(name) for name in REQUIRED)
 
 
 def require(*names):
@@ -339,17 +504,16 @@ def require(*names):
             missing.append(name)
         elif not tool.available:
             broken.append("%s: %s" % (name, tool.error))
-    problems = []
-    if missing:
-        problems.append(
-            "not found on PATH: %s. Install BLAST+, which provides blastn and "
-            "makeblastdb; the portable download already carries them."
-            % ", ".join(missing)
-        )
-    problems.extend(broken)
-    if problems:
+    if missing and not broken:
+        raise MissingProgram(
+            "%s (Looked for: %s.)" % (WHAT_BLAST_IS, ", ".join(missing)), missing=missing)
+    if missing or broken:
+        said = []
+        if missing:
+            said.append("not found on this computer: %s." % ", ".join(missing))
+        said.extend(broken)
         raise ToolError(
-            "external tool problem. " + " ".join(problems)
+            "BLAST+ cannot be used as it is. " + " ".join(said)
             + " Run `virusmapper doctor` to see what was found."
         )
 
@@ -388,9 +552,10 @@ def self_test():
         output = ""
         for argv in steps:
             try:
+                argv, folder = in_a_safe_folder(argv)
                 completed = subprocess.run(
                     argv, capture_output=True, text=True, timeout=120, check=False,
-                    **HIDE_CONSOLE
+                    cwd=folder, **HIDE_CONSOLE
                 )
             except (OSError, subprocess.SubprocessError) as error:
                 return False, "%s could not be run: %s" % (os.path.basename(argv[0]), error)

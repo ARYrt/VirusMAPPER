@@ -408,7 +408,8 @@ class StressCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             code, _out, err = run_cli("stress", "--out", work, "--size-gb", "1e9")
         self.assertEqual(code, 1)
-        self.assertIn("error:", err)
+        self.assertIn("Not done. ", err)
+        self.assertNotIn("Traceback", err)
 
 
 if __name__ == "__main__":

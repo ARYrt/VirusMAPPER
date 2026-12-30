@@ -139,9 +139,12 @@ the table, the QC flags, and the same constraints in full. The last lines say
 where your files are and which one to open first. All of it is plain text with
 no colour, so you can paste it into a mail.
 
-If a step fails, its line ends with `stopped` and only the error follows. No
-report is printed after an error, because an empty list would look like a
-sample in which nothing was found.
+A run that reached its end says `Done. The run finished without errors.` just
+above the lines about your files. If a step fails, its line ends with `stopped`
+and three short lines follow: `Not done.` says what happened, `What to do:`
+gives one thing to do, and `Detail:` keeps the exact message for whoever helps
+you. No report is printed then, because an empty list would look like a sample
+in which nothing was found.
 
 Reads aligned to two references, and the other three in the catalogue are not
 reported at all. That is the expected answer: this sample was simulated from
@@ -383,12 +386,15 @@ BLAST+ does not come with a source install. Either take your distribution's:
 sudo apt install ncbi-blast+
 ```
 
-or fetch NCBI's own build into the checkout and put it on `PATH`:
+or fetch NCBI's own build into the `blast` folder of the checkout. VirusMAPPER
+looks in that folder by itself, so nothing has to be put on `PATH`:
 
 ```bash
 python packaging/fetch_blast.py --version 2.17.0 --platform linux --out blast
-export PATH="$PWD/blast:$PATH"
 ```
+
+If you do neither, the first command that needs BLAST+ offers to download it
+into that folder for you.
 
 Then check it, from the top of the checkout:
 

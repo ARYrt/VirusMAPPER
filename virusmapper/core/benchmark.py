@@ -341,9 +341,11 @@ def run(workload=DEFAULT_WORKLOAD, out_dir=".", label=None, threads=None, catalo
         started = time.time()
         host_stem = os.path.join(work, "host", "background")
         os.makedirs(os.path.dirname(host_stem), exist_ok=True)
-        done = subprocess.run(
+        command, folder = tools.in_a_safe_folder(
             [found["makeblastdb"].path, "-in", files["background_fasta"], "-dbtype", "nucl",
-             "-out", host_stem], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+             "-out", host_stem])
+        done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              cwd=folder, check=False)
         if done.returncode != 0:
             raise BenchmarkError("makeblastdb failed: %s"
                                  % done.stderr.decode("utf-8", "replace").strip()[-300:])

@@ -465,6 +465,6 @@ def ensure(path, progress=None):
     if exists(stem) or not os.path.isfile(sequences):
         return stem, False
     if progress is not None:
-        progress("building the BLAST index (first use of this catalogue)")
+        progress("preparing the catalogue for its first search (done once)")
     build(path, force=True)
     return stem, True

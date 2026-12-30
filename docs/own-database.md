@@ -180,8 +180,8 @@ A step you did not choose is still a line and says so, as `Masking` does here.
 The lines after `Finished in` are the result: what was built, what was left out
 and why, and what you did not record (the options for that are below). The file
 in this example was made up for this page, so your numbers and times will
-differ. If a step fails, its line ends with `stopped` and only the error
-follows.
+differ. If a step fails, its line ends with `stopped`, and three short lines
+say what happened, what to do, and the exact message.
 
 That is it. The index is built for you, so the catalogue is ready to use.
 

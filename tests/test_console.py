@@ -603,8 +603,11 @@ class RunTests(unittest.TestCase):
         for sample, (_code, out, _err) in self.printed.items():
             folder = self.folder_of(sample)
             self.assertTrue(out.endswith(
-                "\n\nYour files are in\n  %s\nOpen first: %s_R1_report.pdf\n" % (folder, sample)),
+                "\n\nDone. The run finished without errors.\n"
+                "Your files are in\n  %s\nOpen first: %s_R1_report.pdf\n" % (folder, sample)),
                 out[-300:])
+            # Said once, by a run that reached its end, and never by one that stopped.
+            self.assertEqual(out.count(cli.RUN_DONE), 1, sample)
             self.assertTrue(os.path.isfile(os.path.join(folder, sample + "_R1_report.pdf")))
 
     def test_the_divergent_sample_keeps_its_warning_directly_under_its_row(self):
@@ -652,8 +655,12 @@ class RunTests(unittest.TestCase):
         self.assertEqual(out, "")
         head = "  [3/5] Searching the catalogue "
         self.assertTrue(err.endswith(
-            "\n%s stopped\n\nerror: blastn broke\n"
-            % (head + "." * (console.NAME_WIDTH - len(head)))), err[-200:])
+            "\n%s stopped\n\n"
+            "Not done. The search stopped before it finished.\n"
+            "What to do: run `virusmapper doctor`. It tests BLAST+ and says what it finds.\n"
+            "Detail: blastn broke\n"
+            % (head + "." * (console.NAME_WIDTH - len(head)))), err[-300:])
+        self.assertNotIn(cli.RUN_DONE, out + err)
         self.assertEqual([name for _number, _of, name, *_rest in steps_in(err)], RUN_STEPS[:2])
         self.assertNotIn("[4/5]", err)
         self.assertNotIn("Finished in", err)
@@ -677,8 +684,11 @@ class RunTests(unittest.TestCase):
         self.assertEqual(steps_in(err), [])
         self.assertNotIn("[1/5]", err)
         self.assertTrue(err.endswith(
-            "  results     %s\n\nerror: input file not found: no-such-file.fastq\n" % self.work),
-            err[-200:])
+            "  results     %s\n\n"
+            "Not done. A file or folder that the command needs was not found.\n"
+            "What to do: check the name and the folder, then run the command again.\n"
+            "Detail: input file not found: no-such-file.fastq\n" % self.work),
+            err[-300:])
         self.assertNotIn("stopped", err)
         self.assertNotIn("Traceback", err)
 
@@ -688,7 +698,9 @@ class RunTests(unittest.TestCase):
                                  "--out", self.work)
         self.assertEqual(code, 1)
         self.assertEqual(out, "")
-        self.assertTrue(err.splitlines()[-1].startswith("error: "), err[-200:])
+        self.assertIn("\nNot done. ", err)
+        self.assertIn("\nWhat to do: ", err)
+        self.assertTrue(err.splitlines()[-1].startswith("Detail: "), err[-200:])
         self.assertNotIn("Finished in", err)
         self.assertNotIn("Traceback", err)
         # Either no step began, or the one that was running says that it stopped.
@@ -710,7 +722,7 @@ class RunTests(unittest.TestCase):
         # The same report that the run printed, then where the manifest is.
         _code, printed, _err = self.printed["demo_positive"]
         self.assertEqual(out.split("\n\nManifest: ")[0],
-                         printed.split("\n\nYour files are in\n")[0])
+                         printed.split("\n\n" + cli.RUN_DONE + "\n")[0])
 
     def test_consolidate_prints_no_steps(self):
         code, out, err = run_cli(
@@ -863,7 +875,8 @@ class OtherCommandTests(unittest.TestCase):
         code, out, err = run_cli("db", "build", empty, "--out", os.path.join(self.work, "x"))
         self.assertEqual(code, 1)
         self.assertEqual(out, "")
-        self.assertRegex(err, r"\n  \[1/4\] Reading the sequence files \.{3,} stopped\n\nerror: ")
+        self.assertRegex(
+            err, r"\n  \[1/4\] Reading the sequence files \.{3,} stopped\n\nNot done\. ")
         self.assertNotIn("[2/4]", err)
         self.assertNotIn("Finished in", err)
         self.assertNotIn("Traceback", err)
@@ -985,7 +998,8 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(out, "")
         self.assertRegex(err, r"\n  \[3/5\] Run: one processor \.{3,} stopped\n\n"
-                              r"error: blastn did not start\n$")
+                              r"Not done\. [^\n]+\nWhat to do: [^\n]+\n"
+                              r"Detail: blastn did not start\n$")
         self.assertNotIn("Finished in", err)
 
     def test_the_stand_in_speaks_as_the_benchmark_does(self):

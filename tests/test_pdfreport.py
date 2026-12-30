@@ -711,7 +711,8 @@ class ReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as empty:
             code, _out, err = run_cli("consolidate", empty)
         self.assertEqual(code, 1)
-        self.assertIn("error:", err)
+        self.assertIn("Not done. ", err)
+        self.assertIn("What to do: ", err)
 
 
 if __name__ == "__main__":
