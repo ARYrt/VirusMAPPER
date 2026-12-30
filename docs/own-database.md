@@ -58,26 +58,78 @@ something the tool does behind your back.
 
 ### From the NCBI website, no account needed
 
-This is the simplest route and the one to start with.
+This is the simplest route and the one to start with. You do not have to write
+a query: `virusmapper db links` prints links that open a ready-made search on
+NCBI's own pages, and `virusmapper db links NAME` prints numbered steps from
+that page to a catalogue.
 
-1. Go to <https://www.ncbi.nlm.nih.gov/nuccore>.
-2. Put a query in the search box. A reasonable starting point for plant
-   viruses, restricted to RefSeq:
+| Name | Opens | What it lists |
+| --- | --- | --- |
+| `solanaceae` | NCBI Virus | virus sequences whose stated host is in Solanaceae: potato, tomato, pepper, tobacco and their relatives. **Start here.** |
+| `potato` | NCBI Virus | the same for potato (*Solanum tuberosum*) alone |
+| `plants` | NCBI Virus | the same for any green plant |
+| `refseq-viruses` | NCBI Nucleotide | every virus reference sequence (RefSeq), whatever its host |
 
-   ```
-   txid10239[Organism:exp] AND srcdb_refseq[PROP] AND "complete genome"[Title]
-   AND viruses[filter] AND "Solanaceae"[Host]
-   ```
+> **The links have not been opened by the people who wrote them.** They were
+> written from NCBI's published documentation, on a computer that could not
+> reach `ncbi.nlm.nih.gov`. Every place that shows a link says so. The steps
+> tell you what to set by hand if a page opens without its filters, so a link
+> that opens the right page with the wrong filters still gets you there. Check
+> that the filters on the page say what the name here says before you download.
 
-   Adjust the host, or drop that clause for a wider net. `txid10239` is
-   Viruses. `srcdb_refseq[PROP]` restricts to RefSeq, which is the curated
-   subset.
-3. **Send to → File**, format **GenBank**, then Create File.
-4. You get a `sequence.gb`. That is the input to the next step.
+**The steps for `solanaceae`**, as `virusmapper db links solanaceae` prints
+them:
 
-Keep the query. Write it into a text file beside the catalogue, because in
-twelve months the only question that matters about a database is what was in
-it and why, and the query is the answer.
+1. Open the link in your browser. It opens NCBI Virus with three filters set:
+   Virus = Viruses, Host = Solanaceae, Sequence type = Nucleotide.
+2. If the page opens without them, set them by hand on the left of the page:
+   under **Virus** type `Viruses` and pick "Viruses, taxid:10239"; under
+   **Host** type `Solanaceae` and pick the entry ending "taxid:4070"; under
+   **Sequence Type** choose Nucleotide.
+3. Look at the number of sequences above the table. If it is in the tens of
+   thousands, narrow it: tick **complete** under "Nucleotide Completeness",
+   and tick **RefSeq** if you want one curated reference per species.
+4. Press **Download All Results** above the table.
+5. In the box that opens choose **Nucleotide** (FASTA), then **Download All
+   Records**, then keep **Use default** for the title line, and press Download.
+6. The browser saves a file named like `sequences.fasta`. Move it into a folder
+   of its own.
+7. Build the catalogue (section 3), and record the query with `--query`: the
+   command `db links` prints has it filled in.
+
+No NCBI account and no API key are needed, and VirusMAPPER contacts nothing: it
+reads the file you saved.
+
+**Two things to know about that list.** The host is the one the submitter
+wrote; many records state none, and those are left out by the filter. And the
+file is FASTA, which states a name and a sequence and nothing else: family,
+genus, host, country and whether a genome is circular are not in it. State them
+with a metadata table (section 3), or use the GenBank route below.
+
+**The GenBank route**, for `refseq-viruses` or any search of your own on
+<https://www.ncbi.nlm.nih.gov/nuccore>:
+
+1. Put the query in the search box. `refseq-viruses` is
+   `Viruses[Organism] AND srcdb_refseq[PROP]`: `Viruses[Organism]` is every
+   virus and `srcdb_refseq[PROP]` restricts to RefSeq, the curated subset. It
+   is large; narrow it, for example with `AND Potyvirus[Organism]`.
+2. **Send to**, then **Complete Record**, **File**, format **GenBank (full)**,
+   then **Create File**.
+3. You get a `sequence.gb`. That is the input to the next step, and it carries
+   the taxonomy, the host and the topology that FASTA does not.
+
+The Nucleotide search has no documented field for the host, which is why the
+host presets use NCBI Virus. An earlier version of this guide put
+`"Solanaceae"[Host]` in a Nucleotide query; that field is not in NCBI's list of
+search fields and the clause is withdrawn.
+
+A preset is a starting point, not a curated screening database. What NCBI
+returns for it changes from week to week and nobody has reviewed the records
+for you. Read the list before you build from it.
+
+Keep the query. `--query` writes it into the catalogue, because in twelve
+months the only question that matters about a database is what was in it and
+why, and the query is the answer.
 
 ### RefSeq versus curated GenBank
 
@@ -152,7 +204,7 @@ empty, and the catalogue records which records had their topology assumed.
 virusmapper db build refseq.gb local-isolates.fasta --out my-viruses \
     --name potato-colombia-2026 \
     --description "Potato viruses, Antioquia, RefSeq plus our isolates" \
-    --query 'txid10239[Organism:exp] AND srcdb_refseq[PROP] AND "Solanaceae"[Host]'
+    --query "NCBI Virus: Virus = Viruses (taxid 10239); Host = Solanaceae (taxid 4070)"
 ```
 
 Both are written into the manifest and printed on every report. They cost one

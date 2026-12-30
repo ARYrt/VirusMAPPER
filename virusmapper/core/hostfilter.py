@@ -102,9 +102,7 @@ def argv(stem, query_fasta, out_table, threads=None):
         "-soft_masking", "true",
         "-out", out_table,
     ]
-    if threads:
-        command += ["-num_threads", str(threads)]
-    return command
+    return command + tools.thread_arguments(threads)
 
 
 def host_ids(table):

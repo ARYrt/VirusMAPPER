@@ -293,7 +293,7 @@ class ThemeTests(BuiltSite):
                 svg = handle.read()
             # A terminal capture sits on the terminal's background; the licence
             # caution sits on the page's raised surface. Both are dark.
-            surface = (captures.CAUTION_SURFACE if name == captures.CAUTION_NAME
+            surface = (captures.CAUTION_SURFACE if name in captures.CAUTION_NAMES
                        else captures.BACKGROUND)
             self.assertIn('fill="%s"' % surface, svg, name)
             self.assertNotRegex(svg, r'(?i)fill="(#fff(fff)?|white)"', name)

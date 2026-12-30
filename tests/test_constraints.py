@@ -219,7 +219,15 @@ class OutputConstraintTests(unittest.TestCase):
                 path = os.path.join(directory, entry)
                 if not os.path.isfile(path):
                     continue
-                self.assertEqual(claims_in(self._read(path)), [], path)
+                if entry.endswith(".pdf"):
+                    # The PDF report is not text on disk; its words are read
+                    # back out of it, page by page.
+                    from virusmapper.core import pdfcanvas
+
+                    text = " ".join(" ".join(page) for page in pdfcanvas.text_of(path))
+                else:
+                    text = self._read(path)
+                self.assertEqual(claims_in(text), [], path)
 
     def test_the_text_report_states_no_performance_figure(self):
         for name in self.results:

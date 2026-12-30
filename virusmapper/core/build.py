@@ -106,14 +106,13 @@ def _fasta_records(path):
     from virusmapper.core import seqio
 
     for header, sequence in seqio.read_fasta(path):
-        parts = header.split(None, 1)
-        if not parts:
+        if not header.split():
             raise BuildError("%s has a record with an empty header" % path)
-        accession = genbank_safe_accession(parts[0])
+        accession, description = split_fasta_header(header)
         yield {
             "accession": accession,
-            "definition": parts[1].strip() if len(parts) > 1 else None,
-            "organism": parts[1].strip() if len(parts) > 1 else None,
+            "definition": description,
+            "organism": description,
             "family": None, "genus": None,
             "length": len(sequence),
             "topology": None,
@@ -125,6 +124,27 @@ def _fasta_records(path):
             "gc_percent": genbank.gc_percent(sequence),
             "_source": "FASTA",
         }
+
+
+def split_fasta_header(header):
+    """The accession and the description of a FASTA header.
+
+    Three spellings reach this from NCBI's own pages: ``NC_001616.1 Potato
+    virus Y, complete genome`` (Nucleotide), ``ref|NC_001616.1| Potato virus
+    Y`` (older downloads and BLAST databases), and ``NC_001616.1 |Potato virus
+    Y, complete genome`` (the NCBI Virus download, whose default title is the
+    accession, a bar, and the GenBank title). The bar is punctuation in all of
+    them and never part of the name.
+    """
+
+    parts = header.split(None, 1)
+    first = parts[0]
+    accession = genbank_safe_accession(first)
+    position = first.find(accession)
+    inside = first[position + len(accession):] if position >= 0 else ""
+    rest = parts[1] if len(parts) > 1 else ""
+    description = (inside.strip("|") + " " + rest).strip().lstrip("|").strip()
+    return accession, description or None
 
 
 def genbank_safe_accession(token):
