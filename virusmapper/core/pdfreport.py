@@ -935,10 +935,14 @@ REFERENCE_COLUMNS = (
 
 def _threads_line(resources):
     asked = resources.get("threads_requested")
-    if not asked or int(asked) <= 1:
+    if not asked:
         return "the search used one processor (--threads was not given)"
+    if int(asked) <= 1:
+        return "the search used one processor (--threads %s)" % asked
     shared = resources.get("threads_shared")
-    return "--threads %s%s" % (asked, ", shared %s" % shared if shared else "")
+    host = resources.get("threads_shared_host")
+    line = "--threads %s%s" % (asked, ", the search shared %s" % shared if shared else "")
+    return line + (", the host step shared %s" % host if host else "")
 
 
 def _how_to_read(flow):

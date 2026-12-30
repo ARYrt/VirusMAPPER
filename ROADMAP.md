@@ -128,6 +128,9 @@ most honest improvement available. Everything else on this list assumes the
 reader knows the boundary of the search; nothing currently tells them.
 
 **2. Batch runs over many samples, with a cross-sample table.** *Two to three days.*
+*Partly done, 30 December 2026:* `virusmapper consolidate` writes one PDF, one
+table and one record over finished runs. Starting many samples with one command
+is still to do.
 A lab does not process one sample, it processes a season. `virusmapper batch`
 over a directory or a sample sheet, writing one row per sample and one column
 per virus, with the per-sample runs and manifests kept underneath. The engine
@@ -145,6 +148,8 @@ indexes, with the download cached, turns the most valuable option in the tool
 from a project into a command.
 
 **4. A one-page report per sample.** *Two days.*
+*Done, 30 December 2026, as a PDF and not as HTML:* every run writes
+`<sample>_report.pdf` into its own folder (ADR-027).
 The coverage plots exist but are optional and scattered. One self-contained HTML
 file per sample — the table, a coverage plot per reported reference, the flags,
 the thresholds, the manifest summary — is what a supervisor actually looks at
@@ -193,6 +198,15 @@ query and the fetch date recorded in the catalogue so a rebuild is reproducible.
 The value is not convenience — `db build` already works from a manual download —
 it is that the query becomes part of the record instead of living in someone's
 memory. Worth doing properly rather than quickly.
+
+**12. Collapse reads without holding them all in memory.** *Three to five days.*
+Found by the first benchmark measurements: the first stage keeps every distinct
+read in a Python dictionary, and on a workload of mostly distinct reads that is
+about 1.5 GB of memory for each gigabyte of FASTQ. A deep sample of mostly
+distinct reads does not fit on a 16 GB bench computer. Sorting on disk, or
+hashing reads into pieces that are collapsed one at a time, would bound the
+memory. It has to give the same counts as today, read for read, and the
+benchmark is how to show that it does and what it costs in time.
 
 ### Tier 3 — Valuable, but reframed from how it was proposed.
 

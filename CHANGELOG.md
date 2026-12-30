@@ -56,14 +56,20 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   be installed or pinned (ADR-027). matplotlib stays an optional extra for the
   coverage figures and is not used for the reports.
 - **`--threads` now does what it says.** BLAST+ shares a search between threads
-  by pieces of the database unless told otherwise, and a virus catalogue is too
-  small to share: measured here, four threads took as long as one. With
-  `--threads` VirusMAPPER now passes `-mt_mode 1`, which shares the reads out
-  instead (BLAST+ 2.12 and later). On the 4-processor machine this was written
-  on, the search of about 392,000 synthetic reads went from 24 seconds to 9,
-  and the output was the same file, byte for byte. The manifest records how
-  the threads were shared (`resources.threads_shared`). Without `--threads`
-  the search still runs on one processor, as before (ADR-028).
+  by pieces of the database unless told otherwise, and a small virus catalogue
+  has too little to share: measured here, four threads took as long as one. On
+  a catalogue under 4 million bases VirusMAPPER now passes `-mt_mode 1`, which
+  shares the reads out instead (BLAST+ 2.12 and later). On the 4-processor
+  machine this was written on, the search of about 392,000 synthetic reads
+  against the demo catalogue went from 24 seconds to 9, and the output was the
+  same file, byte for byte. On a larger catalogue sharing the reads is the slow
+  way (113 million bases: 89 seconds against 24), so there BLAST+ is left to
+  share the database, as before. The first version of this change shared the
+  reads at every size and was corrected the same day, before it left `dev`.
+  The manifest records how the threads were shared, for the search and for the
+  host step (`resources.threads_shared`, `resources.threads_shared_host`).
+  Without `--threads` the search still runs on one processor, as before
+  (ADR-028).
 - **No graphics card is used, and the tool now says so.** BLAST+ runs on the
   processor only. The manifest has recorded `gpu_used: false` all along; the
   PDF report, the stage diagram and `docs/stress-test.md` now say it in words,

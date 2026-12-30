@@ -96,23 +96,95 @@ class ThreadingTests(unittest.TestCase):
         which, find = self.with_version("blastn: 2.10.1+")
         with which, find:
             self.assertEqual(tools.thread_arguments(8), ["-num_threads", "8"])
-            self.assertEqual(tools.threading_used(8), "by database volume")
+            self.assertEqual(tools.threading_used(8), "by database")
 
-    def test_both_searches_take_their_threads_from_the_same_place(self):
+    def test_sharing_the_database_is_asked_for_by_leaving_the_mode_out(self):
         which, find = self.with_version("blastn: 2.16.0+")
         with which, find:
-            search = blast.DiscontiguousMegablast("db", threads=4).argv("q.fasta", "o.tsv")
-            host = hostfilter.argv("host", "q.fasta", "o.tsv", threads=4)
-            alone = blast.DiscontiguousMegablast("db").argv("q.fasta", "o.tsv")
-        for argv in (search, host):
-            self.assertEqual(argv[-4:], ["-num_threads", "4", "-mt_mode", "1"])
+            self.assertEqual(tools.thread_arguments(8, by_query=False), ["-num_threads", "8"])
+            self.assertEqual(tools.threading_used(8, by_query=False), "by database")
+            self.assertEqual(tools.threading_used(1, by_query=False), "one processor")
+
+    @staticmethod
+    def sequence_file(path, megabases):
+        """A stand-in for a ``.nsq`` file: four bases to a byte."""
+
+        with open(path, "wb") as handle:
+            handle.truncate(int(megabases * 1e6 / 4))
+
+    def test_the_size_of_a_database_is_read_from_its_sequence_files(self):
+        with tempfile.TemporaryDirectory() as work:
+            stem = os.path.join(work, "db")
+            self.assertIsNone(tools.database_megabases(stem))
+            self.sequence_file(stem + ".nsq", 1)
+            self.assertAlmostEqual(tools.database_megabases(stem), 1.0)
+            # A database in volumes is the sum of them.
+            volumes = os.path.join(work, "big")
+            self.sequence_file(volumes + ".00.nsq", 2)
+            self.sequence_file(volumes + ".01.nsq", 1)
+            self.assertAlmostEqual(tools.database_megabases(volumes), 3.0)
+            # A neighbour whose name only starts the same is another database.
+            self.sequence_file(os.path.join(work, "db2.nsq"), 40)
+            self.sequence_file(os.path.join(work, "db.old.nsq"), 40)
+            self.assertAlmostEqual(tools.database_megabases(stem), 1.0)
+            self.assertIsNone(tools.database_megabases(os.path.join(work, "gone", "db")))
+
+    def test_the_search_shares_reads_below_the_measured_size_and_the_database_above(self):
+        self.assertTrue(tools.search_shares_queries(0.03))
+        self.assertTrue(tools.search_shares_queries(3.9))
+        self.assertFalse(tools.search_shares_queries(tools.QUERY_THREADING_BELOW_MB))
+        self.assertFalse(tools.search_shares_queries(113.0))
+        # A size that cannot be read is treated as large: sharing the database
+        # is the way that is never slower than one thread.
+        self.assertFalse(tools.search_shares_queries(None))
+
+    def test_the_search_chooses_by_size_and_the_host_step_shares_the_reads(self):
+        which, find = self.with_version("blastn: 2.16.0+")
+        with tempfile.TemporaryDirectory() as work, which, find:
+            small, large = os.path.join(work, "small"), os.path.join(work, "large")
+            self.sequence_file(small + ".nsq", 1)
+            self.sequence_file(large + ".nsq", 113)
+            on_small = blast.DiscontiguousMegablast(small, threads=4).argv("q.fasta", "o.tsv")
+            on_large = blast.DiscontiguousMegablast(large, threads=4).argv("q.fasta", "o.tsv")
+            host = hostfilter.argv(large, "q.fasta", "o.tsv", threads=4)
+            alone = blast.DiscontiguousMegablast(small).argv("q.fasta", "o.tsv")
+        self.assertEqual(on_small[-4:], ["-num_threads", "4", "-mt_mode", "1"])
+        self.assertEqual(on_large[-2:], ["-num_threads", "4"])
+        self.assertNotIn("-mt_mode", on_large)
+        self.assertEqual(host[-4:], ["-num_threads", "4", "-mt_mode", "1"])
         self.assertNotIn("-num_threads", alone)
         self.assertNotIn("-mt_mode", alone)
 
 
 @unittest.skipUnless(has_blastn(), "BLAST+ not on PATH")
 class SameAnswerTests(unittest.TestCase):
-    """Sharing the queries out changes the time and not one byte of the answer."""
+    """How the threads are shared changes the time and not one byte of the answer."""
+
+    def test_sharing_the_reads_and_sharing_the_database_write_the_same(self):
+        from virusmapper.core import pipeline
+
+        reads = os.path.join(REPO, "testdata", "reads")
+        tables, shared = [], []
+        with tempfile.TemporaryDirectory() as work:
+            # The demo catalogue is far below the limit, so it shares the reads;
+            # a limit of nothing makes the same search share the database.
+            for limit in (tools.QUERY_THREADING_BELOW_MB, 0.0):
+                with mock.patch.object(tools, "QUERY_THREADING_BELOW_MB", limit):
+                    result = pipeline.run(
+                        r1=os.path.join(reads, "demo_divergent_R1.fastq.gz"),
+                        r2=os.path.join(reads, "demo_divergent_R2.fastq.gz"),
+                        database=CATALOGUE, output_root=os.path.join(work, str(limit)),
+                        threads=4)
+                with open(os.path.join(result.directory, "demo_divergent_R1_hits.jsonl"),
+                          "rb") as handle:
+                    tables.append(handle.read())
+                with open(os.path.join(result.directory, "run_manifest.json"),
+                          encoding="utf-8") as handle:
+                    shared.append(json.load(handle)["resources"]["threads_shared"])
+        can = tools.supports_query_threading()
+        self.assertEqual(shared, ["by query" if can else "by database", "by database"])
+        self.assertEqual(tables[0], tables[1])
+        self.assertTrue(tables[0])
 
     def test_four_threads_write_what_one_thread_writes(self):
         from virusmapper.core import pipeline
@@ -132,7 +204,7 @@ class SameAnswerTests(unittest.TestCase):
                 with open(os.path.join(result.directory, "run_manifest.json"),
                           encoding="utf-8") as handle:
                     shared = json.load(handle)["resources"]["threads_shared"]
-                self.assertIn(shared, ("one processor", "by query", "by database volume"))
+                self.assertIn(shared, ("one processor", "by query", "by database"))
                 self.assertEqual(shared == "one processor", threads is None)
         self.assertEqual(tables[0], tables[1])
         self.assertTrue(tables[0])
@@ -184,16 +256,17 @@ class TableTests(unittest.TestCase):
     def test_a_row_holds_only_what_its_file_holds(self):
         row = benchmark.table_rows([a_record()])[0]
         self.assertEqual(len(row), len(benchmark.TABLE_HEAD))
-        self.assertIn("Lab desktop 2", row[0])
-        self.assertIn("Linux Mint 22", row[0])
-        self.assertIn("own computer", row[0])
+        self.assertEqual(row[0], "Lab desktop 2<br>Some CPU<br>Linux Mint 22; own computer")
+        hosted = a_record(label="GitHub-hosted runner, ubuntu-latest")
+        hosted["where"] = "GitHub-hosted runner (ubuntu26)"
+        self.assertEqual(benchmark.table_rows([hosted])[0][0],
+                         "GitHub-hosted runner, ubuntu-latest<br>Some CPU<br>Linux Mint 22")
         self.assertEqual(row[1], "8")
         self.assertEqual(row[2], "15.6 GB")
         self.assertEqual(row[3], "3.9 million (1 GB)")
         self.assertEqual(row[4:7], ("1 min 40 s", "40.0 s", "50.0 s"))
         self.assertEqual(row[7], "1.5 GB")
-        self.assertIn("2026-12-30", row[8])
-        self.assertIn("2.16.0", row[8])
+        self.assertEqual(row[8], "2026-12-30<br>VirusMAPPER 2.0.0.dev0<br>BLAST+ 2.16.0+")
 
     def test_no_measurement_gives_a_line_saying_so_and_no_numbers(self):
         lines = benchmark.table_markdown([])

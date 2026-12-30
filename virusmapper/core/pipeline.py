@@ -106,10 +106,6 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         "fields": paths.parse_results_folder(folder),
     }
     manifest["resources"]["threads_requested"] = threads or None
-    # How BLAST+ shares the work between them: "one processor", "by query",
-    # or "by database volume" on a BLAST+ too old to share by query.
-    manifest["resources"]["threads_shared"] = (
-        tools.threading_used(threads) if aligner == "dc-megablast" else None)
     manifest["parameters"]["resolved"] = dict(thresholds.values)
     manifest["parameters"]["overridden"] = list(thresholds.overridden)
 
@@ -121,6 +117,12 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         manifest["catalogue"] = dict(catalogue.metadata)
         if index_if_missing:
             index_module.ensure(database, progress=progress)
+        if aligner == "dc-megablast":
+            # How BLAST+ shares the search between the threads: "one
+            # processor", "by query" or "by database". Chosen by the size of
+            # the reference, so it is read once the index is known to exist.
+            manifest["resources"]["threads_shared"] = tools.threading_used(
+                threads, by_query=blast.DiscontiguousMegablast(blast_db).shares_queries())
 
         needed = "blastn" if aligner == "dc-megablast" else "magicblast"
         manifest["external_tools"] = [
@@ -158,6 +160,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
                 threads=threads, progress=progress,
             )
             host_record["files"] = _host_files(host_record["path"])
+            manifest["resources"]["threads_shared_host"] = tools.threading_used(threads)
             manifest["host_database"] = host_record
             searched = host_record["sequences_kept"]
             if host_record["reads_removed"]:

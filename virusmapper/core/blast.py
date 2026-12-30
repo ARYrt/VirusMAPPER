@@ -188,7 +188,12 @@ class DiscontiguousMegablast:
             "-soft_masking", "true",
             "-out", out_table,
         ]
-        return argv + tools.thread_arguments(self.threads)
+        return argv + tools.thread_arguments(self.threads, by_query=self.shares_queries())
+
+    def shares_queries(self):
+        """Whether several threads share the reads out or the database: by its size."""
+
+        return tools.search_shares_queries(tools.database_megabases(self.database))
 
     def run(self, query_fasta, out_table, progress=None):
         tools.require("blastn")

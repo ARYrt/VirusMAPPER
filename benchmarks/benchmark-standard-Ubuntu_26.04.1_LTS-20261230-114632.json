@@ -1,0 +1,112 @@
+{
+  "benchmark_version": 1,
+  "generate_seconds": 2.79,
+  "host_database_seconds": 0.34,
+  "label": "GitHub-hosted runner, ubuntu-latest",
+  "machine": {
+    "architecture": "x86_64",
+    "graphics_card_used": false,
+    "logical_processors": 4,
+    "memory_gb": 15.6,
+    "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "processor": "AMD EPYC 9V45 96-Core Processor",
+    "python": "3.13.18",
+    "system": "Linux",
+    "system_name": "Ubuntu 26.04.1 LTS"
+  },
+  "measured_at": "2026-12-30T11:46:32+00:00",
+  "passes": [
+    {
+      "distinct_sequences": 3114345,
+      "host_database": false,
+      "key": "one_processor",
+      "name": "one processor",
+      "pdf_report_seconds": 0.022,
+      "peak_memory_mb": {
+        "search_programs": 1473.8,
+        "virusmapper": 1492.2
+      },
+      "reads": 3921568,
+      "reads_aligned": 78360,
+      "reads_per_second": 16572,
+      "reads_removed_as_host": 0,
+      "results_folder": "results-TEST-stress_mixed_R1-virusmapper_demo-20261230-114636-e89d67",
+      "seconds": 236.64,
+      "stages": {
+        "consensus": 1.159,
+        "dedup": 42.975,
+        "report": 0.145,
+        "search": 176.887
+      },
+      "threads": 1
+    },
+    {
+      "distinct_sequences": 3114345,
+      "host_database": false,
+      "key": "all_processors",
+      "name": "all processors",
+      "pdf_report_seconds": 0.008,
+      "peak_memory_mb": {
+        "search_programs": 1471.8,
+        "virusmapper": 1490.6
+      },
+      "reads": 3921568,
+      "reads_aligned": 78360,
+      "reads_per_second": 26847,
+      "reads_removed_as_host": 0,
+      "results_folder": "results-TEST-stress_mixed_R1-virusmapper_demo-20261230-115032-c11181",
+      "seconds": 146.07,
+      "stages": {
+        "consensus": 1.176,
+        "dedup": 44.261,
+        "report": 0.145,
+        "search": 85.294
+      },
+      "threads": 4
+    },
+    {
+      "distinct_sequences": 3114345,
+      "host_database": true,
+      "key": "all_processors_host",
+      "name": "all processors, host reads removed",
+      "pdf_report_seconds": 0.008,
+      "peak_memory_mb": {
+        "search_programs": 3134.5,
+        "virusmapper": 1795.5
+      },
+      "reads": 3921568,
+      "reads_aligned": 78360,
+      "reads_per_second": 25761,
+      "reads_removed_as_host": 3842892,
+      "results_folder": "results-TEST-stress_mixed_R1-virusmapper_demo-20261230-115259-6fc641",
+      "seconds": 152.23,
+      "stages": {
+        "consensus": 1.135,
+        "dedup": 45.381,
+        "host": 87.483,
+        "report": 0.144,
+        "search": 3.008
+      },
+      "threads": 4
+    }
+  ],
+  "threads_for_all_processor_passes": 4,
+  "tools": {
+    "blastn": "blastn: 2.17.0+",
+    "makeblastdb": "makeblastdb: 2.17.0+"
+  },
+  "virusmapper": "2.0.0.dev0",
+  "what_this_is": "A speed and memory measurement of one computer on synthetic reads written by a program. It says nothing about how well viruses are found in real samples.",
+  "where": "GitHub-hosted runner (ubuntu26)",
+  "workload": {
+    "background_mb": 5.0,
+    "catalogue": "virusmapper-demo 1",
+    "generator": "virusmapper.simulate.stress",
+    "identity": 97,
+    "name": "standard",
+    "read_length": 101,
+    "seed": 2026,
+    "size_gb": 1.0,
+    "virus_share": 0.02
+  }
+}

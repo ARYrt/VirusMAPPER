@@ -446,9 +446,13 @@ def table_rows(records):
         passes = _by_key(record)
         first = record["passes"][0]
         memory = facts.get("memory_gb")
+        where = record.get("where", "?")
+        # A label that already says it is a hosted machine is not told twice.
+        place = "" if str(record["label"]).startswith("GitHub-hosted runner") else "; " + where
+        version = ((record.get("tools") or {}).get("blastn") or "?").replace("blastn: ", "")
         rows.append((
-            "%s<br>%s; %s" % (record["label"], facts.get("system_name", "?"),
-                              record.get("where", "?")),
+            "%s<br>%s<br>%s%s" % (record["label"], facts.get("processor", "?"),
+                                  facts.get("system_name", "?"), place),
             str(facts.get("logical_processors") or "?"),
             "%s GB" % ("%g" % memory) if memory else "?",
             "%.1f million (%s GB)" % (first["reads"] / 1e6, "%g" % record["workload"]["size_gb"]),
@@ -456,9 +460,8 @@ def table_rows(records):
             clock(passes.get("all_processors", {}).get("seconds")),
             clock(passes.get("all_processors_host", {}).get("seconds")),
             _peak(record),
-            "%s, VirusMAPPER %s, BLAST+ %s" % (
-                record["measured_at"][:10], record.get("virusmapper", "?"),
-                (record.get("tools") or {}).get("blastn") or "?"),
+            "%s<br>VirusMAPPER %s<br>BLAST+ %s" % (
+                record["measured_at"][:10], record.get("virusmapper", "?"), version),
         ))
     return rows
 
