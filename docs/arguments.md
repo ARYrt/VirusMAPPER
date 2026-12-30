@@ -64,7 +64,7 @@ builds one.
 
 | Argument | Meaning |
 | --- | --- |
-| `--threads` | processors for the search and the host step, e.g. `--threads 8`. Without it they run on one processor. With it the reads are shared between the processors (BLAST+ `-mt_mode 1`, from BLAST+ 2.12), which is what makes a small virus catalogue faster; the results are the same, byte for byte. No option uses a graphics card: BLAST+ does not |
+| `--threads` | processors for the search and the host step, e.g. `--threads 8`. Without it they run on one processor. With it BLAST+ shares the work in the way that is faster for your database: the reads are shared out on a catalogue under about 4 million bases (BLAST+ `-mt_mode 1`, from BLAST+ 2.12), and the database is shared on a larger one. The host step shares the reads. The results are the same either way, byte for byte, and `run_manifest.json` says which was used. No option uses a graphics card: BLAST+ does not |
 | `--json` | the full result to standard output, for scripting |
 | `--keep-intermediates` | keep the collapsed FASTA and the raw BLAST table |
 | `--aligner` | `dc-megablast` (default) or `magicblast`, the old backend, which needs Magic-BLAST installed |

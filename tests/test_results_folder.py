@@ -448,6 +448,7 @@ class PeakMemoryTests(unittest.TestCase):
         self.assertEqual(document["resources"], {
             "threads_requested": None,
             "threads_shared": None,
+            "threads_shared_host": None,
             "peak_memory_mb": {"virusmapper": None, "search_programs": None}})
 
         def broken(*_arguments):
@@ -690,11 +691,19 @@ class RunFolderTests(unittest.TestCase):
         stem = os.path.join(work, "pvx-as-host")
         subprocess.run([tools.find("makeblastdb").path, "-in", fasta, "-dbtype", "nucl",
                         "-out", stem], check=True, capture_output=True)
-        run = pipeline.run(
+        result = pipeline.run(
             r1=os.path.join(READS, "demo_positive_R1.fastq.gz"),
             r2=os.path.join(READS, "demo_positive_R2.fastq.gz"),
             database=CATALOGUE, output_root=os.path.join(work, "out"), host_db=stem,
-        ).payload["run"]
+        )
+        run = result.payload["run"]
+        # The record says how each of the two searches was shared between
+        # processors; no --threads was given, so each had one.
+        with open(os.path.join(result.directory, "run_manifest.json"),
+                  encoding="utf-8") as handle:
+            resources = json.load(handle)["resources"]
+        self.assertEqual(resources["threads_shared"], "one processor")
+        self.assertEqual(resources["threads_shared_host"], "one processor")
         removed = run["host_subtraction"]["reads_removed"]
         self.assertGreater(removed, 0)
         self.assertEqual(run["reads_unaligned"],

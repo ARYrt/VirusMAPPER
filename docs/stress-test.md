@@ -33,12 +33,16 @@ What does help, in the order it matters:
 | **Enough memory** | The first stage keeps every *distinct* read in memory. Measured on the 1 GB benchmark workload, where nearly every read is distinct, VirusMAPPER needed about 1.5 GB of memory for 1 GB of reads. By that measure the 10 GB set here, which is also mostly distinct reads, needs about 15 GB for that stage alone. A real sample with many identical reads needs less. | start with `--size-gb 2`; read the peak memory on the report's last page before going bigger |
 | **A fast disk** | Reads are read once and results written once. A solid-state disk helps a little; a network share slows everything. | put the reads and `--out` on a local disk |
 
-`--threads` only helps because VirusMAPPER asks BLAST+ to share the *reads*
-between processors (`-mt_mode 1`). Left alone, BLAST+ shares the *database*
-between them, and a virus catalogue is too small to share: measured while this
-was written, four processors took as long as one that way. Both ways write the
-same results, byte for byte. This needs BLAST+ 2.12 or later; the portable
-download carries a later one.
+BLAST+ can share a search between processors in two ways, and VirusMAPPER
+picks by the size of the database. Left alone, BLAST+ shares the *database*,
+and a small virus catalogue has too little of it to share: measured while this
+was written, four processors took as long as one that way. So under about
+4 million bases VirusMAPPER asks it to share the *reads* instead
+(`-mt_mode 1`, BLAST+ 2.12 or later; the portable download carries a later
+one). On a larger database sharing the reads is the slow way (against 113
+million bases: 89 seconds, where sharing the database took 24), so there
+BLAST+ is left to share the database. Both ways write the same results, byte
+for byte, and the last page of the PDF report says which was used.
 
 ## 1. Write the reads
 

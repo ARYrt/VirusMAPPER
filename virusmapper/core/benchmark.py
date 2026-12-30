@@ -434,7 +434,14 @@ def _peak(record):
         memory = entry.get("peak_memory_mb") or {}
         peaks.append(max([value for value in memory.values() if value] or [0]))
     top = max(peaks or [0])
-    return "%.1f GB" % (top / 1024.0) if top >= 1000 else ("%d MB" % round(top) if top else "?")
+    if not top:
+        return "?"
+    text = "%.1f GB" % (top / 1024.0) if top >= 1000 else "%d MB" % round(top)
+    # Where the search programs' memory could not be read (Windows), the figure
+    # is VirusMAPPER's alone, and the row says so instead of looking smaller.
+    whole = all((entry.get("peak_memory_mb") or {}).get("search_programs")
+                for entry in record["passes"])
+    return text if whole else text + "<br>VirusMAPPER only"
 
 
 def table_rows(records):

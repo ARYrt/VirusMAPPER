@@ -197,8 +197,15 @@ def _probe(path):
 
 
 #: The BLAST+ release from which ``blastn`` can share its threads between the
-#: queries instead of between the volumes of the database (``-mt_mode 1``).
+#: queries instead of between the sequences of the database (``-mt_mode 1``).
 QUERY_THREADING_SINCE = (2, 12, 0)
+
+#: The size of a reference, in million bases, below which the virus search is
+#: faster with its reads shared out. Measured on four processors with BLAST+
+#: 2.12.0 and 60,000 reads of 150 bases (seconds, shared by database against
+#: shared by query): 1 Mb 5.0 / 2.7, 5 Mb 5.6 / 6.0, 10 Mb 6.6 / 10.5,
+#: 40 Mb 12.0 / 34.0, 113 Mb 24.1 / 89.4. The two cross between 3 and 5 Mb.
+QUERY_THREADING_BELOW_MB = 4.0
 
 _query_threading = {}
 
@@ -220,17 +227,55 @@ def supports_query_threading(name="blastn"):
     return _query_threading[path]
 
 
-def thread_arguments(threads, name="blastn"):
+def database_megabases(stem):
+    """The size of a nucleotide BLAST database in million bases, or ``None``.
+
+    Read from the sizes of its sequence files (``.nsq``, which hold four bases
+    to a byte), so no program has to be run and it costs nothing. It is a size
+    to choose by and not a count: ambiguity codes add a little. ``None`` when
+    no such file is beside the name, as for an alias that points elsewhere.
+    """
+
+    directory, base = os.path.split(str(stem))
+    wanted = re.compile(re.escape(base) + r"(\.\d+)?\.nsq$")
+    try:
+        names = os.listdir(directory or ".")
+    except OSError:
+        return None
+    sizes = [os.path.getsize(os.path.join(directory, name))
+             for name in names if wanted.match(name)]
+    return sum(sizes) * 4 / 1e6 if sizes else None
+
+
+def search_shares_queries(megabases):
+    """Whether the virus search should share its reads out, for a reference of this size.
+
+    BLAST+ can put several threads to work in two ways and neither is always
+    the faster one. Sharing the *database* is its own default: each thread
+    scans a part of the reference, so it helps in proportion to how much
+    reference there is, and on a catalogue of a few genomes it gives nothing
+    (four threads took as long as one). Sharing the *queries* (``-mt_mode 1``)
+    is what helps there, and costs dearly on a large reference: against 113 Mb
+    it took 89 seconds where sharing the database took 24. So the search
+    shares the reads below ``QUERY_THREADING_BELOW_MB`` and the database from
+    there up, and a reference whose size cannot be read is treated as large,
+    since sharing the database is the way that is never slower than one
+    thread.
+    """
+
+    return megabases is not None and megabases < QUERY_THREADING_BELOW_MB
+
+
+def thread_arguments(threads, by_query=True, name="blastn"):
     """The arguments that put ``threads`` processors to work on a search.
 
-    Left to itself BLAST+ shares a search between threads by the volumes of
-    the database. A virus catalogue is one small volume, and so is most host
-    databases a laboratory builds, so every thread but one is given nothing to
-    do: measured here, four threads took as long as one. ``-mt_mode 1`` shares
-    the queries out instead, which is where the work is when hundreds of
-    thousands of reads meet a small database. What is written is the same,
-    byte for byte; only the time changes. BLAST+ older than 2.12.0 does not
-    have the option and is given the thread count alone.
+    ``by_query`` asks for the reads to be shared out (``-mt_mode 1``); it is
+    honoured on BLAST+ 2.12.0 and later, and an older one is given the thread
+    count alone, which shares the database. What a search writes is the same
+    either way, byte for byte; only the time changes. The virus search chooses
+    with ``search_shares_queries``. The host step always shares the reads: with
+    its settings that was the faster way against every host reference measured
+    (5, 50, 200 and 800 Mb).
 
     Returns an empty list for one thread or none, which is BLAST's default.
     """
@@ -238,17 +283,17 @@ def thread_arguments(threads, name="blastn"):
     if not threads or int(threads) <= 1:
         return []
     arguments = ["-num_threads", str(int(threads))]
-    if supports_query_threading(name):
+    if by_query and supports_query_threading(name):
         arguments += ["-mt_mode", "1"]
     return arguments
 
 
-def threading_used(threads, name="blastn"):
+def threading_used(threads, by_query=True, name="blastn"):
     """How a search with ``threads`` is shared out, in words, for the manifest."""
 
     if not threads or int(threads) <= 1:
         return "one processor"
-    return "by query" if supports_query_threading(name) else "by database volume"
+    return "by query" if by_query and supports_query_threading(name) else "by database"
 
 
 def find(name):

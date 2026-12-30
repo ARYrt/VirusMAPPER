@@ -336,11 +336,14 @@ confirm, and records the override on the report, so a tuned result cannot be
 mistaken for a default one.
 
 **`--threads` is the option that makes a large sample faster.** Without it the
-search runs on one processor. With it, VirusMAPPER tells BLAST+ to share the
-reads out between the processors (`-mt_mode 1`), because the usual way BLAST+
-shares work, by pieces of the database, gives a small virus catalogue nothing
-to share. The results are the same, byte for byte. There is no option for a
-graphics card, because BLAST+ does not use one:
+search runs on one processor. BLAST+ can share a search between processors in
+two ways, and VirusMAPPER picks by the size of your database. On a small
+catalogue (under about 4 million bases) it shares the reads out
+(`-mt_mode 1`), because there is too little database to share. On a large one
+it shares the database, which is BLAST+'s usual way and is much the faster
+there. The results are the same either way, byte for byte, and the run's record
+says which way was used. There is no option for a graphics card, because BLAST+
+does not use one:
 [`docs/stress-test.md`](docs/stress-test.md) has the plain answer and what does
 help.
 
@@ -816,7 +819,8 @@ processor, on all of them, and on all of them with host reads removed first.
 | Computer | Processors | Memory | Reads | One processor | All processors | All processors, host reads removed | Peak memory | Measured |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | GitHub-hosted runner, ubuntu-latest<br>AMD EPYC 9V45 96-Core Processor<br>Ubuntu 26.04.1 LTS | 4 | 15.6 GB | 3.9 million (1 GB) | 3 min 57 s | 2 min 26 s | 2 min 32 s | 3.1 GB | 2026-12-30<br>VirusMAPPER 2.0.0.dev0<br>BLAST+ 2.17.0+ |
-| GitHub-hosted runner, windows-latest<br>INTEL(R) XEON(R) PLATINUM 8573C<br>Windows 2025Server | 4 | 16 GB | 3.9 million (1 GB) | 5 min 28 s | 3 min 01 s | 3 min 33 s | 1.7 GB | 2026-12-30<br>VirusMAPPER 2.0.0.dev0<br>BLAST+ 2.17.0+ |
+| GitHub-hosted runner, windows-latest<br>INTEL(R) XEON(R) PLATINUM 8573C<br>Windows 2025Server | 4 | 16 GB | 3.9 million (1 GB) | 5 min 28 s | 3 min 01 s | 3 min 33 s | 1.7 GB<br>VirusMAPPER only | 2026-12-30<br>VirusMAPPER 2.0.0.dev0<br>BLAST+ 2.17.0+ |
+| GitHub-hosted runner, macos-latest<br>Apple M1 (Virtual)<br>macOS 26.7.3 | 3 | 7 GB | 3.9 million (1 GB) | 5 min 59 s | 3 min 17 s | 4 min 04 s | 2.4 GB | 2026-12-30<br>VirusMAPPER 2.0.0.dev0<br>BLAST+ 2.17.0+ |
 <!-- benchmark-table:end -->
 
 **These are speed and memory measurements and nothing else.** A program wrote
@@ -826,9 +830,7 @@ figure exists for this tool. Rows labelled *GitHub-hosted runner* are the
 shared machines GitHub lends for automated checks, measured by
 `.github/workflows/benchmark.yml`; they are small and their speed varies from
 one hour to the next, so read them as a rough guide. No row uses a graphics
-card. Linux and Windows are measured. macOS has no row yet: on 30 December 2026
-the macOS machine GitHub lends was still waiting in its queue, and a row that
-was not measured is not written.
+card.
 
 To add your own computer, which is what this table is for:
 

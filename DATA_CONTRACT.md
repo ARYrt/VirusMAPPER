@@ -40,7 +40,8 @@ an addition: nothing an earlier reader used has moved.
 **Revision 5 (2026-12-30): the PDF report, the consolidated report, and how threads are
 shared.** Every run writes `<sample>_report.pdf` and the manifest gains `report_pdf` and a
 `report` stage (§5, §5.4). `virusmapper consolidate` writes one report and one table over several
-runs (§5.5). `resources` gains `threads_shared` (§5.3). All of it is still manifest version 1.2,
+runs (§5.5). `resources` gains `threads_shared` and `threads_shared_host` (§5.3). All of it is
+still manifest version 1.2,
 which had not left the development branch, and all of it is an addition.
 
 ---
@@ -512,7 +513,8 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
   "flags": [],
   "resources": {                             // what the run asked for and what it took; see 5.3
     "threads_requested": 8,                  // the --threads value; null when none was given
-    "threads_shared": "by query",            // one processor | by query | by database volume
+    "threads_shared": "by query",            // the virus search: one processor | by query | by database
+    "threads_shared_host": null,             // the host step, the same words; null when there was none
     "peak_memory_mb": { "virusmapper": 412.6, "search_programs": null }   // null: not determined
   },
   "error": null,
@@ -641,11 +643,15 @@ What the run asked for and what it took, filled when the run finishes or fails.
 - `threads_requested` is the value given to `--threads`, or `null` when none was given and the
   search program ran with its own default, which is one processor. It is what was asked for, not
   what was used.
-- `threads_shared` says how BLAST+ was told to share the work between those threads: `one
-  processor` when there was one; `by query` when the reads were shared out (`-mt_mode 1`, BLAST+
-  2.12 and later); `by database volume` on an older BLAST+ that can only share the database,
-  where extra threads do little for a small catalogue. It is `null` for `--aligner magicblast`.
-  The setting changes the time a search takes and not what it writes (ADR-028).
+- `threads_shared` says how BLAST+ was told to share the virus search between those threads:
+  `one processor` when there was one; `by query` when the reads were shared out (`-mt_mode 1`,
+  BLAST+ 2.12 and later), which is chosen for a reference under 4 million bases; `by database`
+  when the reference was shared, which is BLAST+'s own way and is chosen for a larger reference,
+  for one whose size could not be read, and on an older BLAST+. It is `null` for
+  `--aligner magicblast`. The size is read from the database's `.nsq` files, four bases to a
+  byte. The setting changes the time a search takes and not what it writes (ADR-028).
+- `threads_shared_host` says the same for the host step, in the same words, and is `null` when
+  no host database was given. With several threads the host step shares the reads.
 - `peak_memory_mb.virusmapper` is the peak resident memory of the VirusMAPPER process, in
   megabytes of 1024 × 1024 bytes, to one decimal place.
 - `peak_memory_mb.search_programs` is the same for the largest single program VirusMAPPER started

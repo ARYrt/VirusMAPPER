@@ -741,7 +741,7 @@ Latin scripts, or charts beyond the handful it has.
 
 ---
 
-## ADR-028 — No graphics card option; `--threads` shares the reads between processors
+## ADR-028 — No graphics card option; `--threads` shares the reads or the database, by size
 **2026-12-30. Accepted. The author asked whether a graphics card could be chosen for heavy work.
 The answer and the change that came out of measuring it were decided here.**
 
@@ -754,9 +754,10 @@ The answer and the change that came out of measuring it were decided here.**
    manifest records
    `gpu_used: false`, and the PDF report, the stage diagram and `docs/stress-test.md` say it in
    words.
-2. **With `--threads`, BLAST+ is told to share the queries** (`-mt_mode 1`), for the virus search
-   and for the host step. Left alone it shares the database between threads, and a virus
-   catalogue is one small volume.
+2. **With `--threads`, the virus search shares the reads on a small reference and the database
+   on a large one.** Under 4 million bases BLAST+ is told to share the queries (`-mt_mode 1`).
+   From there up it is left to share the database between threads, which is its own way. The
+   host step always shares the queries. *Amended the day it was written; see below.*
 
 *Evidence, measured on the 4-processor Linux container this was written in, BLAST+ 2.12.0, on
 about 196,000 distinct synthetic sequences against the five-genome demo catalogue.* One thread:
@@ -765,9 +766,46 @@ seconds. Four threads shared by query: 8.8 seconds. The three output files were 
 for byte. The host step went from 24.1 to 13.0 seconds the same way. These are speed measurements
 on synthetic reads and say nothing about detection.
 
+*Amended the same day: the first version was wrong for a large reference.* It shared the queries
+for every search, on the strength of the measurement above, which used a catalogue of five
+genomes. A second measurement, against larger references, found the search slower that way.
+It was repeated here before anything was changed: same container, BLAST+ 2.12.0, 60,000
+synthetic reads of 150 bases, random references of 3,100 bases each, four threads. Seconds for
+one thread, four threads sharing the database, four threads sharing the queries:
+
+| Reference | One thread | Shared by database | Shared by query |
+| ---: | ---: | ---: | ---: |
+| 0.02 Mb | 4.5 | 4.7 | 1.9 |
+| 1 Mb | 5.4 | 5.0 | 2.7 |
+| 5 Mb | 8.2 | 5.6 | 6.0 |
+| 10 Mb | 11.7 | 6.6 | 10.5 |
+| 20 Mb | 19.4 | 8.4 | 19.1 |
+| 40 Mb | 33.5 | 12.0 | 34.0 |
+| 113 Mb | 85.0 | 24.1 | 89.4 |
+
+The output was the same file at every size. Sharing the queries is about twice as fast up to
+1 Mb and no better than one thread from 20 Mb up; the two cross between 3 and 5 Mb, so the limit
+is 4 (`tools.QUERY_THREADING_BELOW_MB`). 113 Mb is the size of the April 2020 thesis test
+database, which the first version would have searched nearly four times slower than BLAST+'s
+own way. The earlier sentence that BLAST+ shares threads "by database volume" was also wrong: it
+shares the sequences of one volume too, and a small catalogue simply has too little to share.
+
+The host step was measured the same way with its own settings, 200,000 reads, 60% of them from
+the reference, against references of 5, 50, 200 and 800 Mb. Shared by database: 12.3, 12.6, 15.2
+and 22.0 seconds. Shared by query: 6.4, 7.1, 9.4 and 17.1. So it keeps sharing the queries. A
+real host genome has repeats that a random reference does not, so this is worth measuring again
+on a real one.
+
+The size is read from the database's `.nsq` files (four bases to a byte), which costs nothing
+and needs no extra program. A reference whose size cannot be read is treated as large, because
+sharing the database is the way that was never slower than one thread. The manifest records the
+choice for the search and for the host step (`resources.threads_shared`,
+`resources.threads_shared_host`). The limit was measured with one read length, one BLAST+
+version and four threads, and may sit elsewhere with others.
+
 *What it costs.* More memory in the search program when queries are shared (about 1.1 GB against
 0.6 GB in the host step of that measurement). The option exists from BLAST+ 2.12.0; an older
-BLAST+ is given the thread count alone and the manifest records `by database volume`.
+BLAST+ is given the thread count alone and the manifest records `by database`.
 
 *Not decided here.* The default stays one processor when `--threads` is not given. Using every
 processor by default would be faster on a large sample and heavier on a small computer, and it

@@ -70,8 +70,10 @@ table is always something a computer measured.
 ## Reading a row
 
 - **One processor against all processors** is the effect of `--threads`. On a
-  small virus catalogue it comes from sharing the reads between processors, not
-  the database; see [stress-test.md](stress-test.md).
+  small virus catalogue, such as the demo one this workload uses, it comes from
+  sharing the reads between processors. On a catalogue above about 4 million
+  bases VirusMAPPER shares the database instead, and this workload does not
+  measure that; see [stress-test.md](stress-test.md).
 - **Host reads removed** is usually a little slower than the pass before it on
   this workload, because here the host step has to look at every read and the
   virus catalogue is tiny. On a real catalogue of thousands of references the
@@ -79,7 +81,8 @@ table is always something a computer measured.
   keeps it short.
 - **Peak memory** is the larger of VirusMAPPER itself and the search program,
   the highest of the three passes. On Windows only VirusMAPPER's own figure
-  exists.
+  exists, and the row says *VirusMAPPER only*; do not compare it with a row
+  that counts the search program too.
 - **Rows labelled GitHub-hosted runner** are small shared machines. They are
   measured by `.github/workflows/benchmark.yml` so that the table has all three
   systems from the first day. Their speed moves from one hour to the next.
