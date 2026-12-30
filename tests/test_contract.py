@@ -1197,14 +1197,13 @@ class ShownNumberTests(RealRunTests):
             self.assertEqual(sum(record["reads"]["total"] for record in run.payload["viruses"]),
                              run.payload["run"]["reads_aligned"], name)
 
-    def test_a_read_counts_for_every_reference_it_aligns_to(self):
-        """With one genome under two names, each read counts twice and is aligned once.
+    def test_a_read_is_counted_for_one_reference_and_a_tie_is_named(self):
+        """With one genome under two names, each read is counted once, and the tie is said.
 
-        This is what sections 2 and 4.4 of the contract say happens today. The
-        bundled samples cannot show it, so a catalogue is made here that holds
-        Potato virus Y twice. If the engine is changed to count each read for
-        one reference only, this test fails on purpose: change those two
-        sections, change this test, and run ``scripts/make_golden.py``.
+        This is what sections 2 and 4.4 of the contract say. The bundled
+        samples cannot show it, so a catalogue is made here that holds Potato
+        virus Y twice. Every read fits both records equally well: one record
+        takes them all, says that all of them are tied, and names the other.
         """
 
         from virusmapper.core import seqio
@@ -1227,16 +1226,28 @@ class ShownNumberTests(RealRunTests):
         run = run_sample("demo_positive", os.path.join(self.work, "two-names-out"), folder)
 
         records = run.payload["viruses"]
-        self.assertEqual([item["reference"] for item in records],
-                         ["NC_001616.1", "TWIN_OF_PVY.1"])
         aligned = run.payload["run"]["reads_aligned"]
-        self.assertEqual([item["reads"]["total"] for item in records], [aligned, aligned])
-        self.assertEqual(sum(item["reads"]["total"] for item in records), 2 * aligned)
+        self.assertEqual([item["reference"] for item in records], ["NC_001616.1"])
+        (only,) = records
+        self.assertEqual(only["reads"]["total"], aligned)
+        self.assertEqual(only["reads"]["tied"], aligned)
+        self.assertEqual(only["tied_with"], ["TWIN_OF_PVY.1"])
+        self.assertIn("ref_reads_tied", only["flags"])
+        self.assertLessEqual(only["reads"]["rpm"], 1000000.0)
+        # Every alignment is still in the hits file: two for a sequence, one counted.
         per_sequence = {}
         for hit in run.hits():
-            per_sequence.setdefault(hit["query_id"], []).append(hit["reference"])
-        self.assertEqual({len(names) for names in per_sequence.values()}, {2})
-        self.assertLessEqual(aligned, run.payload["run"]["total_reads"])
+            per_sequence.setdefault(hit["query_id"], []).append(hit)
+        self.assertEqual({len(lines) for lines in per_sequence.values()}, {2})
+        self.assertEqual({sum(1 for line in lines if line["counted"])
+                          for lines in per_sequence.values()}, {1})
+        self.assertEqual({line["reference"] for lines in per_sequence.values()
+                          for line in lines if line["counted"]}, {"NC_001616.1"})
+        # The manifest says how many alignments were found and how many were not counted.
+        (scored,) = [stage for stage in run.manifest["stages"] if stage["name"] == "consensus"]
+        self.assertEqual(scored["in"], 2 * len(per_sequence))
+        self.assertEqual(scored["dropped"], len(per_sequence))
+        self.assertEqual(run.manifest["manifest_version"], "1.3")
 
 
 # --- 6. defaults in one place (rule 20) ---------------------------------------------

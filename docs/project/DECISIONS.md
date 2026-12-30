@@ -1098,3 +1098,45 @@ with it the lists of words.
 tests that use it, and `tests/test_release_gate.py` for the thesis branch.
 
 ---
+
+## ADR-038 — A read is counted for one reference, and a tie is named
+**2026-12-30. Accepted.**
+
+A sequence is counted for one reference: the reference of its alignment with the highest bit
+score. When several references share that score, the references are taken in turn, each time the
+one that the most of the remaining reads fit best, and it takes all of those reads; when two are
+equal, the accession that sorts first. The rule is `virusmapper/core/assign.py`.
+
+*Why.* The search keeps up to 50 references for one sequence, and each of them counted it. On a
+catalogue of 36,521 references the bundled sample gave a report of 56 pages, one row for every
+isolate the reads aligned to. Two records of one genome gave two findings with the same reads,
+and the RPM of one run added up to more than a million. That is counting, not evidence.
+
+*What the rule does not do.* It does not decide which of several tied references is in the
+sample. Reads that fit two records equally well carry no information about which one it is, and
+the order of two accessions carries none either. So the record of the reference that took the
+reads says how many of its reads were tied and names the other references, a flag is raised, and
+the reports print it under the row. A reference that lost every read to another one has no
+record of its own; its alignments stay in the hits file, marked as not counted.
+
+*Consequences.* The sum of the reads of the records of a run is the number of reads that aligned,
+and the RPM of a run cannot pass a million. Figures of runs made before and after this record are
+not comparable where a read aligned to more than one reference, so the manifest is version 1.3
+and a report over several runs says when it joins both kinds. The name groups of ADR-031 stay: a
+catalogue with many isolates of one virus can still report many of them, because different reads
+fit different isolates best. With `--aligner magicblast` nothing changes, because that program
+gives one alignment for a sequence.
+
+*What was checked, and what was not.* On made-up catalogues that hold Potato virus Y under two
+and under four records (the same genome twice, and copies changed at 2% and 10% of the
+positions), with the bundled reads. Not checked: a real catalogue with hundreds of isolates, and
+how long the choice takes there. Near-ties are not marked: a sequence whose second reference
+scores one point less is counted for the first with no note.
+
+*What would change it.* A count per genus (roadmap, item 5), or a rule that shares tied reads
+out between references, which would need a reason that this one does not have.
+
+*What guards it.* `tests/test_assign.py`, and `tests/test_contract.py`, which runs a catalogue
+with one genome under two names.
+
+---

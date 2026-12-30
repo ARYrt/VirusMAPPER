@@ -41,6 +41,8 @@ can call the same sample differently.
 
 import math
 
+from virusmapper.core.assign import TIED_WITH_LIMIT
+
 BIN_COUNT = 100
 #: ln(100), the maximum Shannon index over one hundred bins.
 LOG_BINS = math.log(BIN_COUNT)
@@ -192,11 +194,13 @@ class Thresholds:
 
 
 def build_record(reference, pileup, consensus_sequence, ties, identities, evalues,
-                 total_reads, thresholds, flags=None):
+                 total_reads, thresholds, flags=None, tied_reads=0, tied_with=()):
     """The per-virus evidence record of docs/project/DATA_CONTRACT.md section 4.
 
-    A reference with any retained hit is always reported; the thresholds decide
-    its ``call``, never whether it is visible.
+    A reference with any counted hit is always reported; the thresholds decide
+    its ``call``, never whether it is visible. ``tied_reads`` is how many of
+    its reads fit another reference equally well, and ``tied_with`` names
+    those references (``core/assign.py``).
     """
 
     from virusmapper.core import pileup as pileup_module
@@ -268,6 +272,10 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
         # the flag, or failed it without one.
         if evenness_value < thresholds["min_evenness"] and pileup.reads:
             flags.raise_flag("ref_uneven_coverage", detail=reference.accession)
+        if tied_reads:
+            # Which of the tied references is in the sample is not decided by
+            # where the reads were placed, so the record says that they were.
+            flags.raise_flag("ref_reads_tied", count=tied_reads, detail=reference.accession)
 
     divergent = (
         mean_identity is not None and mean_identity < thresholds["species_demarcation"]
@@ -299,7 +307,13 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
             "unique": pileup.alignments,
             "total": pileup.reads,
             "rpm": round(rpm, 2),
+            # Of `total`, the reads that fit another reference equally well
+            # and were placed here by the tie rule of core/assign.py.
+            "tied": tied_reads,
         },
+        # The references those reads fit equally well, the one with the most
+        # such reads first, at most `assign.TIED_WITH_LIMIT` of them.
+        "tied_with": list(tied_with)[:TIED_WITH_LIMIT],
         "coverage": {
             "breadth_fraction": round(breadth, 4),
             "depth_mean": round(depth["mean"], 2),

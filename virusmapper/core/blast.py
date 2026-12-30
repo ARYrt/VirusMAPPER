@@ -174,8 +174,8 @@ MASK_OWED = (
     "not use it. To add it, run: virusmapper db index \"%s\""
 )
 
-#: References kept for one read. A read counts for each of them, which is why a
-#: catalogue with many records of one virus reports many of them (core/groups.py).
+#: References kept for one read. The read is then counted for one of them,
+#: the one it fits best (core/assign.py).
 MAX_TARGET_SEQS = 50
 
 

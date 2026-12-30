@@ -32,6 +32,10 @@ VOCABULARY = {
     "ref_terminal_reads_clipped": ("call", INFO, "alignments clipped at a linear reference end"),
     "ref_tie_position": ("call", WARN, "positions where no base won the vote"),
     "ref_uneven_coverage": ("call", WARN, "coverage concentrated in few regions"),
+    "ref_reads_tied": (
+        "call", WARN,
+        "reads that fit another reference equally well; placed here by the tie rule",
+    ),
     "ref_below_species_demarcation": (
         "call",
         WARN,

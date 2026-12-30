@@ -505,7 +505,7 @@ class FailedRunFolderTests(unittest.TestCase):
         self.assertEqual(recorded["status"], "failed")
         self.assertEqual(recorded["error"], str(error))
         self.assertIn("no catalogue found", recorded["error"])
-        self.assertEqual(recorded["manifest_version"], "1.2")
+        self.assertEqual(recorded["manifest_version"], "1.3")
         self.assertEqual(recorded["results_folder"], {
             "name": folder, "pattern": paths.FOLDER_PATTERN, "kind": "RUN", "fields": fields})
         self.assertEqual(recorded["catalogue"], {})
@@ -748,10 +748,10 @@ class RunFolderTests(unittest.TestCase):
 
     # --- the manifest -------------------------------------------------------
 
-    def test_the_manifest_is_version_1_2(self):
+    def test_the_manifest_is_version_1_3(self):
         for name in self.results:
             recorded = self.on_disk(name)[2]
-            self.assertEqual(recorded["manifest_version"], "1.2")
+            self.assertEqual(recorded["manifest_version"], "1.3")
             self.assertEqual(recorded["manifest_version"], manifest.MANIFEST_VERSION)
             self.assertEqual(sorted(recorded["results_folder"]),
                              ["fields", "kind", "name", "pattern"])
@@ -759,7 +759,7 @@ class RunFolderTests(unittest.TestCase):
                              ["database", "date", "id", "kind", "sample", "time"])
 
     def test_what_1_1_recorded_is_still_there(self):
-        """1.2 is additive: nothing a 1.1 reader used has moved or gone."""
+        """1.2 and 1.3 add keys: nothing a 1.1 reader used has moved or gone."""
 
         recorded = self.on_disk("demo_positive")[2]
         for key in ("run_id", "started_at", "finished_at", "status", "virusmapper",

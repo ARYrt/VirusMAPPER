@@ -57,6 +57,16 @@ Sections 2, 3, 4, 4.1, 4.4, 5, 5.1 and 5.2 listed keys and files as they were pl
 of them were never written. They now list what is written, and section 5.6 is new. No file
 changed: only this page did. The keys that left the examples are named under each example.
 
+**Revision 7 (2026-12-30): each read is counted for one reference. Manifest version 1.3.**
+Until now a read was counted for every reference it aligned to, up to 50, so one virus held under
+several records was reported several times and the RPM of a run could add up to more than a
+million. A read is now counted for the one reference it fits best (§2). A hit line gains
+`counted`, an evidence record gains `reads.tied` and `tied_with`, the flag `ref_reads_tied` is
+new, and `dropped` of the `consensus` stage is the number of alignments that are not counted.
+**The figures of a run from before this revision and of one from after it are not comparable**
+when a read aligned to more than one reference. In the three bundled samples no read did, so
+their figures are the same as before.
+
 ---
 
 ## 1. Reference catalogue
@@ -196,8 +206,8 @@ the index holds it ([Masking](../own-database.md#masking)).
 
 ## 2. Alignment hits
 
-`<sample>_hits.jsonl` holds one JSON Lines record per retained alignment, written before any
-aggregation. A result can be computed again from this file.
+`<sample>_hits.jsonl` holds one JSON Lines record per retained alignment, counted or not. A
+result can be computed again from the lines of this file that are counted.
 
 <!-- contract:hit-record -->
 ```jsonc
@@ -210,7 +220,8 @@ aggregation. A result can be computed again from this file.
   "strand": "+",                     // + or -
   "identity_percent": 99.3,          // from the alignment, not from case in a consensus string
   "evalue": 1.2e-70,                 // null for a search program that does not report one
-  "aligner": "dc-megablast"          // dc-megablast | magicblast
+  "aligner": "dc-megablast",         // dc-megablast | magicblast
+  "counted": true                    // false: the sequence is counted for another reference (below)
 }
 ```
 
@@ -222,11 +233,29 @@ or under `--max-evalue`. With `--aligner magicblast` an alignment is retained wh
 and is neither secondary nor supplementary. `--min-identity` is applied to the mean identity of
 a reference (§4), not to a single alignment.
 
-**A read counts for every reference it has a line for.** For one reference, `reads.unique` of
-its evidence record (§4) is the number of its lines in this file, and `reads.total` is the sum of
-`query_multiplicity` over those lines. So the sum of `reads.total` over the records can be larger
-than `run.reads_aligned` (§4.4), which counts each read once. In the three bundled samples no
-sequence has a line for two references, so there the two figures are equal.
+**A read is counted for one reference.** A sequence can have a line for up to 50 references, and
+it is counted for one of them: the line with `counted: true`. The rule is that of
+`virusmapper/core/assign.py`:
+
+1. A sequence can only go to a reference of its alignment with the highest bit score. When one
+   reference has that score, the sequence goes there.
+2. When several references share that score, the sequence is *tied*. The references are taken in
+   turn: each time the one that the most of the remaining reads fit best, and it takes all of
+   those reads.
+3. When two references are equal in that number, the one whose accession sorts first is taken.
+
+For one reference, `reads.unique` of its evidence record (§4) is the number of its counted lines
+in this file, and `reads.total` is the sum of `query_multiplicity` over those lines. So the sum of
+`reads.total` over the records is `run.reads_aligned` (§4.4), and the RPM of the records of one
+run cannot add up to more than a million. With `--aligner magicblast` a sequence has one line,
+and every line is counted.
+
+**A tie is written down, not decided.** `reads.tied` of a record is how many of its reads fit
+another reference equally well, and `tied_with` names those references. Where the reads were
+placed says nothing about which of the tied references is in the sample. A reference that every
+one of its reads fits less well than another, or that lost all its tied reads to another
+reference, has no counted line and no evidence record: its lines are in this file with
+`counted: false`, and the record of the reference that took the reads names it.
 
 **What is not in this file.** The length of the read, its quality figures, the SAM FLAG, the
 CIGAR, the mapping quality, the aligned length, the mismatches, the gap openings and the bit score
@@ -268,6 +297,7 @@ severities. Three flags are in the vocabulary and are raised by no part of the p
 | `ref_terminal_reads_clipped` | call | info | reads spanning the reference terminus; count given |
 | `ref_tie_position` | call | warn | positions where no base won the vote; count and positions |
 | `ref_uneven_coverage` | call | warn | coverage concentrated in few regions |
+| `ref_reads_tied` | call | warn | reads that fit another reference equally well; placed here by the tie rule |
 | `ref_below_species_demarcation` | call | warn | mean identity below `--species-demarcation`: evidence of a virus in the genus, not of this species |
 | `ref_circular_wrap` | call | info | alignments wrapped across the origin |
 | `secondary_alignments_excluded` | filter | info | count excluded by `flag & 0x100` |
@@ -309,7 +339,7 @@ An evidence record (§4) carries only the names of its own flags, in its `flags`
 ## 4. Per-virus evidence record
 
 The replacement for `COVERAGE_FRACTION = 0.1`. A reference is **reported** whenever it has any
-retained hit; the thresholds decide its `call`, they never decide whether it is visible. Weak
+counted hit (§2); the thresholds decide its `call`, they never decide whether it is visible. Weak
 hits are flagged, not dropped without a word.
 
 One record per reported reference, in `viruses` of `<sample>_results.json`, the reference with
@@ -325,10 +355,13 @@ the most reads first:
     "host": "Solanum tuberosum", "country": "Colombia", "segment": null
   },
   "reads": {
-    "unique": 418,                   // retained alignments to this reference: its lines in the hits file (2)
+    "unique": 418,                   // counted alignments to this reference: its counted lines in the hits file (2)
     "total": 5120,                   // the reads those sequences stand for: the sum of their multiplicities
-    "rpm": 1678.0                    // reads.total per million of run.total_reads (4.4), two decimals
+    "rpm": 1678.0,                   // reads.total per million of run.total_reads (4.4), two decimals
+    "tied": 0                        // of `total`, the reads that fit another reference equally well (2)
   },
+  "tied_with": [],                   // the references those reads fit equally well, the one with the most
+                                     // such reads first; at most five are named
   "coverage": {
     "breadth_fraction": 0.87,        // covered positions / reference length, four decimals
     "depth_mean": 14.2,              // the three depth figures are over the covered positions only
@@ -537,9 +570,9 @@ The `run` block says which run this is and where its reads went:
 
 `reads_aligned` counts **reads, not alignments**. It is the sum of the multiplicities of the
 distinct non-redundant sequences that have at least one retained alignment (§2). A sequence that
-aligned to five references is counted once, for as many reads as were collapsed into it. Summing
-`reads.total` over the evidence records counts that sequence five times, so that sum can be
-larger than `reads_aligned`, and larger than `total_reads`; `reads_aligned` cannot.
+aligned to five references is counted once, for as many reads as were collapsed into it. Since
+manifest version 1.3 an evidence record counts it once too, so the sum of `reads.total` over the
+evidence records is `reads_aligned`.
 
 `reads_unaligned` is what is left: `total_reads` less the reads removed as host
 (`host_subtraction.reads_removed`, zero when no host database was given) and less
@@ -575,8 +608,9 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
 <!-- contract:manifest -->
 ```jsonc
 {
-  "manifest_version": "1.2",                 // 1.1 added `constraints` and the catalogue class;
-                                             // 1.2 added `results_folder`, `resources` and `report_pdf`
+  "manifest_version": "1.3",                 // 1.1 added `constraints` and the catalogue class;
+                                             // 1.2 added `results_folder`, `resources` and `report_pdf`;
+                                             // 1.3: each read is counted for one reference (2)
   "run_id": "a1b2c3d4e5f6",                  // 12 hexadecimal characters
   "results_folder": {                        // the folder this file is in; see 5.2
     "name": "results-RUN-plot_7-vm_solanaceae_co-20261230-091402-a1b2c3",
@@ -685,7 +719,10 @@ so a reader written for 1.1 or 1.0 still works. A manifest of either earlier ver
 database), `search`, `consensus` and `report`. `virusmapper/core/stages.py` gives each key the
 name a person sees: Read and collapse, Remove host reads, Search, Score, Write the report. The
 `report` stage is the writing of the results files; the PDF is timed apart, in `report_pdf`,
-because it is written after the manifest it prints.
+because it is written after the manifest it prints. For the `consensus` stage, `in` is the
+number of alignments the search kept, `out` the number of evidence records, and `dropped` the
+number of alignments that are not counted because their sequence is counted for another
+reference (§2).
 
 Nothing here is cosmetic. Pinning the tool versions, the catalogue version and checksum, the ICTV
 MSL, the resolved parameters and which of them were overridden is what makes a result
@@ -901,9 +938,9 @@ missing key as `false`.
   them, labelled as what the submitter stated; the QC flags; the four constraint paragraphs; and
   the run record: thresholds, seconds per stage, processors, peak memory, "Graphics card: not
   used", and the output files with the start of their checksums.
-- **A long list is shown by name group.** A read is counted for every reference it aligns to, up
-  to 50 of them, so a catalogue with many records of one virus reports many of them for the same
-  reads: one virus can come back as several hundred references. When a run reports more than 20
+- **A long list is shown by name group.** A read is counted for one reference, and different
+  reads fit different records best, so a catalogue with many records of one virus can still
+  report many of them. When a run reports more than 20
   references (`groups.SUMMARY_ABOVE`), the figure has one mark and the table one row for each
   *name group*, and the histograms are drawn for the same rows. A name group is every reported
   reference whose name starts the same, up to the word that ends in "virus" or "viroid" and the

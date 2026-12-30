@@ -5,6 +5,30 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### Each read is counted once
+
+- **A read is counted for one reference: the one it fits best.** Until now a
+  read was counted for every reference it aligned to, up to 50. A catalogue
+  with two records of one virus gave two findings for the same reads, and the
+  RPM of one run could add up to more than a million (ADR-038).
+- **A tie is named, not decided.** When a read fits several references equally
+  well, the references are taken in turn, each time the one that the most of
+  the remaining reads fit best. The record then says how many of its reads
+  were such reads (`reads.tied`) and names the other references (`tied_with`),
+  the flag `ref_reads_tied` is raised, and the text report and the PDF print a
+  line under the row. The tool does not say which of the tied references is in
+  the sample.
+- **Nothing is dropped without a word.** Every alignment stays in
+  `SAMPLE_hits.jsonl`, with `counted` true or false, and the manifest records
+  how many were not counted.
+- **Runs from before and after are not comparable** where a read aligned to
+  more than one reference. The manifest is version 1.3 for that reason, and a
+  report over several runs says so when it joins runs counted in both ways.
+- **The numbers of the three bundled samples did not move**: no read in them
+  aligns to two references. `tests/golden/demo_numbers.json` was written again
+  only because each record has the new figure `reads.tied`, which is 0 there.
+- Not done: a count per genus, and a mark for near-ties (roadmap, item 5).
+
 ### The base rules are held by tests
 
 - **A run is tried with every connection refused.** The three bundled samples,

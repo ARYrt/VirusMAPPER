@@ -10,7 +10,7 @@ from virusmapper.core import constraints
 
 # 1.1 adds the `constraints` block. 1.2 adds `results_folder` and `resources`.
 # Both are additive, so a 1.0 reader still works.
-MANIFEST_VERSION = "1.2"
+MANIFEST_VERSION = "1.3"
 
 _MEBIBYTE = 1024.0 * 1024.0
 

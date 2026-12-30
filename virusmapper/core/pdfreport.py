@@ -385,7 +385,35 @@ def comparability_warnings(runs):
     kinds = distinct(_kind(run) for run in runs)
     if len(kinds) > 1:
         warnings.append("Test runs on the demo catalogue and other runs are mixed here.")
+    counting = {_counting(run) for run in runs} - {None}
+    if len(counting) > 1:
+        warnings.append(
+            "Some of these runs counted a read for every reference it aligned to, and some "
+            "counted it for one reference only, so their read counts are not like for like. "
+            "Run the older ones again to compare them.")
     return warnings
+
+
+def _counting(run):
+    """Return how a run counted a read: "once", "every" for an older run, or None.
+
+    Since manifest version 1.3 a read is counted for one reference. A run
+    with no manifest is read by its records, which carry ``reads.tied`` since
+    then; a run with no record tells nothing.
+    """
+
+    version = (run.get("manifest") or {}).get("manifest_version")
+    if version:
+        try:
+            parts = tuple(int(part) for part in str(version).split(".")[:2])
+        except ValueError:
+            parts = None
+        if parts:
+            return "once" if parts >= (1, 3) else "every"
+    records = run["payload"].get("viruses") or []
+    if not records:
+        return None
+    return "once" if "tied" in records[0].get("reads", {}) else "every"
 
 
 def _kind(run):
@@ -1100,6 +1128,9 @@ def _reference_rows(records, lines=None):
         note = text_report.below_demarcation_note(record)
         if note:
             notes.append(("! " + note, "warn_text"))
+        note = text_report.tied_note(record)
+        if note:
+            notes.append((note, "muted"))
         rows.append({
             "cells": [
                 (record["reference"], "bold"),

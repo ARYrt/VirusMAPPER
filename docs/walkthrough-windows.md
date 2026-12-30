@@ -302,9 +302,12 @@ catalogue, the first page is marked INCLUDES TEST RUNS.
 To write one run's PDF again, or a copy on white for printing, give its folder
 to `report` with `--pdf`, and add `--paper light` for the printing copy.
 
-With a catalogue of your own the list can get long: a read counts for every
-reference it aligns to, so one virus with many isolates in the catalogue comes
-back as many references. When a run reports more than 20 of them, the report
+Each read is counted for one reference: the one it fits best. When some reads
+of a reference fit another reference equally well, a line under its row says
+how many and names the other references; which of them is in the sample is not
+decided there. With a catalogue of your own the list can still get long,
+because one virus with many isolates in the catalogue has reads that fit
+different isolates best. When a run reports more than 20 references, the report
 and the PDF show one row per *name group* (references whose names start the
 same, such as every "Potato virus Y" record) and say how many references each
 group has. Nothing is dropped: every reference keeps its row in

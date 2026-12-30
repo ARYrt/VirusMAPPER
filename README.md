@@ -474,6 +474,13 @@ whose results are complete never fails because the PDF could not be written: the
 manifest says so, and `virusmapper report RUN --pdf` writes it afterwards.
 `--paper light` writes a second copy on white, for printing.
 
+**Each read is counted once.** A read that aligns to several references is
+counted for the one it fits best, so two records of one virus in a catalogue
+are not two findings, and the RPM of a run cannot add up to more than a
+million. When some reads of a reference fit another reference equally well,
+the report says how many and names the other references. It does not decide
+which of them is in the sample.
+
 **A long list is shown by name group.** A run that reports more than 20
 references is printed, and drawn in its PDF, with one row for each group of
 references whose names start the same. Every reference stays in the summary
@@ -746,6 +753,7 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 | `virusmapper/core/aligner.py` | Magic-BLAST, as an alternative backend |
 | `virusmapper/core/sam.py` | SAM parsing, CIGAR-aware |
 | `virusmapper/core/pileup.py` | Per-position counts and the consensus call |
+| `virusmapper/core/assign.py` | Each read is counted for one reference, the one it fits best; ties are named |
 | `virusmapper/core/evidence.py` | Breadth, depth, RPM, evenness, dispersion, the read-distribution score |
 | `virusmapper/core/report.py` | FASTA, TSV, JSON, the text report and the status line |
 | `virusmapper/core/pdfcanvas.py` | A small PDF writer, standard library only |

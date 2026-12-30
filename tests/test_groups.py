@@ -1,7 +1,7 @@
 """A long list of references is shown by name group, and nothing is lost by it.
 
-A real catalogue holds many records of one virus, and a read counts for every
-reference it aligns to, so one virus can come back as hundreds of references.
+A real catalogue holds many records of one virus, and different reads fit
+different records best, so one virus can come back as many references.
 These tests pin what the report does then: one mark and one row per name
 group, every reference still in the tables on disk, the same notices on every
 page, and a full report for whoever asks for it.
@@ -235,7 +235,8 @@ class LongReportTests(unittest.TestCase):
 
     def test_the_report_says_why_the_list_is_long_and_decides_nothing(self):
         text = " ".join(" ".join(self.summary_pages).split())
-        self.assertIn("A read is counted for every reference it aligns to, up to 50 of them.",
+        self.assertIn("A read is counted for one reference, the one it fits best among "
+                      "up to 50 that the search keeps for it.",
                       text)
         self.assertIn("The tool does not decide which record of a group is the one in the "
                       "sample.", text)
@@ -349,7 +350,8 @@ class LongTextReportTests(unittest.TestCase):
                       "100 weak, 100 below threshold).", self.flat)
 
     def test_it_says_why_the_list_is_long_and_where_every_reference_is(self):
-        self.assertIn("A read is counted for every reference it aligns to, up to 50 of them.",
+        self.assertIn("A read is counted for one reference, the one it fits best among "
+                      "up to 50 that the search keeps for it.",
                       self.flat)
         self.assertIn("It is not a species assignment.", self.flat)
         self.assertIn("Every one of the 551 references has its own row in "
