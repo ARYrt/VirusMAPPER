@@ -244,7 +244,27 @@ class ThemeTests(BuiltSite):
         for foreground, background, floor in pairs:
             ratio = contrast(self.colours[foreground], self.colours[background])
             self.assertGreaterEqual(
-                ratio, floor, "%s on %s is %.2f:1, below %.1f:1" % (foreground, background, ratio, floor))
+                ratio, floor,
+                "%s on %s is %.2f:1, below %.1f:1" % (foreground, background, ratio, floor))
+
+    def test_the_page_and_the_window_share_one_palette(self):
+        """The program's window keeps its colours in one file. Where the page
+        uses the same colour for the same job, the two must not drift apart."""
+
+        palette = os.path.join(REPO, "virusmapper", "gui", "web", "palette.css")
+        if not os.path.isfile(palette):
+            self.skipTest("the window's palette file is not on this branch yet")
+        with open(palette, encoding="utf-8") as handle:
+            window = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6});", handle.read()))
+        shared = {"bg": "window", "surface": "card", "raised": "field", "text": "ink",
+                  "muted": "ink-2", "border": "line", "border-soft": "line-soft",
+                  "accent": "accent", "accent-deep": "accent-deep", "link": "accent-text",
+                  "accent-soft": "accent-soft", "warn-text": "weak", "warn-bg": "weak-soft",
+                  "warn-border": "weak-line"}
+        for page_name, window_name in shared.items():
+            self.assertEqual(self.colours[page_name].lower(), window[window_name].lower(),
+                             "--%s on the page and --%s in the window differ"
+                             % (page_name, window_name))
 
     def test_the_pictures_are_dark_too(self):
         import make_readme_images as captures
@@ -253,7 +273,8 @@ class ThemeTests(BuiltSite):
         self.assertLess(luminance(captures.TITLE_BACKGROUND), 0.06)
         self.assertGreaterEqual(contrast(captures.TEXT, captures.BACKGROUND), 7.0)
         for name in ("DIM", "PROMPT", "WARN", "HEAD"):
-            self.assertGreaterEqual(contrast(getattr(captures, name), captures.BACKGROUND), 4.5, name)
+            colour = getattr(captures, name)
+            self.assertGreaterEqual(contrast(colour, captures.BACKGROUND), 4.5, name)
         for name in os.listdir(os.path.join(self.out, "images")):
             with open(os.path.join(self.out, "images", name), encoding="utf-8") as handle:
                 svg = handle.read()

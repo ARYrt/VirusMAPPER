@@ -2,8 +2,9 @@
    third-party request. */
 
 :root {
-  /* One theme, and it is dark. These are the dark values of the program's own
-     window, so the page and the program read as one product. There is no light
+  /* One theme, and it is dark. These are the colours of the program's own
+     window (virusmapper/gui/web/palette.css), so the page and the program read
+     as one product; tests/test_site.py compares the two. There is no light
      variant on purpose: do not add a colour-scheme media query. */
   color-scheme: dark;
   --bg: #151a25;
@@ -14,7 +15,7 @@
   --accent: #6295ff;
   --accent-deep: #3a6fea;
   --accent-deeper: #2459ea;
-  --link: #8db3ff;
+  --link: #9dbeff;
   --accent-soft: #24345c;
   --on-accent: #ffffff;
   --border: #313b50;

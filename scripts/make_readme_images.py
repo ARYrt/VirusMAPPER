@@ -50,7 +50,7 @@ TEXT = "#edf2fc"
 DIM = "#909db5"
 PROMPT = "#5ac8fa"
 WARN = "#ffcd76"
-HEAD = "#8db3ff"
+HEAD = "#9dbeff"
 
 FONT = ("ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, "
         "'Liberation Mono', 'DejaVu Sans Mono', monospace")
