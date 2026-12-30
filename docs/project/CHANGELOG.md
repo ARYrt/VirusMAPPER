@@ -5,6 +5,20 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### Up to four databases for one analysis in the window
+
+- **New analysis has slots for databases.** Drag a database from the side panel
+  into a slot, or click it. One is enough.
+- **Each filled slot is a run of its own.** The same reads are searched once for
+  each database, one after the other, and every run has its own folder and
+  results. The databases are never searched together (ADR-036).
+- **The results are shown with one tab for each database**, and one report puts
+  them side by side.
+- **A database is drawn as a flat card** with its label, date, sequences, bases
+  and size.
+- **Every function of the window's code starts with one plain line** that says
+  what it does.
+
 ### A robot, a printable report and a first-start message
 
 - **A robot does the laboratory work while a run is going**, in place of the

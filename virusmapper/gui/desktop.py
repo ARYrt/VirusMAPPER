@@ -44,6 +44,8 @@ def open_file(path):
 
 
 def _show_on_linux(folder):
+    """Open a folder in the file manager of a Linux desktop, in front of the window."""
+
     # The time in this name is what a window manager compares with the last
     # click to decide whether a new window was asked for. X counts it in
     # milliseconds on the monotonic clock.
@@ -71,6 +73,8 @@ def _show_on_linux(folder):
 
 
 def _user32():
+    """The Windows functions that find a folder window and bring it to the front."""
+
     import ctypes
     from ctypes import wintypes
 

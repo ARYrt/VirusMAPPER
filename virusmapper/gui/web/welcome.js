@@ -8,7 +8,7 @@ const changeSettings = async (chosen) => {
 // Each gesture has a plain way that does the same, so either can be put away.
 const GESTURES = {
   drag_rocket: ["Launch the rocket", "Pull the rocket up and let go to start an analysis. Off: a plain Start analysis button."],
-  drag_database: ["Drag a database", "Drag a database from the side panel onto the analysis. Off: click it. A click always works."],
+  drag_database: ["Drag a database", "Drag a database from the side panel into a slot of the analysis. Off: click it. A click always works."],
 };
 function gestureSwitch(name) {
   const [heading, words] = GESTURES[name];
@@ -29,7 +29,7 @@ const WELCOME = [
     el("p", { class: "quiet" }, "Everything runs on this computer. Your reads are never sent anywhere."))],
   () => ["An analysis in three steps", el("div", { class: "welcome-steps" },
     STEP(1, "Choose your reads", "FASTQ files from the sequencer. Or press demo_positive, a sample that comes with the program."),
-    STEP(2, "Choose a database", "Open the arrow beside Databases in the side panel, and drag one onto the page. A plain click does the same."),
+    STEP(2, "Choose a database", "Open the arrow beside Databases in the side panel, and drag one into a slot. A plain click does the same. Up to four can be searched, one after the other."),
     STEP(3, "Start", "Pull the rocket up and let go. Or press Start without dragging."))],
   () => ["Use it your way", el("div", { class: "welcome-steps" }, el("p", {}, "Two actions can be done by dragging. Turn them off for a plain window. You can change this later in Settings, at the foot of the side panel."), el("div", { class: "card" }, Object.keys(GESTURES).map(gestureSwitch)))],
   () => ["Reading a result", el("div", { class: "welcome-steps" },
@@ -58,9 +58,9 @@ const showWelcome = attempt(async () => {
 
 /* ---------- the databases in the side panel ---------- */
 
-function takeDatabase(entry) {
-  app.form.database = entry.path; show("new");
-  toast(entry.name + " is the database of this analysis");
+function takeDatabase(entry, wanted) {
+  const at = fillSlot(entry.path, wanted); show("new");
+  toast(at < 0 ? "The four slots are full. Take one out first, or drag onto the one to replace" : entry.name + " is in slot " + (at + 1));
 }
 const databaseDate = (entry) => entry.built_at && !isNaN(new Date(entry.built_at)) ? new Date(entry.built_at).toLocaleDateString([], { dateStyle: "medium" }) : entry.version ? "Version " + entry.version : "No date";
 
@@ -70,23 +70,30 @@ function carry(node, entry) {
   node.addEventListener("pointerdown", (event) => {
     if (event.button || !app.state.settings.drag_database) return;
     const x = event.clientX, y = event.clientY; let ghost = null;
-    const target = () => $("databases-section");
-    const over = (at) => { const place = $("content").getBoundingClientRect(); return at.clientX > place.left && at.clientX < place.right && at.clientY > place.top && at.clientY < place.bottom; };
+    // The slot under the pointer. Elsewhere on the page, the first empty one.
+    const over = (at) => {
+      const place = $("content").getBoundingClientRect(), slot = (document.elementFromPoint(at.clientX, at.clientY) || document.body).closest(".slot");
+      if (slot) return Number(slot.dataset.slot);
+      if (!(at.clientX > place.left && at.clientX < place.right && at.clientY > place.top && at.clientY < place.bottom)) return null;
+      const there = app.form.slots.indexOf(entry.path); return there >= 0 ? there : app.form.slots.indexOf(null);
+    };
+    const mark = (number) => { for (const slot of document.querySelectorAll(".slot")) slot.classList.toggle("over", Number(slot.dataset.slot) === number); };
     const move = (at) => {
       if (!ghost) {
         if (Math.hypot(at.clientX - x, at.clientY - y) < 6) return;
         ghost = el("div", { class: "carried" }, icon("database"), entry.name); document.body.append(ghost); document.body.classList.add("carrying");
         if (app.view !== "new") show("new");
+        $("databases-section").scrollIntoView({ block: "nearest" });
       }
       ghost.style.transform = `translate(${at.clientX + 12}px, ${at.clientY - 14}px)`;
-      if (target()) target().classList.toggle("over", over(at));
+      mark(over(at));
     };
     const end = () => {
       for (const [name, action] of [["pointermove", move], ["pointerup", up], ["pointercancel", end], ["keydown", key]]) document.removeEventListener(name, action);
       if (ghost) { ghost.remove(); document.body.classList.remove("carrying"); const swallow = (click) => click.stopPropagation(); addEventListener("click", swallow, true); setTimeout(() => removeEventListener("click", swallow, true), 0); }
-      if (target()) target().classList.remove("over");
+      mark(null);
     };
-    const up = (at) => { const carried = ghost; end(); if (carried && over(at)) takeDatabase(entry); };
+    const up = (at) => { const carried = ghost, slot = over(at); end(); if (carried && slot !== null) takeDatabase(entry, slot); };
     const key = (press) => { if (press.key === "Escape") end(); };
     document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", end); document.addEventListener("keydown", key);
   });
@@ -95,7 +102,7 @@ function carry(node, entry) {
 function databaseShelf() {
   const drag = app.state.settings.drag_database, readable = app.state.databases.filter((entry) => entry.kind !== "broken");
   const items = readable.map((entry) => carry(el("button", {
-    class: "shelf-item" + (drag ? " drags" : ""), type: "button", "aria-pressed": String(app.form.database === entry.path), title: drag ? "Drag it onto the analysis, or click" : "Use for the analysis", onclick: () => takeDatabase(entry),
+    class: "shelf-item" + (drag ? " drags" : ""), type: "button", "aria-pressed": String(app.form.slots.includes(entry.path)), title: drag ? "Drag it into a slot, or click" : "Use for the analysis", onclick: () => takeDatabase(entry),
   }, icon("database", 16), el("span", {}, el("b", {}, entry.name), el("span", {}, databaseDate(entry)))), entry));
   const none = el("p", { class: "quiet small" }, "No database has that name.");
   const find = () => {

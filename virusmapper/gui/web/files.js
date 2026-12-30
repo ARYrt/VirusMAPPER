@@ -10,7 +10,7 @@ const filesAt = { place: "results", bin: false, words: "", order: "new", ticked:
 const changeFiles = async (change, more) => {
   const reply = await call("files-change", { change, ...more });
   app.state.databases = reply.databases;
-  if (!reply.databases.some((entry) => entry.path === app.form.database)) app.form.database = null;
+  app.form.slots = app.form.slots.map((path) => reply.databases.some((entry) => entry.path === path) ? path : null);
   if (app.result) app.result = await call("result", { directory: app.result.directory }).catch(() => null);
   navigation(); measureStorage();
   return reply.made;

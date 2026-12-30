@@ -16,22 +16,31 @@ from virusmapper.core.tools import RunStopped
 
 STAGES = ("collapse", "search", "score", "write")
 
+# How many databases one analysis can take. Each is a run of its own.
+SLOTS = 4
+
 
 class Busy(RuntimeError):
+    """Raised when a job is asked for while another one is running."""
+
     pass
 
 
 class Job:
+    """One piece of work and how far it has come."""
+
     def __init__(self, kind, title):
+        """A new job, with nothing done yet."""
+
         self.kind = kind
         self.title = title
         self.state = "running"
         self.message = ""
         self.stage = None
-        self.stages = {
-            name: {"fraction": 0.0, "counts": {}, "started": None, "finished": None}
-            for name in STAGES
-        }
+        self.stages = self._stages()
+        self.part = self.parts = 1
+        self.database = None
+        self.joining = False
         self.error = None
         self.detail = None
         self.result = None
@@ -39,7 +48,26 @@ class Job:
         self.finished = None
         self.stop_requested = threading.Event()
 
+    @staticmethod
+    def _stages():
+        """The four stages of a run, all at zero."""
+
+        return {
+            name: {"fraction": 0.0, "counts": {}, "started": None, "finished": None}
+            for name in STAGES
+        }
+
+    def begin_part(self, part, database):
+        """The next database: its stages start from nothing."""
+
+        self.stage = None
+        self.stages = self._stages()
+        self.database = database
+        self.part = part
+
     def on_stage(self, name, fraction, counts):
+        """Note how far a stage has come."""
+
         entry = self.stages[name]
         now = time.time()
         if entry["started"] is None:
@@ -51,6 +79,8 @@ class Job:
         self.stage = name
 
     def snapshot(self):
+        """The state of the job, in a form the page can read."""
+
         now = self.finished or time.time()
         return {
             "kind": self.kind,
@@ -58,6 +88,10 @@ class Job:
             "state": self.state,
             "message": self.message,
             "stage": self.stage,
+            "part": self.part,
+            "parts": self.parts,
+            "database": self.database,
+            "joining": self.joining,
             "stages": [
                 {
                     "name": name,
@@ -78,23 +112,35 @@ class Job:
 
 
 class Runner:
+    """Starts jobs one at a time, away from the window, so it never freezes."""
+
     def __init__(self, library):
+        """Keep the list of databases at hand. No job yet."""
+
         self.library = library
         self.lock = threading.Lock()
         self.job = None
 
     @property
     def busy(self):
+        """True while a job is running."""
+
         return self.job is not None and self.job.state == "running"
 
     def snapshot(self):
+        """The state of the last job, or nothing if there was none."""
+
         return self.job.snapshot() if self.job else None
 
     def stop(self):
+        """Ask the running job to stop."""
+
         if self.busy:
             self.job.stop_requested.set()
 
     def _start(self, job, work):
+        """Start a job in the background, or refuse if one is running."""
+
         with self.lock:
             if self.busy:
                 raise Busy("another job is still running")
@@ -106,6 +152,8 @@ class Runner:
 
     @staticmethod
     def _work(job, work):
+        """Do the job, and note how it ended."""
+
         try:
             job.result = work(job)
             state = "done"
@@ -119,28 +167,76 @@ class Runner:
         # Last, because the page reads everything else once this changes.
         job.state = state
 
-    def start_run(self, r1, r2, database, output_root, overrides=None, threads=None,
+    def start_run(self, r1, r2, databases, output_root, overrides=None, threads=None,
                   host_db=None):
+        """One run for each database, one after the other, then a report over them.
+
+        The databases are never searched together: every run has its own
+        folder, manifest and results, as if it had been started alone.
+        """
+
+        if isinstance(databases, str):
+            databases = [databases]
         thresholds = Thresholds(**(overrides or {}))
         title = pipeline.report.sanitize_filename(pipeline.seqio.sample_name(r1))
 
-        def work(job):
+        def one_run(job, database):
+            """Search one database and return the folder of its results."""
+
             self.library.prepare(
                 database, progress=lambda message: setattr(job, "message", message))
-            result = pipeline.run(
+            return pipeline.run(
                 r1=r1, r2=r2 or None, database=database, output_root=output_root,
                 thresholds=thresholds, threads=threads, host_db=host_db, interface="gui",
                 progress=lambda message: setattr(job, "message", message),
                 on_stage=job.on_stage, stop=job.stop_requested.is_set,
-            )
-            return {"directory": result.directory}
+            ).directory
 
-        return self._start(Job("run", title), work)
+        def work(job):
+            """Run the databases in turn, then write the report over them."""
+
+            finished = []
+            for part, database in enumerate(databases, start=1):
+                if finished and job.stop_requested.is_set():
+                    raise RunStopped("stopped between two databases")
+                job.begin_part(part, database)
+                try:
+                    directory = one_run(job, database)
+                except RunStopped:
+                    raise
+                except Exception as error:
+                    if len(databases) == 1:
+                        raise
+                    raise RuntimeError("Database %d of %d: %s%s" % (
+                        part, len(databases), error,
+                        ". What was finished before it is in History" if finished else "",
+                    )) from error
+                finished.append({"directory": directory, "database": database})
+            result = {"directory": finished[0]["directory"], "runs": finished}
+            if len(finished) > 1:
+                job.joining = True
+                try:
+                    result["report"] = pdfreport.write_consolidated(
+                        [run["directory"] for run in finished],
+                        stop=job.stop_requested.is_set)
+                except pdfreport.Stopped:
+                    raise
+                except Exception as error:
+                    raise RuntimeError(
+                        "The %d results are finished and in History, but the report over "
+                        "them was not written: %s" % (len(finished), error)) from error
+            return result
+
+        job = Job("run", title)
+        job.parts = len(databases)
+        return self._start(job, work)
 
     def start_build(self, name, make):
         """``make(progress)`` creates a database and returns its description."""
 
         def work(job):
+            """Make the database and return what it is."""
+
             return {"database": make(lambda message: setattr(job, "message", message))}
 
         return self._start(Job("build", name), work)
@@ -149,6 +245,8 @@ class Runner:
         """One report over several finished runs."""
 
         def work(job):
+            """Write the report over the chosen results."""
+
             return pdfreport.write_consolidated(
                 directories, progress=lambda message, *_: setattr(job, "message", str(message)),
                 stop=job.stop_requested.is_set)

@@ -1032,3 +1032,26 @@ The run manifest says whether the mask took part in a search (`catalogue_mask`).
 *What guards it.* `tests/test_mask.py`.
 
 ---
+
+## ADR-036 — Several databases in the window are several runs
+**2026-12-30. Accepted.**
+
+New analysis takes up to four databases. Each is a complete run with its own folder, manifest and
+results, one after the other in one job. When there are two or more, the consolidated report is
+written over them at the end.
+
+*Why.* A run searches exactly one catalogue, and its manifest names it. Searching several together
+would count the reads of a virus once for each catalogue that holds it and show it in two rows, and
+the figures would belong to no database that can be named. A person who wants one search over
+everything can build one database from several files.
+
+*Consequences.* Two databases take about as long as two analyses, because the reads are grouped again
+for each. If one database fails, the job stops there, the message names the database, and what was
+finished before it stays in History. Four is a limit of the page, not of the engine: `virusmapper
+consolidate` takes any number of runs.
+
+*What would change it.* A search over several catalogues in the engine that counts each read once.
+
+*What guards it.* `tests/test_gui.py` compares the figures with those of a run started alone.
+
+---

@@ -377,8 +377,10 @@ side panel, has the same switches and shows the welcome again.
 
 1. **New analysis.** Choose the read files, or take one of the bundled samples,
    and choose a database.
-   The arrow beside **Databases** opens the list of databases: drag one onto the
-   page, or click it.
+   The arrow beside **Databases** opens the list of databases: drag one into a
+   slot, or click it. One is enough. With two, three or four, the same reads are
+   searched once for each database, one after the other. You get one result for
+   each and one report that puts them side by side.
    Then pull the rocket in the side panel up and let go: it lifts off and the
    analysis starts. Your files stay on this computer. A short pull starts
    nothing. *Start without dragging*, or Enter with the rocket selected, does

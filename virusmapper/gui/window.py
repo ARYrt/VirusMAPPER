@@ -36,6 +36,8 @@ FILTERS = {
 
 
 def _say(text):
+    """Write a line in the terminal, if there is one."""
+
     # A windowed bundle on Windows has no console, and sys.stderr is None.
     if sys.stderr is not None:
         sys.stderr.write(text + "\n")
@@ -43,6 +45,8 @@ def _say(text):
 
 
 def open_window(mode="auto", port=0):
+    """Open the window and stay until it is closed."""
+
     application = Application()
     server = Server(application, port=port).start()
     try:
@@ -75,6 +79,8 @@ def _wait_for_stop(application, seconds=5):
 
 
 def _native(application, url):
+    """Show the page in a window of its own, if pywebview is installed."""
+
     try:
         import webview
     except ImportError:
@@ -94,11 +100,15 @@ def _native(application, url):
 
 
 def _dialogs(webview, window):
+    """The system's own dialogs for choosing files and folders."""
+
     kinds = getattr(webview, "FileDialog", None)
     folder = kinds.FOLDER if kinds else webview.FOLDER_DIALOG
     single = kinds.OPEN if kinds else webview.OPEN_DIALOG
 
     def show(kind, _title):
+        """Ask for files or a folder, and return the paths chosen."""
+
         if kind == "folder":
             chosen = window.create_file_dialog(folder)
         else:
@@ -113,6 +123,8 @@ def _dialogs(webview, window):
 
 
 def _app_mode(application, url):
+    """Show the page in Edge or Chrome without tabs, as if it were a program."""
+
     browser = desktop.app_browser()
     if browser is None:
         return False
@@ -139,6 +151,8 @@ def _app_mode(application, url):
 
 
 def _browser_tab(application, url):
+    """Show the page in the usual browser."""
+
     _say("VirusMAPPER is open in your browser. Close the tab to quit, or press Ctrl+C.\n"
          "If nothing opened, go to %s" % url)
     webbrowser.open(url)
@@ -146,6 +160,8 @@ def _browser_tab(application, url):
 
 
 def _until_the_page_leaves(application):
+    """Wait until the page is closed."""
+
     while True:
         time.sleep(0.5)
         left = application.left_at

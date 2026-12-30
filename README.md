@@ -705,8 +705,9 @@ identity and flags together, and the same notice on every view. It names the
 database before a run, keeps a history, and can add or build a database. It runs
 on this computer only and adds nothing to the installation. A run starts by
 pulling a small rocket up its pad, or with a plain button beside it. A database
-is dragged from the side panel or clicked. Settings has a switch for each of the
-two. **Files** manages VirusMAPPER's own folders, with a bin, and never touches
+is dragged from the side panel into a slot, or clicked. There are up to four
+slots. Each filled one is a run of its own, and one report puts the results side
+by side. Settings has a switch for the rocket and for the dragging. **Files** manages VirusMAPPER's own folders, with a bin, and never touches
 any other.
 
 ![The window during a real run: a robot prepares samples while the tubes in a rack fill as the work is done](docs/images/window/interface-running.gif)
