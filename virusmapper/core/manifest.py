@@ -180,6 +180,7 @@ class RunManifest:
             "resources": {
                 "threads_requested": None,
                 "threads_shared": None,
+                "threads_shared_host": None,
                 "peak_memory_mb": {"virusmapper": None, "search_programs": None},
             },
             "error": None,

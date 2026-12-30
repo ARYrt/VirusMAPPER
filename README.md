@@ -236,11 +236,14 @@ confirm, and records the override on the report, so a tuned result cannot be
 mistaken for a default one.
 
 **`--threads` is the option that makes a large sample faster.** Without it the
-search runs on one processor. With it, VirusMAPPER tells BLAST+ to share the
-reads out between the processors (`-mt_mode 1`), because the usual way BLAST+
-shares work, by pieces of the database, gives a small virus catalogue nothing
-to share. The results are the same, byte for byte. There is no option for a
-graphics card, because BLAST+ does not use one:
+search runs on one processor. BLAST+ can share a search between processors in
+two ways, and VirusMAPPER picks by the size of your database. On a small
+catalogue (under about 4 million bases) it shares the reads out
+(`-mt_mode 1`), because there is too little database to share. On a large one
+it shares the database, which is BLAST+'s usual way and is much the faster
+there. The results are the same either way, byte for byte, and the run's record
+says which way was used. There is no option for a graphics card, because BLAST+
+does not use one:
 [`docs/stress-test.md`](docs/stress-test.md) has the plain answer and what does
 help.
 

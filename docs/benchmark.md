@@ -70,8 +70,10 @@ table is always something a computer measured.
 ## Reading a row
 
 - **One processor against all processors** is the effect of `--threads`. On a
-  small virus catalogue it comes from sharing the reads between processors, not
-  the database; see [stress-test.md](stress-test.md).
+  small virus catalogue, such as the demo one this workload uses, it comes from
+  sharing the reads between processors. On a catalogue above about 4 million
+  bases VirusMAPPER shares the database instead, and this workload does not
+  measure that; see [stress-test.md](stress-test.md).
 - **Host reads removed** is usually a little slower than the pass before it on
   this workload, because here the host step has to look at every read and the
   virus catalogue is tiny. On a real catalogue of thousands of references the

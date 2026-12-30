@@ -56,6 +56,22 @@ def run_cli(*argv):
     return code, out.getvalue(), err.getvalue()
 
 
+class ProcessorLineTests(unittest.TestCase):
+    """The last page says how many processors were asked for and how they were shared."""
+
+    def test_the_line_says_what_was_asked_and_how_each_search_was_shared(self):
+        line = pdfreport._threads_line
+        self.assertEqual(line({}), "the search used one processor (--threads was not given)")
+        self.assertEqual(line({"threads_requested": 1, "threads_shared": "one processor"}),
+                         "the search used one processor (--threads 1)")
+        self.assertEqual(line({"threads_requested": 8, "threads_shared": "by database"}),
+                         "--threads 8, the search shared by database")
+        self.assertEqual(
+            line({"threads_requested": 8, "threads_shared": "by database",
+                  "threads_shared_host": "by query"}),
+            "--threads 8, the search shared by database, the host step shared by query")
+
+
 class NamesTests(unittest.TestCase):
     """What needs no run to check."""
 
