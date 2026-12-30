@@ -927,8 +927,14 @@ program, and on a real first run it was read as a harmless note. The words are i
 So the check and a plain command always find the same programs. When BLAST+ is missing and a
 person is at the terminal, the command offers to make that download and starts again; nothing is
 downloaded without a yes, and nothing is asked under `--json` or where no person can answer.
-BLAST+ cuts a database name at a space, so it is started in the folder of the database and given
-the bare name: a copy in `VirusMAPPER-dev (2)`, or under a user name with a space, works.
+BLAST+ cuts a database name at a space. Quoting does not help `makeblastdb`, and starting it
+inside the folder helps BLAST+ 2.12 but not 2.16 or 2.17, which open a new index again by its
+full path. So BLAST+ is only ever given a second name of the folder that has no space: the short
+name Windows already keeps for it (`VIRUSM~1`), and elsewhere a link in the temporary folder
+that is removed when the command ends. The folder itself is never renamed or moved, and no file
+keeps the second name. A copy in `VirusMAPPER-dev (2)`, or under a user name with a space,
+works. Where a Windows disk keeps no short names the command stops in plain words and asks for
+a folder without a space; a link is not made there, because an ordinary user may not make one.
 
 *Where it is printed.* The name, the settings and the steps go to the error stream and the result
 to the standard output, so `virusmapper run ... > report.txt` holds the report and nothing else.

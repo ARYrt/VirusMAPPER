@@ -61,6 +61,15 @@ def explain(error):
         return tools.WHAT_BLAST_IS, tools.how_to_get_blast(), looked_for
     if isinstance(error, (tools.RunStopped, pdfreport.Stopped, stress.StressStopped)):
         return "Stopped, as you asked.", "run the command again when you want it.", None
+    if isinstance(error, tools.NameWithSpace):
+        if error.own_name:
+            return ("BLAST+ cannot work with a file whose own name has a space.",
+                    "rename the file without spaces, then run the command again.",
+                    error.path)
+        return ("BLAST+ cannot work in a folder whose path has a space, and this disk "
+                "gives the folder no short name to use in its place.",
+                "move the folder to a place with no space in its path, then run the "
+                "command again. Nothing in the folder was changed.", error.path)
     if isinstance(error, tools.ToolError):
         return ("BLAST+ is on this computer and could not do its work.",
                 LOOK_AT_DOCTOR, detail)

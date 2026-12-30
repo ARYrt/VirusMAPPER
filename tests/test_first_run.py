@@ -89,6 +89,18 @@ class Work(unittest.TestCase):
 
 @unittest.skipUnless(HAS_BLAST, "BLAST+ is not installed")
 class AFolderWithASpace(Work):
+    """Real BLAST+ in a folder with a space, whichever version the computer has.
+
+    BLAST+ 2.12 can be helped by starting it inside the folder; 2.16 and 2.17
+    cannot, because ``makeblastdb`` opens the new index again by its full path.
+    These tests are the ones that told the difference.
+    """
+
+    def setUp(self):
+        super().setUp()
+        if not a_second_name_exists(self.spaced):
+            self.skipTest(NO_SECOND_NAME)
+
     def test_a_first_run_builds_the_index_and_searches(self):
         catalogue, r1 = self.copy_of_the_demo()
         code, out, err = run_cli("run", "--r1", r1, "--db", catalogue,
@@ -97,6 +109,13 @@ class AFolderWithASpace(Work):
         self.assertIn("Potato virus Y", out)
         self.assertIn(cli.RUN_DONE, out)
         self.assertTrue(index.exists(os.path.join(catalogue, "sequences")))
+        # The second name was for the time of the command only: no index file
+        # and no result names it.
+        for folder in (catalogue, os.path.join(self.spaced, "my results")):
+            for base, _folders, names in os.walk(folder):
+                for name in names:
+                    with open(os.path.join(base, name), "rb") as handle:
+                        self.assertNotIn(b"vm-name-", handle.read(), name)
 
     def test_the_same_run_from_inside_the_folder_with_relative_names(self):
         catalogue, r1 = self.copy_of_the_demo()
@@ -155,69 +174,231 @@ class AFolderWithASpace(Work):
         self.assertTrue(ok, detail)
 
 
+def a_second_name_exists(folder):
+    """Say whether this computer can name a folder with a space in a way without one."""
+
+    try:
+        with tools.WithoutSpaces(["blastn", "-db", os.path.join(folder, "x")]):
+            return True
+    except tools.NameWithSpace:
+        return False
+
+
+NO_SECOND_NAME = "this disk keeps no short names; the program says so in plain words"
+
+
+def no_second_name():
+    """Make the computer give no second name, as a Windows disk without short names does."""
+
+    stack = contextlib.ExitStack()
+    stack.enter_context(mock.patch.object(tools, "_short_name", side_effect=lambda path: path))
+    stack.enter_context(mock.patch.object(tools.WithoutSpaces, "_link_to", return_value=None))
+    return stack
+
+
 class TheCommandIsMadeSafe(unittest.TestCase):
-    """How a command is changed, without running anything."""
+    """How a command is changed, without running BLAST+."""
 
     def setUp(self):
         self.work = os.path.realpath(tempfile.mkdtemp(prefix="vm-safe-"))
         self.addCleanup(shutil.rmtree, self.work, ignore_errors=True)
         self.spaced = os.path.join(self.work, "a b (2)")
-        os.makedirs(self.spaced)
+        os.makedirs(os.path.join(self.spaced, "work"))
+        self.kept = os.path.join(self.spaced, "sequences.fasta")
+        with open(self.kept, "w", encoding="ascii") as handle:
+            handle.write(">A\nACGT\n")
+        self.stem = os.path.join(self.spaced, "sequences")
+
+    def needs_a_second_name(self):
+        if not a_second_name_exists(self.spaced):
+            self.skipTest(NO_SECOND_NAME)
+
+    @staticmethod
+    def value(argv, option):
+        return argv[argv.index(option) + 1]
+
+    def assert_gone(self, links):
+        for link, holder in links:
+            self.assertFalse(os.path.lexists(link), link)
+            self.assertFalse(os.path.exists(holder), holder)
+
+    def assert_untouched(self):
+        self.assertEqual(sorted(os.listdir(self.spaced)), ["sequences.fasta", "work"])
+        with open(self.kept, encoding="ascii") as handle:
+            self.assertEqual(handle.read(), ">A\nACGT\n")
 
     def test_a_command_without_a_space_is_not_touched(self):
         argv = ["blastn", "-db", "/data/catalogue/sequences", "-query", "q.fasta", "-out", "o.tsv"]
-        self.assertEqual(tools.in_a_safe_folder(argv), (argv, None))
+        with tools.WithoutSpaces(argv) as safe:
+            self.assertEqual(safe.argv, argv)
+            self.assertEqual(safe._links, [])
 
     def test_a_space_elsewhere_is_no_reason_to_change_anything(self):
         argv = ["blastn", "-db", "/data/sequences", "-query", "/my reads/q.fasta"]
-        self.assertEqual(tools.in_a_safe_folder(argv), (argv, None))
+        with tools.WithoutSpaces(argv) as safe:
+            self.assertEqual(safe.argv, argv)
+            self.assertEqual(safe._links, [])
 
-    def test_a_search_is_started_in_the_folder_of_its_database(self):
-        stem = os.path.join(self.spaced, "sequences")
-        argv, folder = tools.in_a_safe_folder(
-            ["/usr/bin/blastn", "-task", "dc-megablast", "-db", stem, "-query", "q.fasta",
-             "-out", os.path.join(self.spaced, "o u t.tsv"), "-outfmt", "6 qseqid sseqid"])
-        self.assertEqual(folder, self.spaced)
-        self.assertEqual(argv[argv.index("-db") + 1], "sequences")
-        # A file that was named from the old folder is still found from the new one.
-        self.assertEqual(argv[argv.index("-query") + 1], os.path.abspath("q.fasta"))
-        # One file is one name, with or without a space.
-        self.assertEqual(argv[argv.index("-out") + 1], os.path.join(self.spaced, "o u t.tsv"))
-        self.assertEqual(argv[argv.index("-outfmt") + 1], "6 qseqid sseqid")
-        self.assertEqual(argv[argv.index("-task") + 1], "dc-megablast")
+    def test_a_search_is_given_another_name_of_the_same_folder(self):
+        self.needs_a_second_name()
+        given = ["/usr/bin/blastn", "-task", "dc-megablast", "-db", self.stem,
+                 "-query", "q.fasta", "-out", os.path.join(self.spaced, "o u t.tsv"),
+                 "-outfmt", "6 qseqid sseqid"]
+        with tools.WithoutSpaces(given) as safe:
+            database = self.value(safe.argv, "-db")
+            self.assertNotRegex(database, r"\s")
+            self.assertEqual(os.path.basename(database), "sequences")
+            self.assertTrue(os.path.samefile(os.path.dirname(database), self.spaced))
+            self.assertTrue(os.path.samefile(database + ".fasta", self.kept))
+            # One file is one name, with or without a space: it stays as it was given.
+            for option in ("-task", "-query", "-out", "-outfmt"):
+                self.assertEqual(self.value(safe.argv, option), self.value(given, option))
+            self.assertEqual(safe.given, given)
 
-    def test_an_index_is_built_in_the_folder_it_goes_to(self):
-        argv, folder = tools.in_a_safe_folder(
-            ["makeblastdb.EXE", "-in", os.path.join(self.spaced, "sequences.fasta"),
-             "-dbtype", "nucl", "-out", os.path.join(self.spaced, "sequences"),
-             "-mask_data", os.path.join(self.spaced, "work", "mask.asn")])
-        self.assertEqual(folder, self.spaced)
-        self.assertEqual(argv[argv.index("-in") + 1], "sequences.fasta")
-        self.assertEqual(argv[argv.index("-out") + 1], "sequences")
-        self.assertEqual(argv[argv.index("-mask_data") + 1],
-                         os.path.join(self.spaced, "work", "mask.asn"))
+    def test_an_index_is_built_through_the_second_name(self):
+        self.needs_a_second_name()
+        given = ["makeblastdb.EXE", "-in", self.kept, "-dbtype", "nucl", "-out", self.stem,
+                 "-mask_data", os.path.join(self.spaced, "work", "mask.asn")]
+        with tools.WithoutSpaces(given) as safe:
+            for option in ("-in", "-out", "-mask_data"):
+                self.assertNotRegex(self.value(safe.argv, option), r"\s")
+            self.assertEqual(os.path.dirname(self.value(safe.argv, "-in")),
+                             os.path.dirname(self.value(safe.argv, "-out")))
+            self.assertTrue(os.path.samefile(
+                os.path.dirname(self.value(safe.argv, "-mask_data")),
+                os.path.join(self.spaced, "work")))
+            self.assertEqual(self.value(safe.argv, "-dbtype"), "nucl")
 
-    def test_sequences_in_a_folder_beside_the_index_are_named_from_it(self):
-        argv, folder = tools.in_a_safe_folder(
-            ["makeblastdb", "-in", os.path.join(self.spaced, "work", "named.fasta"),
-             "-out", os.path.join(self.spaced, "host", "background")])
-        self.assertEqual(folder, os.path.join(self.spaced, "host"))
-        self.assertEqual(argv[argv.index("-in") + 1], os.path.join("..", "work", "named.fasta"))
-        self.assertEqual(argv[argv.index("-out") + 1], "background")
+    def test_a_relative_name_inside_such_a_folder_is_made_safe_too(self):
+        self.needs_a_second_name()
+        before = os.getcwd()
+        os.chdir(self.spaced)
+        try:
+            with tools.WithoutSpaces(
+                    ["makeblastdb", "-in", "sequences.fasta", "-out", "sequences"]) as safe:
+                for option in ("-in", "-out"):
+                    value = self.value(safe.argv, option)
+                    self.assertNotRegex(value, r"\s")
+                    self.assertTrue(os.path.isabs(value))
+        finally:
+            os.chdir(before)
+
+    def test_the_link_is_removed_and_the_folder_is_not_touched(self):
+        self.needs_a_second_name()
+        with tools.WithoutSpaces(["blastn", "-db", self.stem]) as safe:
+            links = list(safe._links)
+            database = self.value(safe.argv, "-db")
+            self.assertTrue(os.path.exists(database + ".fasta"))
+        self.assert_gone(links)
+        if links:
+            self.assertFalse(os.path.exists(database + ".fasta"))
+        self.assert_untouched()
+
+    def test_the_link_is_removed_when_the_command_falls_over(self):
+        self.needs_a_second_name()
+        links = []
+        with self.assertRaises(RuntimeError):
+            with tools.WithoutSpaces(["blastn", "-db", self.stem]) as safe:
+                links.extend(safe._links)
+                raise RuntimeError("the program fell over")
+        self.assert_gone(links)
+        self.assert_untouched()
+
+    def test_what_the_program_printed_names_the_real_folder(self):
+        self.needs_a_second_name()
+        with tools.WithoutSpaces(["blastn", "-db", self.stem]) as safe:
+            printed = "No alias or index file found for [%s]" % self.value(safe.argv, "-db")
+            self.assertIn(self.stem, safe.said(printed))
+            self.assertEqual(safe.said(""), "")
+
+    def test_a_short_windows_name_is_used_and_no_link_is_made(self):
+        short = os.path.join(self.work, "AB2~1")
+        with mock.patch.object(tools, "_short_name", return_value=short):
+            with tools.WithoutSpaces(["blastn", "-db", self.stem]) as safe:
+                self.assertEqual(self.value(safe.argv, "-db"), os.path.join(short, "sequences"))
+                self.assertEqual(safe._links, [])
+                printed = "cannot open " + os.path.join(short, "sequences")
+                self.assertIn(self.stem, safe.said(printed))
 
     def test_a_database_whose_own_name_has_a_space_is_kept_whole(self):
-        argv, folder = tools.in_a_safe_folder(
-            ["blastdbcmd", "-db", os.path.join(self.spaced, "my host"), "-info"])
-        self.assertEqual(folder, self.spaced)
-        self.assertEqual(argv[argv.index("-db") + 1], '"my host"')
+        self.needs_a_second_name()
+        with tools.WithoutSpaces(
+                ["blastdbcmd", "-db", os.path.join(self.spaced, "my host"), "-info"]) as safe:
+            value = self.value(safe.argv, "-db")
+            self.assertTrue(value.startswith('"') and value.endswith('"'), value)
+            self.assertEqual(os.path.basename(value.strip('"')), "my host")
+            self.assertNotRegex(os.path.dirname(value.strip('"')), r"\s")
 
     def test_a_file_to_index_whose_own_name_has_a_space_is_refused_in_plain_words(self):
         with self.assertRaises(tools.ToolError) as raised:
-            tools.in_a_safe_folder(
-                ["makeblastdb", "-in", os.path.join(self.spaced, "my viruses.fasta"),
-                 "-out", os.path.join(self.spaced, "my viruses")])
+            with tools.WithoutSpaces(
+                    ["makeblastdb", "-in", os.path.join(self.spaced, "my viruses.fasta"),
+                     "-out", os.path.join(self.spaced, "my viruses")]):
+                pass
         self.assertIn("Rename it without spaces", str(raised.exception))
         self.assertIn("my viruses", str(raised.exception))
+        what, action, detail = problems.explain(raised.exception)
+        self.assertIn("own name has a space", what)
+        self.assertIn("rename", action)
+        self.assertIn("my viruses.fasta", detail)
+
+    def test_a_computer_that_gives_no_second_name_says_so_in_plain_words(self):
+        with no_second_name():
+            with self.assertRaises(tools.NameWithSpace) as raised:
+                with tools.WithoutSpaces(["blastn", "-db", self.stem]):
+                    pass
+        what, action, detail = problems.explain(raised.exception)
+        self.assertIn("a folder whose path has a space", what)
+        self.assertIn("move the folder", action)
+        self.assertIn("Nothing in the folder was changed", action)
+        self.assertEqual(detail, self.spaced)
+        printed = problems.lines(raised.exception)
+        self.assertTrue(printed[0].startswith("Not done. "))
+        self.assert_untouched()
+
+
+@unittest.skipUnless(HAS_BLAST, "BLAST+ is not installed")
+class NoSecondName(Work):
+    """A disk that gives the folder no other name: plain words, and nothing changed."""
+
+    def test_a_run_ends_in_plain_words_and_changes_nothing(self):
+        catalogue, r1 = self.copy_of_the_demo()
+        before = sorted(os.listdir(catalogue))
+        with no_second_name():
+            code, out, err = run_cli("run", "--r1", r1, "--db", catalogue,
+                                     "--out", os.path.join(self.spaced, "out"))
+        self.assertEqual(code, 1)
+        self.assertIn("Not done. BLAST+ cannot work in a folder whose path has a space", err)
+        self.assertIn("What to do: move the folder", err)
+        self.assertNotIn("Done.", out)
+        self.assertEqual(sorted(os.listdir(catalogue)), before)
+
+    def test_the_check_says_it_too(self):
+        with no_second_name(), mock.patch.object(tempfile, "tempdir", self.spaced):
+            ok, detail = tools.self_test()
+        self.assertFalse(ok)
+        self.assertIn("a folder whose path has a space", detail)
+
+
+@unittest.skipUnless(os.name == "nt", "short names are a Windows matter")
+class ShortNamesOnWindows(Work):
+    def test_the_short_name_is_the_same_folder_without_a_space(self):
+        short = tools._short_name(self.spaced)
+        if tools._has_space(short):
+            self.skipTest(NO_SECOND_NAME)
+        self.assertNotEqual(short, self.spaced)
+        self.assertTrue(os.path.samefile(short, self.spaced))
+
+    def test_a_folder_that_is_not_there_comes_back_as_it_was(self):
+        missing = os.path.join(self.spaced, "not here")
+        self.assertEqual(tools._short_name(missing), missing)
+
+    def test_no_link_is_ever_made(self):
+        try:
+            with tools.WithoutSpaces(["blastn", "-db", os.path.join(self.spaced, "x")]) as safe:
+                self.assertEqual(safe._links, [])
+        except tools.NameWithSpace:
+            self.skipTest(NO_SECOND_NAME)
 
 
 def a_program(folder, name):

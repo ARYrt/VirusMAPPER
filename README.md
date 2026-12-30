@@ -296,7 +296,9 @@ needs nothing more: VirusMAPPER looks there by itself, after the computer's
 own BLAST+ when there is one. If BLAST+ is not on the computer at all, the
 first command that needs it offers to download it into that folder. The copy
 may lie in a folder with a space in its name, such as the `VirusMAPPER-dev (2)`
-that a second download makes on Windows. Each walkthrough has the exact
+that a second download makes on Windows. On a disk that keeps no short names
+for its folders, which some external disks do not, the command says so and
+asks for a folder without a space. Each walkthrough has the exact
 commands for its system, including PowerShell.
 
 Magic-BLAST is **optional** and only needed for `--aligner magicblast`.

@@ -15,12 +15,14 @@ healthy. Every tool is now executed, and one that does not start is reported
 as broken with the reason, not as present.
 """
 
+import contextlib
 import hashlib
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 # The default search is dc-megablast, so BLAST+ alone is enough for a run and
 # for building a database. Magic-BLAST is only needed for `--aligner
@@ -70,16 +72,27 @@ HIDE_CONSOLE = (
 )
 
 
-#: Options whose value BLAST+ reads as a list of names and cuts at every space.
-#: A folder such as "VirusMAPPER-dev (2)", which is what a second download is
-#: called on Windows, or a user name with a space, cut the name in two and the
-#: program found nothing. For every program but makeblastdb it is ``-db``.
-_NAME_LISTS = {"makeblastdb": ("-out", "-in")}
+#: Options whose value BLAST+ reads as a list of names. It cuts the value at a
+#: space, so a folder called ``VirusMAPPER-dev (2)`` becomes two wrong names.
+_NAME_LISTS = {"makeblastdb": ("-out", "-in", "-mask_data")}
 _NAME_LIST = ("-db",)
 
-#: Options that name one file. A space does them no harm. They are made
-#: absolute when the program is started from another folder.
-_ONE_FILE = ("-query", "-out", "-in", "-mask_data", "-ustat", "-seqidlist", "-logfile")
+
+class NameWithSpace(ToolError):
+    """A name with a space that BLAST+ cannot be given in any other way."""
+
+    def __init__(self, path, own_name=False):
+        """Keep the path, and whether the space is in the file's own name."""
+
+        self.path = path
+        self.own_name = own_name
+        if own_name:
+            message = ("BLAST+ cannot build an index for a file whose own name has a "
+                       "space: %s. Rename it without spaces." % path)
+        else:
+            message = ("BLAST+ cannot work in a folder whose path has a space, and this "
+                       "computer gives the folder no other name: %s" % path)
+        super().__init__(message)
 
 
 def _program_name(argv):
@@ -89,47 +102,155 @@ def _program_name(argv):
     return name[:-4] if name.endswith(".exe") else name
 
 
-def in_a_safe_folder(argv):
-    """Return the command and the folder to run it in, so that no name is cut at a space.
+def _has_space(text):
+    """Say whether a text has a space, a tab or a line end in it."""
 
-    BLAST+ cuts a database name at a space, and quoting does not help
-    ``makeblastdb`` at all. A name without its folder has no space to cut, so
-    the program is started in the folder of the database and given the bare
-    name. A command without a space in those names is returned as it came,
-    with no folder, and runs exactly as it always did.
+    return re.search(r"\s", text) is not None
+
+
+def _short_name(path):
+    """Return the short Windows name of a path that exists, or the path as it came.
+
+    ``C:\\Users\\Ana Maria`` is also ``C:\\Users\\ANAMAR~1`` on most Windows disks.
+    Where the disk keeps no short names, and on every other system, the path
+    comes back unchanged.
     """
 
-    argv = [str(item) for item in argv]
-    program = _program_name(argv)
-    listed = _NAME_LISTS.get(program, _NAME_LIST)
-    places = [index + 1 for index, item in enumerate(argv[:-1]) if item in listed]
-    if not any(re.search(r"\s", argv[index]) for index in places):
-        return argv, None
+    if os.name != "nt":
+        return path
+    try:
+        import ctypes
 
-    # The folder of the database: -out for makeblastdb, -db for the others.
-    anchor = min(places, key=lambda index: listed.index(argv[index - 1]))
-    folder = os.path.dirname(os.path.abspath(argv[anchor]))
-    safe = list(argv)
-    for index in range(1, len(argv)):
-        option, value = argv[index - 1], argv[index]
-        if index in places:
-            absolute = os.path.abspath(value)
+        room = 32768
+        short = ctypes.create_unicode_buffer(room)
+        length = ctypes.windll.kernel32.GetShortPathNameW(path, short, room)
+    except (AttributeError, OSError, ValueError):
+        return path
+    return short.value if 0 < length < room else path
+
+
+def _places_for_a_link():
+    """List the folders, without a space in their path, where a link can be made."""
+
+    places = []
+    for place in (tempfile.gettempdir(), "/tmp", "/var/tmp"):
+        if os.path.isdir(place) and not _has_space(os.path.abspath(place)):
+            if place not in places:
+                places.append(place)
+    return places
+
+
+class WithoutSpaces:
+    """A command in which no database name has a space, for as long as it runs.
+
+    BLAST+ cuts a database name at a space. Quoting helps some of its programs
+    and not ``makeblastdb``; starting the program inside the folder helps
+    BLAST+ 2.12 and not 2.16 or 2.17, which open a new index again by its full
+    path. So the folder gets a second name that has no space, and BLAST+ is
+    given only that one: on Windows the short name the disk already keeps
+    (``VIRUSM~1``), elsewhere a link in the temporary folder, removed when the
+    command ends. The folder itself is never renamed, moved or changed.
+
+    A command with no space in the full path of those names is used exactly as
+    it came. ``argv`` is the command to start; ``said()`` puts the real names
+    back into what the program printed.
+    """
+
+    def __init__(self, argv):
+        """Keep the command as it was given."""
+
+        self.given = [str(item) for item in argv]
+        self.argv = list(self.given)
+        self._second = {}
+        self._links = []
+
+    def __enter__(self):
+        """Work out the command to start, and make the links it needs."""
+
+        program = _program_name(self.given)
+        listed = _NAME_LISTS.get(program, _NAME_LIST)
+        try:
+            for index in range(1, len(self.given)):
+                if self.given[index - 1] not in listed:
+                    continue
+                absolute = os.path.abspath(self.given[index])
+                if not _has_space(absolute):
+                    continue
+                folder, name = os.path.split(absolute)
+                if not os.path.isdir(folder):
+                    continue  # BLAST+ says that the folder is missing, in its own words
+                if _has_space(name) and program == "makeblastdb":
+                    raise NameWithSpace(absolute, own_name=True)
+                second = self._second_name(folder)
+                if second is None:
+                    raise NameWithSpace(folder)
+                safe = os.path.join(second, name)
+                if _has_space(name):
+                    # Inner quotes keep one name whole for -db.
+                    safe = '"%s"' % safe
+                self.argv[index] = safe
+        except BaseException:
+            self._remove_links()
+            raise
+        return self
+
+    def __exit__(self, *_error):
+        """Remove the links. What they pointed to is not touched."""
+
+        self._remove_links()
+        return False
+
+    def said(self, text):
+        """Return what the program printed, with the real names in place of the second ones."""
+
+        for folder, second in self._second.items():
+            if second and second != folder and text:
+                text = text.replace(second, folder)
+        return text
+
+    def _second_name(self, folder):
+        """Return a name for a folder that has no space, or ``None`` when there is none."""
+
+        if not _has_space(folder):
+            return folder
+        if folder not in self._second:
+            second = _short_name(folder)
+            if _has_space(second):
+                second = self._link_to(folder)
+            self._second[folder] = second
+        return self._second[folder]
+
+    def _link_to(self, folder):
+        """Make a link to a folder in a place without a space, and return the link."""
+
+        if os.name == "nt":
+            return None  # a link needs rights there that an ordinary user does not have
+        for place in _places_for_a_link():
+            holder = None
             try:
-                name = os.path.relpath(absolute, folder)
-            except ValueError:  # another drive, on Windows
-                name = absolute
-            if re.search(r"\s", name):
-                if program == "makeblastdb":
-                    raise ToolError(
-                        "BLAST+ cannot build an index for a file whose own name has a "
-                        "space, or that lies in another folder with a space: %s. "
-                        "Rename it without spaces." % absolute)
-                # Inner quotes keep a name whole for -db.
-                name = '"%s"' % name
-            safe[index] = name
-        elif option in _ONE_FILE and value and not os.path.isabs(value):
-            safe[index] = os.path.abspath(value)
-    return safe, folder
+                holder = tempfile.mkdtemp(prefix="vm-name-", dir=place)
+                link = os.path.join(holder, "f")
+                os.symlink(folder, link)
+            except OSError:
+                if holder:
+                    with contextlib.suppress(OSError):
+                        os.rmdir(holder)
+                continue
+            self._links.append((link, holder))
+            return link
+        return None
+
+    def _remove_links(self):
+        """Remove each link and the empty folder that held it, and nothing else."""
+
+        for link, holder in self._links:
+            # unlink removes a link and never what it points to; rmdir removes
+            # an empty folder only. Neither can reach the laboratory's files.
+            with contextlib.suppress(OSError):
+                os.unlink(link)
+            with contextlib.suppress(OSError):
+                os.rmdir(holder)
+        self._links = []
 
 
 def execute(argv, stop=None):
@@ -140,25 +261,26 @@ def execute(argv, stop=None):
     not be a stop.
     """
 
-    argv, folder = in_a_safe_folder(argv)
-    process = subprocess.Popen(
-        argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=folder,
-        **HIDE_CONSOLE
-    )
-    while True:
-        try:
-            out, err = process.communicate(timeout=0.25 if stop else None)
-        except subprocess.TimeoutExpired:
-            if stop():
+    with WithoutSpaces(argv) as safe:
+        process = subprocess.Popen(
+            safe.argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            **HIDE_CONSOLE
+        )
+        while True:
+            try:
+                out, err = process.communicate(timeout=0.25 if stop else None)
+            except subprocess.TimeoutExpired:
+                if stop():
+                    process.kill()
+                    process.communicate()
+                    raise RunStopped("stopped by the user") from None
+                continue
+            except BaseException:
                 process.kill()
                 process.communicate()
-                raise RunStopped("stopped by the user") from None
-            continue
-        except BaseException:
-            process.kill()
-            process.communicate()
-            raise
-        return subprocess.CompletedProcess(argv, process.returncode, out, err)
+                raise
+            return subprocess.CompletedProcess(
+                safe.given, process.returncode, safe.said(out), safe.said(err))
 
 
 class ExternalTool:
@@ -527,7 +649,6 @@ def self_test():
     """
 
     import random
-    import tempfile
 
     blastn, makeblastdb = find("blastn"), find("makeblastdb")
     if not (blastn.available and makeblastdb.available):
@@ -552,11 +673,13 @@ def self_test():
         output = ""
         for argv in steps:
             try:
-                argv, folder = in_a_safe_folder(argv)
-                completed = subprocess.run(
-                    argv, capture_output=True, text=True, timeout=120, check=False,
-                    cwd=folder, **HIDE_CONSOLE
-                )
+                with WithoutSpaces(argv) as safe:
+                    completed = subprocess.run(
+                        safe.argv, capture_output=True, text=True, timeout=120,
+                        check=False, **HIDE_CONSOLE
+                    )
+            except ToolError as error:
+                return False, str(error)
             except (OSError, subprocess.SubprocessError) as error:
                 return False, "%s could not be run: %s" % (os.path.basename(argv[0]), error)
             if completed.returncode != 0:
