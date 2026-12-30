@@ -1,0 +1,406 @@
+# VirusMAPPER — Data Contract (Phase 2)
+
+**Status:** draft for review. **Date:** 2026-12-30. **Branch:** `dev`.
+
+This document locks the schemas that Phase 3 will implement: the reference catalogue, the
+alignment hits, the QC flags, the per-virus evidence record, and `run_manifest.json`. No pipeline
+code has been changed. The existing report output is untouched; the schemas below describe the
+*new* machine-readable outputs that will be written alongside it.
+
+Settled scope for v1, per the intake form: **potato and Solanaceae first, Colombia-focused**;
+viroids and satellites deferred to v2 but their fields are reserved now so the schema does not
+have to break later; **RefSeq plus curated GenBank**, weak hits flagged rather than dropped;
+**local CPU** with an optional GPU path; a **modular database build script** rather than a
+bundled database.
+
+## Conventions
+
+- All schemas are JSON Schema draft 2020-12. Files are UTF-8, LF, and JSON Lines where a stream
+  of records is written.
+- Every coordinate is **1-based inclusive**, matching SAM and BLAST. Any 0-based internal value
+  is converted at the boundary and never written to a file.
+- Every checksum is `sha256:<hex>`.
+- Every timestamp is RFC 3339 with an explicit offset.
+- `null` means "not determined". It never means zero.
+- **Fields marked `PROVISIONAL`** are reserved with a name and a type but **no implementation and
+  no default**, and the tool must refuse to emit them rather than guess.
+
+**Revision 2 (2026-12-30): the PVDP paper has been read, and it defines the evidence statistics in
+full.** Evenness, dispersion and the confidence score move from provisional to specified, with their
+formulas in §4.2 below. Two scaling details and three default values remain open; they are listed in
+§7 and in `PVDP_REVIEW_QUESTIONS.md` §3.
+
+---
+
+## 1. Reference catalogue
+
+Replaces `Databases/database_viral.tsv`, whose 13 unnamed columns carry full genomes inline, no
+version, no checksum, no topology and no way to tell a demo slice from a real reference
+(`AUDIT_REPORT.md` §3.1). Sequences move to a FASTA next to the catalogue; the catalogue carries
+metadata only.
+
+```jsonc
+// reference_catalogue.schema.json — one record per reference sequence
+{
+  "accession": "NC_001616.1",        // required, versioned NCBI accession
+  "record_source": "refseq",         // refseq | genbank_curated | user
+  "molecule": {
+    "type": "ssRNA(+)",              // genome composition, free text from NCBI
+    "topology": "linear",            // linear | circular   <- required, drives pileup wrap
+    "length": 9704,                  // required, > 0
+    "segment": null,                 // segment label, or null for unsegmented
+    "segment_of": null               // accession group id when segmented
+  },
+  "agent_class": "virus",            // virus | viroid | satellite  <- reserved; v1 emits "virus" only
+  "taxonomy": {
+    "name": "Potato virus Y",        // as recorded by the source
+    "ictv_species": "Potyvirus yituberosi",  // binomial, or null if unmapped
+    "ictv_msl": "MSL41",             // required when ictv_species is set
+    "genus": "Potyvirus",
+    "family": "Potyviridae",
+    "ncbi_taxid": 12216              // required; the join key, not the names
+  },
+  "hosts": [                         // replaces the single free-text host column
+    { "name": "Solanum tuberosum", "ncbi_taxid": 4113, "crop": "potato", "evidence": "source_record" }
+  ],
+  "vectors": [                       // metadata only; never used to classify
+    { "name": "Myzus persicae", "ncbi_taxid": 13164, "mode": "non-persistent", "evidence": "literature" }
+  ],
+  "geography": [                     // where isolates of this reference were reported
+    { "country": "CO", "admin1": "Antioquia", "admin2": "La Unión", "citation": "doi:10.15446/agron.colomb.v34n3.59014" }
+  ],
+  "regulatory": [                    // see the note below; may be empty
+    { "scheme": "ICA-3593-2015", "category": "quarantine_absent", "as_of": "2026-12-30" }
+  ],
+  "references": [ { "type": "pubmed", "id": "2732709" } ],
+  "sequence": {
+    "fasta_id": "NC_001616.1",       // id in the companion FASTA
+    "sha256": "sha256:…",            // of the ungapped uppercase sequence
+    "gc_percent": 38.33,
+    "ambiguous_bases": 0             // count of non-ACGT
+  },
+  "curation": {                      // what a human decided, and why
+    "included_because": "Reported in S. tuberosum, eastern Antioquia (Sierra Mejía et al. 2020)",
+    "masked": false,                 // low-complexity / host-homology masking applied
+    "masking_method": null,
+    "is_demo_slice": false,          // true marks a truncated demo record <- fixes AUDIT §3.1
+    "reviewed_by": null,
+    "reviewed_at": null
+  }
+}
+```
+
+**`regulatory` carries a scheme identifier, never a bare "high risk" boolean.** The audit found
+that VirusMAPPER's README claims its set was filtered to pathogens listed as a health risk by the
+national authority, but none of PVY, PVX, PVS, PVV, PLRV, PYVV or PMTV appears in any category of
+Resolución ICA 3593/2015 as amended. The PVDP paper points at a likelier source: its introduction
+cites Colombia's **seed certification tolerances** — below 5% for PVX, PVS, PLRV and PVY, and 1% for
+PYVV — which is a certification standard, not a quarantine listing. `scheme` therefore has to name
+which instrument is meant, and until that is confirmed `regulatory` stays empty for those
+references rather than asserting a status that cannot be cited.
+
+### 1.1 Catalogue-level metadata
+
+Shipped as `catalogue.json` beside the records, and referenced by every run manifest.
+
+```jsonc
+{
+  "catalogue_id": "vm-solanaceae-co",
+  "version": "2026.12.0",            // CalVer; a rebuild always bumps it
+  "built_at": "2026-12-30T12:00:00-05:00",
+  "built_by": "virusmapper db build 2.0.0",
+  "scope": {
+    "hosts": ["Solanaceae"],
+    "countries": ["CO"],
+    "agent_classes": ["virus"],
+    "sources": ["refseq", "genbank_curated"]
+  },
+  "ictv_msl": "MSL41",
+  "record_count": 0,
+  "sequence_sha256": "sha256:…",     // of the companion FASTA
+  "catalogue_sha256": "sha256:…",
+  "blast_db": { "name": "viral_refseqs", "makeblastdb_version": null, "files_sha256": {} },
+  "source_queries": [],              // the exact NCBI queries, verbatim and re-runnable
+  "notes": ""
+}
+```
+
+A run refuses to start if `catalogue_sha256` does not match the files on disk, or if the BLAST
+index and the catalogue disagree on the accession set. That closes the `TypeError` crash at
+`sam.py:128-129`, where an accession present in the index but absent from the table yields
+`length = None`.
+
+---
+
+## 2. Alignment hits
+
+One JSON Lines record per retained alignment, written before any aggregation. This is the first
+artefact in VirusMAPPER's history from which a result can be recomputed.
+
+```jsonc
+{
+  "query_id": "SEQ_1",
+  "query_multiplicity": 12,          // collapsed copies; reverse-complement canonical, per PVDP §2.3
+  "query_length": 150,
+  "query_mean_phred": 36.2,
+  "query_min_phred": 11,             // per-base minimum, which the old mean-only filter never saw
+  "reference": "NC_001616.1",
+  "flag": 0,                         // raw SAM FLAG, kept whole; filtering is flag & 0x100 / 0x800
+  "ref_start": 1,                    // 1-based, leftmost aligned reference base
+  "ref_end": 150,
+  "cigar": "150M",                   // required, never discarded
+  "strand": "+",
+  "mapq": 60,
+  "identity_percent": 99.3,          // from the alignment, not from case in a consensus string
+  "aligned_length": 150,
+  "mismatches": 1,
+  "gap_opens": 0,
+  "evalue": 1.2e-70,                 // null for aligners that do not report one
+  "bitscore": 271.0,
+  "aligner": "magicblast"
+}
+```
+
+Changes this forces, all from `AUDIT_REPORT.md` §3.1: the CIGAR is retained and the pileup is
+built from it; the FLAG is kept as an integer and tested bitwise instead of compared to the string
+`"256"`; per-base quality is available, so the mean-Phred-over-30 cut is no longer the only filter;
+and no per-read `blastn` subprocess is needed to recover the alignment, because the alignment is
+already here.
+
+---
+
+## 3. QC flags
+
+A closed vocabulary. Every flag carries a stage, a severity and a count, and **every flag that
+suppresses or down-weights data must appear in the report**. The audit found four places where
+data was dropped with no record at all: single-read references (`sam.py:132`), reads overlapping
+the reference 3' end (`sam.py:178`), ties in the majority vote (`sam.py:283`), and the
+`"256"` string comparison letting combined flags through (`sam.py:41`).
+
+| Flag | Stage | Severity | Meaning |
+| --- | --- | --- | --- |
+| `input_ambiguous_bases` | input | info | IUPAC codes beyond N present; count reported, never a crash |
+| `input_quality_low` | input | warn | fraction of bases below the per-base floor |
+| `input_mate_mismatch` | input | error | mates differ in compression or record count |
+| `dedup_strand_collapsed` | dedup | info | reads collapsed by reverse complement |
+| `host_filter_skipped` | host | info | no host database supplied |
+| `ref_low_breadth` | call | warn | breadth below the reporting floor |
+| `ref_low_depth` | call | warn | median depth below the floor |
+| `ref_single_read` | call | **warn** | exactly one collapsed read; **reported, not dropped** |
+| `ref_terminal_reads_clipped` | call | info | reads spanning the reference terminus; count given |
+| `ref_tie_position` | call | warn | positions where no base won the vote; count and positions |
+| `ref_uneven_coverage` | call | warn | coverage concentrated in few regions |
+| `ref_circular_wrap` | call | info | alignments wrapped across the origin |
+| `secondary_alignments_excluded` | filter | info | count excluded by `flag & 0x100` |
+| `supplementary_alignments_excluded` | filter | info | count excluded by `flag & 0x800` |
+| `threshold_overridden` | config | **warn** | a user threshold replaced a default; the values are recorded |
+| `db_stale` | config | warn | catalogue older than the staleness window |
+| `ncbi_throttled` | fetch | info | requests delayed by the rate limiter |
+| `ncbi_retried` | fetch | warn | retries performed, with the status codes |
+
+`threshold_overridden` is the machine-readable half of the custom-threshold warning requested in
+the intake form: the CLI warns before running, and the flag makes the override visible on the
+report afterwards, so a result produced with non-default thresholds cannot be mistaken for a
+default one.
+
+---
+
+## 4. Per-virus evidence record
+
+The replacement for `COVERAGE_FRACTION = 0.1`. A reference is **reported** whenever it has any
+retained hit; the thresholds decide its `call`, they never decide whether it is visible. That is
+the "flag weak hits instead of silent drop" default from the intake form.
+
+```jsonc
+{
+  "reference": "NC_001616.1",
+  "taxonomy": { "name": "Potato virus Y", "genus": "Potyvirus", "family": "Potyviridae",
+                "ictv_species": "Potyvirus yituberosi", "ictv_msl": "MSL41" },
+  "reads": { "unique": 418, "total": 5120, "rpm": 1678.0 },
+  "coverage": {
+    "breadth_fraction": 0.87,        // covered positions / reference length
+    "depth_mean": 14.2,
+    "depth_median": 12,
+    "depth_max": 96,
+    "uncovered_positions": 1262
+  },
+  "identity": {
+    "mean_percent": 98.2,            // mean over alignments; NOT the old "Avg. Identity"
+    "median_percent": 98.6,
+    "basis": "alignment"             // states what it is measured over <- fixes AUDIT §3.1
+  },
+  "evalue": { "median": 2.6e-43, "best": 1.1e-70 },
+  "evenness": 0.97,                  // Shannon index over 100 position bins / ln(100); see 4.2
+  "dispersion": 6.74,                // agreement of the cumulative-sum vector with uniform; see 4.2
+  "confidence_percent": 100.0,       // empirical logistic in (E, D); see 4.2. NOT P(infection)
+  "confidence_basis": "pvdp-2021-logistic",   // names the fit, so the figure is never read as a probability
+  "consensus": {
+    "length": 8442,
+    "called_positions": 8442,        // MUST equal reference length; a tie emits a code, never a gap
+    "ambiguous_positions": 1262,
+    "tie_positions": 3,
+    "sha256": "sha256:…"
+  },
+  "call": "detected",                // detected | weak | below_threshold
+  "call_reasons": ["breadth>=0.5", "depth_median>=10", "rpm>=10"],
+  "flags": ["ref_tie_position"],
+  "confirmation_required": true      // always true; HTS detection does not establish causality
+}
+```
+
+Two invariants the audit's worst defect makes necessary. `consensus.called_positions` **must**
+equal the reference length: the current code appends nothing on a two-way tie, so `codes` shortens
+and `ScaffoldCoder.translate` pairs every later base with the wrong reference base, frame-shifting
+the rest of the consensus. And `coverage.breadth_fraction` is computed from the reference length,
+never from the length of the call list, which today silently overstates breadth whenever a tie has
+occurred.
+
+`confirmation_required` is fixed `true` and is rendered on every report. EPPO PM 7/151 and
+VALITEST D2.2 both hold that HTS detection must be confirmed by an independent targeted assay; a
+field that cannot be switched off is the cheapest way to keep the tool honest.
+
+### 4.1 Default thresholds
+
+Defaults, not science. Every one is a CLI argument, and overriding any of them raises
+`threshold_overridden` and prints a warning before the run starts.
+
+| Parameter | Default | Note |
+| --- | --- | --- |
+| `--min-breadth` | 0.50 | was an unqualified 0.10, with nothing else |
+| `--min-depth-median` | 10 | did not exist |
+| `--min-reads` | 10 | did not exist |
+| `--min-identity` | 90.0 | did not exist |
+| `--max-evalue` | 1e-10 | did not exist |
+| `--min-base-phred` | 20 | replaces the mean-Phred-over-30 cut |
+| `--weak-breadth` | 0.10 | at or above this, below `--min-breadth` → `call: "weak"` |
+
+Everything between `--weak-breadth` and `--min-breadth` is reported as `weak` with its reasons,
+which is where the old tool's silent false positives lived.
+
+### 4.2 The PVDP evidence statistics, as published
+
+From Gutiérrez et al. 2021 §2.4. These are specified, not provisional, and are implemented with the
+paper cited for the coefficients.
+
+Each hit is placed in one of 100 bins by its midpoint along the reference:
+
+```
+relative_position = 100 × (sstart + send) / (2 × slen)
+```
+
+`cᵢ` is the number of hits in bin `i`, and `pᵢ` the fraction of hits in bin `i`.
+
+**Evenness** — homogeneity of coverage along the reference, Shannon's index normalised by ln(100):
+
+```
+E = −Σ[pᵢ · ln(pᵢ)] / 4.6
+```
+
+**Dispersion** — divergence of the cumulative-sum vector from the uniform case:
+
+```
+CSᵢ = (1/N) · Σ₀..ᵢ cᵢ
+D   = ( Σᵢ₌₀¹⁰⁰ (CSᵢ − i)² / 100 )^½
+```
+
+**Confidence** — a logistic fit trained on the paper's twelve characterised datasets:
+
+```
+logit(P) = −4.43 + 14.64·E − 0.08·D
+P        = e^logit / (1 + e^logit)
+confidence_percent = 100 × P
+```
+
+For uniformly distributed hits `D` tends to zero and `E` to one. PVDP's default cut-off is
+`confidence_percent ≥ 50`, and its species-demarcation default is 90% identity, below which reads
+are labelled a putative divergent virus within the genus. VirusMAPPER adopts both as defaults.
+
+**Two scaling points are open and are not guessed.** As printed, `CSᵢ` is a cumulative fraction in
+[0, 1] while `i` runs 0–100, so `D` cannot tend to zero for uniform data as the text states; the
+implementation must put `CS` on a 0–100 scale. And `N` is described as "the total number of reads",
+but for `CS₁₀₀` to reach the top of that scale it has to be the hits for that reference, not the
+dataset total. Until `outputTables.py` confirms both, `dispersion` and `confidence_percent` are
+computed but marked `confidence_basis: "pvdp-2021-logistic-unverified-scaling"` and flagged, so no
+number is presented as reproducing the paper when it may not.
+
+**What the paper does not give** and `--min-rpm`, `--min-counts` and `--min-evenness` therefore keep
+VirusMAPPER's own defaults: PVDP's Table 2 lists all three parameters but states a default only for
+`-probability` (50%) and `-species_demarcation` (90%).
+
+### 4.3 Alignment parameters adopted from the paper
+
+PVDP's calibration is directly usable and is adopted as the default for the BLAST backend:
+**dc-megablast**, `template_type` coding/optimal, `template_length` 18–21 nt. The paper measured
+that 10% of simulated reads are still detected at **68.9%** identity under dc-megablast against
+**84.1%** under megablast, which is why `--max-evalue` and `--min-identity` must not be tightened
+past the point that discards divergent isolates. These are cited measurements from the paper on
+simulated data, not VirusMAPPER measurements, and are labelled as such wherever they appear.
+
+---
+
+## 5. `run_manifest.json`
+
+One per run. Written even when the run fails, so a failure is as auditable as a result.
+
+```jsonc
+{
+  "manifest_version": "1.0",
+  "run_id": "01JGQ…",                       // ULID
+  "started_at": "2026-12-30T09:14:02-05:00",
+  "finished_at": "2026-12-30T09:41:55-05:00",
+  "status": "completed",                     // completed | failed | cancelled
+  "virusmapper": { "version": "2.0.0", "git_commit": "…", "interface": "cli" },
+  "platform": { "os": "Windows-11", "arch": "x86_64", "python": "3.12.7", "cpu_count": 8, "gpu_used": false },
+  "external_tools": [                        // resolved paths and real --version output
+    { "name": "magicblast", "version": "1.7.0", "path": "…", "sha256": "sha256:…" },
+    { "name": "blastn", "version": "2.16.0+", "path": "…", "sha256": "sha256:…" }
+  ],
+  "catalogue": { "catalogue_id": "vm-solanaceae-co", "version": "2026.12.0",
+                 "catalogue_sha256": "sha256:…", "ictv_msl": "MSL41", "verified": true },
+  "host_database": null,                     // user-supplied; id, path and checksum when present
+  "inputs": [ { "role": "R1", "path": "…", "bytes": 0, "sha256": "sha256:…", "reads": 0 } ],
+  "parameters": { "resolved": {}, "overridden": [], "defaults_version": "1.0" },
+  "stages": [                                // one entry per stage, with what it dropped
+    { "name": "dedup", "started_at": "…", "duration_s": 25.6,
+      "in": 1000000, "out": 417828, "dropped": 0, "flags": ["dedup_strand_collapsed"] }
+  ],
+  "ncbi": { "requests": 0, "cache_hits": 0, "throttle_waits_s": 0.0, "retries": [], "api_key_used": false },
+  "outputs": [ { "path": "…_summary.tsv", "kind": "summary_tsv", "sha256": "sha256:…" } ],
+  "flags": [],
+  "error": null
+}
+```
+
+Nothing here is cosmetic. Pinning the tool versions, the catalogue version and checksum, the ICTV
+MSL, the resolved parameters and which of them were overridden is what makes a result
+reproducible — and it is exactly the per-step record EPPO PM 7/151 expects a diagnostic report to
+carry. It is also the thing the current tool cannot produce at all: today a result records neither
+which database it came from nor which thresholds produced it.
+
+---
+
+## 6. What is deliberately not in v1
+
+- **No field named `probability`.** The PVDP statistic is implemented as `confidence_percent`
+  with `confidence_basis`, because the paper's own derivation shows it is an empirical logistic fit
+  to twelve datasets measuring whether the hit distribution looks like a true positive — not a
+  probability that the plant is infected. Emitting it as "probability" would be the unverified
+  claim the brief forbids; emitting it as confidence, with its basis named and the paper cited, is
+  accurate.
+- **Viroids and satellites** — `agent_class` and `molecule.topology` are in the schema so that
+  adding them in v2 is data work, not a migration. v1 emits `"virus"` and refuses other values.
+- **Vector-borne inference** — `vectors` is metadata, displayed and never used to classify.
+- **Any AI-generated field** — deferred to Phase 3 behind a feature flag. When it arrives, every
+  such field carries its source accession or computed output and a confidence, per the brief.
+
+## 7. Open items
+
+1. `outputTables.py`, for the two `CS` scaling points in §4.2 and the three missing parameter
+   defaults. The paper closed everything else about the statistics.
+2. Which instrument the README's "health risk" sentence meant — the ICA regulated-pest list or
+   the seed certification tolerances the paper cites.
+3. The v1 accession list itself. The group's record gives the starting set for eastern Antioquia —
+   PVS and PYVV at 100% of sampled *S. phureja* sprouts, then PLRV, PVY, PVX, PVV (Sierra Mejía et
+   al. 2020), plus PMTV (PVDP 2021). **No accession in this document has been verified against
+   NCBI**, because this environment cannot reach `eutils.ncbi.nlm.nih.gov`; `NC_001616.1` and
+   `NC_011620.1` are carried over from the repository's own demo data.
