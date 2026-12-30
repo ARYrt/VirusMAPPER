@@ -1,0 +1,184 @@
+# VirusMAPPER 2.0 — proposal
+
+**For:** Pablo Gutiérrez and Mauricio Marín.
+**From:** Ary Rivillas. **Date:** 2026-12-30. **Branch:** `dev`.
+**Asking for:** your reading, and your approval before anything is promoted.
+
+Nothing in this proposal has been released. `master` still holds the thesis
+version unchanged, and nothing reaches it without your approval.
+
+---
+
+## What this is
+
+VirusMAPPER was written as a thesis project: one Python file and a Tkinter
+window, run from a folder downloaded from Google Drive, against a viral database
+last updated in June 2020. It works, and it did what the thesis needed. It is
+not something a laboratory can rely on, install on a bench computer, or cite the
+output of two years from now.
+
+This proposes turning it into a standalone program the laboratory can install
+and use: a command-line tool with an optional window, installable on Windows,
+Linux and macOS, that records exactly how every result was produced.
+
+The work is done in five phases with your approval between them. Phases 1 to 3
+are complete on `dev`. This document is the gate before the rest.
+
+## Why it needed more than tidying
+
+A full audit is in [`AUDIT_REPORT.md`](AUDIT_REPORT.md). The short version is
+that five defects changed the numbers the tool reported, and none of them were
+visible from the interface.
+
+1. **Reads were collapsed against their plain complement, not their reverse
+   complement.** The complement of a read is a different molecule. Reads from
+   opposite strands of the same locus therefore never collapsed together, so
+   every read count and every depth the tool printed was wrong in a
+   strand-dependent way. PVDP does this correctly — your paper's §2.3 keys a
+   read by the lexicographically first of the sequence and its *reverse*
+   complement — so VirusMAPPER had diverged from your own published method.
+2. **A tie in the consensus vote deleted a genome position.** The code appended
+   a base only when one candidate strictly beat all others, or when all were
+   exactly equal. A two-way tie matched neither case, so nothing was appended,
+   the list of calls became shorter than the genome, and every base after the
+   tie was paired with the wrong reference base. One tie frame-shifted the rest
+   of the consensus.
+3. **Breadth of coverage was computed from that shortened list**, so it was
+   overstated whenever a tie had occurred — and breadth was the only thing
+   deciding what got reported.
+4. **Alignment gaps shifted the reference coordinate frame.** The CIGAR string
+   was discarded entirely and gaps advanced both the reference and the query, so
+   a single insertion displaced everything downstream.
+5. **Detection rested on a single unqualified number**: more than 10% of the
+   reference covered, with no minimum depth, no read floor, no identity floor
+   and no E-value floor. Ten percent of a potyvirus genome drawn from conserved
+   regions is a plausible false positive, and nothing in the output would have
+   told you.
+
+Separately, the whole pipeline ran inside the Tkinter callback — both worker
+threads were written as `Thread(target=f())`, where the parentheses call the
+function immediately and hand the thread nothing to do — which is why the window
+froze and why a run took as long as it did. And the tool wrote its results
+inside its own install directory, which means it could never have been shipped
+as an installer at all.
+
+## What has been built
+
+All of it on `dev`, with the thesis version untouched on `master`.
+
+**The command line is now the interface.** `virusmapper run`, with every
+threshold as a documented argument. The window still opens with
+`python VirusMAPPER.py`, but it is now a front end over the same engine, running
+on a real worker thread. The engine imports no UI toolkit at all, which is what
+makes it testable.
+
+**The defects above are fixed**, each with a test that names it. Ties resolve to
+an IUPAC ambiguity code and are counted; the consensus is always exactly the
+reference length; breadth comes from the reference length; the pileup is built
+from the CIGAR or from the aligned sequences BLAST reports; and the SAM FLAG is
+tested bitwise instead of compared to the string `"256"`, which had been letting
+every secondary and supplementary alignment into the pileup.
+
+**Detection is now evidence, not a gate.** Anything with a retained alignment is
+reported. The thresholds — breadth, median depth, read count, identity, E-value,
+confidence — decide whether it is called `detected`, `weak` or
+`below_threshold`. They never decide whether you see it. A user may set their own
+thresholds, but the tool warns before the run and marks the override on the
+report, so a tuned result cannot be mistaken for a default one.
+
+**The search is now dc-megablast**, with the parameters your paper calibrated:
+`template_type coding/optimal`, template length 18–21 nt, which still recovers
+ten percent of simulated reads at 68.9% identity where plain megablast needs
+84.1%. Magic-BLAST remains available as an option.
+
+**Every run writes `run_manifest.json`** — the tool versions and their
+checksums, the catalogue version and its checksum, every parameter and which
+were overridden, per-stage read counts, and a checksum for every output file. It
+is written when a run fails as well as when it succeeds. This is the part that
+makes a result from today still defensible in two years, and it is the thing the
+old tool could not do at all: a result recorded neither the database it came
+from nor the thresholds that produced it.
+
+**Everything the pipeline drops is now counted and reported.** The old code
+silently discarded references with one read, reads overlapping the 3' end, and
+tie positions. Each of those is now a flag on the report.
+
+The test suite was replaced. The previous one was written to prove the Phase 1
+refactor changed nothing, so several of its tests asserted the defects above —
+`test_complement_does_not_reverse` is the clearest. The new suite argues for
+correct biology instead: 64 tests, including an end-to-end run over the demo
+data. They pass, and the integration tests confirm that the 13-read demo set is
+reported as `weak`, not `detected`, which is the correct answer.
+
+## What is deliberately not here
+
+**No PVDP code, and no `LICENSE` file on either repository.** The detection
+statistics are reimplemented from the published paper with the paper cited in
+the source. Nothing was copied, and the implementation has not been read —
+neither GitHub repository contains the scripts. The questions that need your
+answer before any of that changes are in
+[`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
+
+**No artificial intelligence of any kind, and no machine-learned model.**
+Detection is deterministic: alignment, counting, and the published statistics.
+The one place a learned policy was considered — adaptively prioritising NCBI
+queries under a request budget — is better solved by a throttled client with a
+cache, because a rebuild of the reference database must produce the same
+database from the same queries, and a learned policy would make that
+irreproducible. The reasoning is recorded as ADR-007 in
+[`DECISIONS.md`](DECISIONS.md). If any language-model feature is ever added it
+will be a flag that is off by default, and it will never touch a detection call.
+
+**No claim of accuracy, sensitivity or diagnostic validity.** None has been
+measured and none is asserted anywhere in the code, the report or these
+documents. EPPO PM 7/151 and the VALITEST guidelines both require validation
+against reference control material before a pipeline can be called a diagnostic
+test, and that is wet-lab work, not a software release. Every report states that
+HTS detection does not establish causality and must be confirmed by an
+independent targeted assay.
+
+## Two things found along the way
+
+**The README's phytosanitary claim does not hold.** It says the reference set
+was filtered to pathogens "listed as a possible health risk according to the
+country's authorities". Checking Resolución ICA 3593 of 2015 as amended, none of
+PVY, PVX, PVS, PVV, PLRV, PYVV or PMTV appears in any of its three categories —
+what it lists as absent quarantine pests is Potato spindle tuber viroid, Potato
+virus T and Potato yellow dwarf virus. The PVDP paper instead cites the **seed
+certification tolerances** (below 5% for PVX, PVS, PLRV and PVY; 1% for PYVV),
+which is almost certainly what was meant. If so the sentence should say so, since
+a certification tolerance is not a quarantine listing. Which instrument did you
+intend?
+
+**The confidence score is being reported as confidence, not probability.** Your
+paper's §2.4 gives the derivation: an empirical logistic in coverage evenness
+and dispersion, fitted to twelve datasets. So a value of 100 means the logistic
+saturated because coverage was even, not that infection is certain. The field is
+therefore named `confidence_percent` and carries a note stating its basis. One
+detail of the formula is genuinely ambiguous as printed — whether the
+cumulative-sum vector is on a 0–1 or a 0–100 scale, and whether N is the dataset
+reads or the hits for that reference — and rather than guess, the output flags it
+as using an assumed scale. Sight of `outputTables.py` settles it in one look.
+
+## What is being asked
+
+1. **Read the audit and this proposal, and say whether the direction is right.**
+2. **Answer the licence question.** Nothing can be redistributed, and no
+   `LICENSE` can be added, until you do.
+3. **Settle the two points above** — which phytosanitary instrument was meant,
+   and the scaling in the dispersion formula.
+4. **Approve, or do not, the promotion of this work past `dev`.** The proposed
+   model is `dev` for development, a `qa` branch where the installers are built
+   and tested on all three systems, and `master` as the release branch, which
+   receives work only after an explicit approval from you. Branch protection and
+   a required reviewer on the release workflow would enforce it rather than rely
+   on anyone remembering.
+
+What follows, once approved, is the reference database rebuilt from NCBI with
+provenance recorded; installers for the three systems with the test data
+included and a per-system walkthrough; and the documentation for bringing your
+own database.
+
+The intention is for this to be something the group installs and keeps using,
+in a laboratory whose work is mostly molecular — a tool on the bench computers
+rather than a thesis in a drawer.

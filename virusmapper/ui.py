@@ -1,9 +1,7 @@
 """Tk interface: file selection, status, and the results gallery."""
 
 import os
-
 import tkinter as tk
-from PIL import Image, ImageTk
 from tkinter import (
     CENTER,
     DISABLED,
@@ -15,11 +13,19 @@ from tkinter import (
     ttk,
 )
 
+from PIL import Image, ImageTk
+
+from virusmapper.core import plots
 from virusmapper.workflow import AnalysisWorkflow
 
 
 class TkProgress:
-    """Status-bar and event-loop hooks used by long-running steps."""
+    """Status-bar updates.
+
+    The legacy ``pump()`` called ``root.update()`` -- once per input line, from
+    inside the Tk callback that was also doing the work. It is gone: the engine
+    now runs on a worker thread and never touches a widget.
+    """
 
     def __init__(self, root, statusbar):
         self.root = root
@@ -27,12 +33,6 @@ class TkProgress:
 
     def status(self, text):
         self.statusbar.config(text=text)
-
-    def pump(self):
-        self.root.update()
-
-    def pump_idle(self):
-        self.root.update_idletasks()
 
 
 class ResultsGallery:
@@ -99,7 +99,7 @@ class ResultsGallery:
 class VirusMapperUI:
     """Home, RNA-seq aligner, and About tabs."""
 
-    def __init__(self, root, config, state):
+    def __init__(self, root, config, state=None):
         style = ttk.Style()
         style.configure(".", font=("Book Antiqua", 11))
         self.root = root
@@ -131,7 +131,7 @@ class VirusMapperUI:
         )
         self.statusbar.place(x=20, y=270, width=660)
         self.progress_pump = TkProgress(root, self.statusbar)
-        self.workflow = AnalysisWorkflow(self, config, state, self.progress_pump)
+        self.workflow = AnalysisWorkflow(self, config)
         self._build_tabs()
         self._build_home()
         self._build_aligner()
@@ -139,29 +139,68 @@ class VirusMapperUI:
         self.periodic_call()
 
     def periodic_call(self):
-        self.root.after(5000, self.periodic_call)
-        self.root.update_idletasks()
-        self.workflow.tick()
+        """Drain the worker's queue. Only this thread touches a widget."""
 
-    def warn_no_similarity(self):
-        self.statusbar.config(text="No significant similarity found")
-        print("No significant similarity found!")
-        self.progress.stop()
-        tk.messagebox.showwarning(
-            "Process finished",
-            "No significant similarity found.",
+        self.root.after(self.workflow.POLL_MS, self.periodic_call)
+        for kind, payload in self.workflow.drain():
+            if kind == "progress":
+                self.progress_pump.status(str(payload))
+            elif kind == "error":
+                self._on_error(str(payload))
+            elif kind == "done":
+                self._on_done(payload)
+
+    def _on_error(self, message):
+        self._reenable()
+        self.progress_pump.status("Run failed")
+        tk.messagebox.showerror("VirusMAPPER", message[:1500])
+
+    def _on_done(self, result):
+        self._reenable()
+        reported = [r for r in result.payload["viruses"] if r["call"] in ("detected", "weak")]
+        if not reported:
+            self.progress_pump.status("No virus cleared the reporting thresholds")
+            tk.messagebox.showwarning(
+                "Process finished",
+                "No reference cleared the reporting thresholds.\n\n"
+                "Results and the run manifest were written to:\n" + result.directory,
+            )
+            return
+        images = plots.coverage_plots(result, result.directory)
+        detected = sum(1 for r in reported if r["call"] == "detected")
+        self.progress_pump.status(
+            "%d detected, %d weak" % (detected, len(reported) - detected)
         )
+        if images:
+            self.enable_results(images)
+        tk.messagebox.showinfo(
+            title="Process finished",
+            message=(
+                "%d virus(es) reported.\n\nResults, the summary table and the run "
+                "manifest were written to:\n%s\n\nHTS detection does not establish "
+                "causality: confirm with an independent targeted assay."
+                % (len(reported), result.directory)
+            ),
+        )
+
+    def _reenable(self):
+        if getattr(self, "progress", None) is not None:
+            try:
+                self.progress.stop()
+                self.progress.place_forget()
+            except tk.TclError:
+                pass
+        for widget in (self.btn_1, self.btn_2, self.btn_3,
+                       self.radio_btn1, self.radio_btn2):
+            try:
+                widget.config(state=NORMAL)
+            except tk.TclError:
+                pass
 
     def enable_results(self, image_paths):
         gallery = ResultsGallery(self, image_paths)
         self.results_gallery = gallery
         self.btn_4.config(state=NORMAL, command=gallery.show)
-
-    def tell_saved(self):
-        tk.messagebox.showinfo(
-            message="The results were saved in the working directory",
-            title="Process finished",
-        )
 
     def _build_tabs(self):
         self.tab_control = ttk.Notebook(self.root)
@@ -306,8 +345,10 @@ el diagnóstico de virus en cultivos y material de siembra de papa (Solanum tube
         self.btn_3.config(state=DISABLED)
         self.radio_btn1.config(state=DISABLED)
         self.radio_btn2.config(state=DISABLED)
-        self.workflow.start()
+        mate = self.route_file2 if self.value == 2 else None
+        if not self.workflow.start(self.route_file1, mate):
+            self._reenable()
 
 
 def _basename(filename):
-    return filename[::-1].split("/")[0][::-1]
+    return os.path.basename(filename)

@@ -1,79 +1,82 @@
-"""Sequence the desktop steps: collapse reads, align, assemble, report."""
+"""Run the engine from the desktop window, on a real worker thread.
 
-import os
+The legacy version built its workers as
+``threading.Thread(target=self._collapse_and_align())`` -- the parentheses call
+the target immediately on the Tk thread and hand ``Thread`` the return value
+``None``. Combined with a ``root.update()`` per input line, that is why the
+window froze for the whole run and the OS reported it as not responding.
+
+Here the pipeline runs on a worker thread that touches no widget, and
+communicates through a queue the window drains on a timer.
+"""
+
+import queue
 import threading
-import time
+import traceback
 
-from virusmapper.alignment import AlignmentMonitor, MagicBlastAligner
-from virusmapper.sam import SamProcessor
-from virusmapper.sequences import NonRedundantSequenceBuilder
+from virusmapper.core import pipeline
+from virusmapper.core.evidence import Thresholds
 
 
 class AnalysisWorkflow:
-    """Glue between the Process button and the single-responsibility steps.
+    """Starts a run and reports progress and completion through a queue."""
 
-    Thread objects are constructed the same way as before: the target is
-    called while the ``Thread`` is created, so the work runs on this thread
-    and the worker itself is a no-op. That keeps the progress bar and the
-    five-second poll on their original schedule.
-    """
+    POLL_MS = 200
 
-    def __init__(self, ui, config, state, progress):
+    def __init__(self, ui, settings, thresholds=None):
         self.ui = ui
-        self.config = config
-        self.state = state
-        self.progress = progress
-        self.sequences = NonRedundantSequenceBuilder(config, state)
-        self.aligner = MagicBlastAligner(config, state)
-        self.monitor = AlignmentMonitor(config, state)
-        self.sam = SamProcessor(config, state, progress, ui.warn_no_similarity)
+        self.settings = settings
+        self.thresholds = thresholds or Thresholds()
+        self.events = queue.Queue()
+        self.thread = None
+        self.result = None
+        self.error = None
 
-    def start(self):
-        worker = threading.Thread(target=self._collapse_and_align())
-        worker.start()
-        self.ui.root.update_idletasks()
+    @property
+    def running(self):
+        return self.thread is not None and self.thread.is_alive()
 
-    def _collapse_and_align(self):
-        fasta_path = self.sequences.build(
-            self.ui.route_file1,
-            self.ui.route_file2,
-            self.progress,
+    def start(self, r1, r2=None):
+        if self.running:
+            return False
+        if not self.settings.database:
+            self.events.put(("error", "No reference database was found. Install one, or "
+                                      "use the command line with --db."))
+            return False
+        self.result = None
+        self.error = None
+        self.thread = threading.Thread(
+            target=self._work, args=(r1, r2), daemon=True, name="virusmapper-run"
         )
-        self.aligner.run(fasta_path)
+        self.thread.start()
+        return True
 
-    def tick(self):
-        """Called from the interface every five seconds."""
+    def _work(self, r1, r2):
+        try:
+            result = pipeline.run(
+                r1=r1, r2=r2,
+                database=self.settings.database,
+                output_root=self.settings.ensure_output(),
+                thresholds=self.thresholds,
+                progress=lambda message: self.events.put(("progress", message)),
+                interface="gui",
+            )
+            self.events.put(("done", result))
+        except Exception as error:  # reported, never swallowed
+            self.events.put(("error", "%s\n\n%s" % (error, traceback.format_exc())))
 
-        if self.state.ver == 1:
-            self.monitor.poll()
-        if self.state.ver == 3 and self.state.flag_sam_proc == 0:
-            self._finish_alignment()
+    def drain(self):
+        """Called from the window on a timer. Returns the events to act on."""
 
-    def _finish_alignment(self):
-        if self.state.ver != 3:
-            return
-
-        if self.state.flag_sam_proc == 0:
-            worker = threading.Thread(target=self.sam.process())
-            worker.start()
-
-        if self.state.pros != 3:
-            return
-
-        self.state.ver = 4
-        self.state.pros = 1
-        self._remove_intermediates()
-
-        minutes = round((time.time() - self.state.start_time) / 60, 2)
-        self.ui.progress.stop()
-        message = "Time of execution: " + str(minutes) + " minutes"
-        print(message)
-        self.progress.status(message)
-        self.ui.enable_results(self.state.list_of_images)
-        self.ui.root.update()
-        self.ui.tell_saved()
-
-    def _remove_intermediates(self):
-        for path in (self.config.short_sam, self.config.magicblast_sam):
-            if os.path.isfile(path):
-                os.remove(path)
+        drained = []
+        while True:
+            try:
+                drained.append(self.events.get_nowait())
+            except queue.Empty:
+                break
+        for kind, payload in drained:
+            if kind == "done":
+                self.result = payload
+            elif kind == "error":
+                self.error = payload
+        return drained

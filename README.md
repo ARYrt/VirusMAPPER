@@ -25,25 +25,82 @@ FASTQ file is composed of four lines. [1] This line includes a unique ID and inf
 
 ### Code structure
 
-`python VirusMAPPER.py` is still the way to open the interface. The work that used to live in that one script is now a set of classes, each with one job:
+The command line is the native interface; the desktop window is an optional
+front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
+imports no UI toolkit.
 
 | Module | Responsibility |
 | --- | --- |
-| `virusmapper/config.py` | Install paths, filenames, coverage threshold |
-| `virusmapper/state.py` | Run flags shared across the pipeline |
-| `virusmapper/fastq.py` | FASTQ and FASTQ.GZ input |
-| `virusmapper/sequences.py` | Non-redundant read collapse |
-| `virusmapper/alignment.py` | Magic-BLAST launch, finish check, pairwise BLASTn |
-| `virusmapper/references.py` | Viral reference table |
-| `virusmapper/sam.py` | Short-SAM filter and consensus matrix |
-| `virusmapper/scaffold.py` | Scaffold decoding and terminal-`n` trimming |
-| `virusmapper/reporting.py` | Coverage plots, summary image, FASTA and TSV output |
-| `virusmapper/ui.py` | Tk windows, including the results gallery |
-| `virusmapper/workflow.py` | Order of those steps from the Process button |
+| `virusmapper/cli.py` | `run`, `doctor`, `db`, `report`, `gui` |
+| `virusmapper/core/seqio.py` | FASTQ and FASTA input, IUPAC-safe, streaming |
+| `virusmapper/core/dedup.py` | Reverse-complement canonical collapse |
+| `virusmapper/core/catalogue.py` | Reference catalogue, JSON or the legacy TSV |
+| `virusmapper/core/blast.py` | dc-megablast search and its tabular hits |
+| `virusmapper/core/aligner.py` | Magic-BLAST, as an alternative backend |
+| `virusmapper/core/sam.py` | SAM parsing, CIGAR-aware |
+| `virusmapper/core/pileup.py` | Per-position counts and the consensus call |
+| `virusmapper/core/evidence.py` | Breadth, depth, RPM, evenness, dispersion, confidence |
+| `virusmapper/core/report.py` | FASTA, TSV, JSON and the text report |
+| `virusmapper/core/manifest.py` | `run_manifest.json` |
+| `virusmapper/core/flags.py` | The QC flag vocabulary |
+| `virusmapper/core/paths.py` | Install, data and output locations |
+| `virusmapper/core/pipeline.py` | Stage order |
+| `virusmapper/ui.py`, `workflow.py` | The optional Tk window and its worker thread |
+
+### Command line
+
+```sh
+# check the installation and every external tool
+virusmapper doctor
+
+# run the shipped demo data
+virusmapper run --r1 testfile_1.fastq --r2 testfile_2.fastq \
+                --db Databases/viral_refseqs --out results/
+
+# your own database, and a host database to subtract first
+virusmapper run --r1 sample_R1.fastq.gz --r2 sample_R2.fastq.gz \
+                --db /path/to/my-catalogue --host-db /path/to/potato_masked \
+                --out results/
+
+# re-print a finished run, or get it as JSON
+virusmapper report results/run_<id>
+virusmapper report results/run_<id> --json
+```
+
+`virusmapper run --help` lists every threshold. Overriding any of them prints a
+warning before the run starts and records the override on the report, so a
+result produced with non-default settings cannot be mistaken for a default one.
+
+Each run writes a directory containing `run_manifest.json` (tool versions and
+checksums, catalogue version and checksum, every resolved parameter, per-stage
+counts), `*_summary.tsv`, `*_results.json`, `*_hits.jsonl` and, for anything
+reported, `*_consensus.fasta`.
+
+### How a result is judged
+
+A reference with any retained alignment is reported. The thresholds decide
+whether it is called `detected`, `weak` or `below_threshold` — they never decide
+whether you get to see it. Alongside breadth, median depth, read count and
+identity, the report carries three statistics reimplemented from the published
+PVDP method (Gutiérrez et al. 2021, §2.4): coverage **evenness**, **dispersion**
+of hits against a uniform distribution, and a **confidence** derived from them.
+
+Confidence is an empirical logistic fit over evenness and dispersion. It says
+how much the distribution of hits along the reference resembles a true positive.
+**It is not a probability that the plant is infected**, and it is never labelled
+one.
+
+High-throughput sequencing does not establish causality. Every detection needs
+confirmation by an independent targeted assay, as EPPO PM 7/151 requires; the
+report says so on every run.
 
 ### Performance
 
-The test data (*testfile_1.fastq* - *testfile_2.fastq*) was tested on the following computer equipment:
+These timings are from the thesis version, which spawned one `blastn` process
+per collapsed read. That step is gone, so they no longer describe the current
+code; they are kept here as the historical baseline. The test data
+(*testfile_1.fastq* - *testfile_2.fastq*) was tested on the following computer
+equipment:
 
 | Operating system | Processor| RAM | Total execution time (min) |  
 | :---: | :---: | :---: | :---: |
@@ -59,6 +116,9 @@ Sequence alignment is done through Magic-BLAST and BLAST+, the algorithms for au
 
 <a name="Prerequisites"></a>
 ### Prerequisites
+
+The default search needs **BLAST+** only. Magic-BLAST is needed just for
+`--aligner magicblast`. Python 3.9 or later.
 
 **1. BLAST+**
 
@@ -92,7 +152,7 @@ Please refer to the BLAST+ user manual.
 
 **3. Python**
 
-Please go to official [Python](https://www.python.org/downloads/) page and install the correct version (3.7+) for you operative system. To verify that the tool works correctly, enter to the terminal or the command prompt and type: 
+Please go to official [Python](https://www.python.org/downloads/) page and install the correct version (3.9+) for you operative system. To verify that the tool works correctly, enter to the terminal or the command prompt and type: 
 
 ```sh
 python  --version
@@ -116,27 +176,17 @@ Use the same command, but instead of **python** try **py**. A third option is to
 
 <ins>**More important**</ins>:
 
-The following Python libraries are **absolutely necessary** and we recommend installing them through **pip**:
-
-> [Pandas](https://pypi.org/project/pandas/)
-> [Pillow](https://pypi.org/project/Pillow/)
-> [Seaborn](https://pypi.org/project/seaborn/)
-> [Matplotlib](https://pypi.org/project/matplotlib/)
-
-
-Python 3.4 and later include pip by default. If it is your case enter to the terminal or the command prompt and type:
+Install VirusMAPPER and its dependencies with pip, from the repository root:
 
 ```sh
-python -m pip install pandas
+python -m pip install .
 ```
+
+That gives you the `virusmapper` command. The desktop window and the coverage
+plots need two more packages, which the command line does not:
+
 ```sh
-python -m pip install Pillow
-```
-```sh
-python -m pip install seaborn
-```
-```sh
-python -m pip install matplotlib
+python -m pip install ".[gui]"
 ```
 
 ----

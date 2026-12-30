@@ -1,20 +1,17 @@
-"""Start the VirusMAPPER desktop workflow."""
+"""Open the optional desktop window.
 
-import time
+The window is a front end over :func:`virusmapper.core.pipeline.run`; the
+command line in :mod:`virusmapper.cli` is the native interface.
+"""
 
 from tkinter import Tk
 
-from virusmapper.config import AppConfig
-from virusmapper.state import PipelineState
+from virusmapper.guiconfig import GuiSettings
 from virusmapper.ui import VirusMapperUI
-
-PROCESS_START = time.time()
 
 
 def main():
-    config = AppConfig.from_install()
-    config.ensure_results_dir()
-    state = PipelineState(started_at=PROCESS_START)
+    settings = GuiSettings()
     root = Tk()
-    VirusMapperUI(root, config, state)
+    VirusMapperUI(root, settings)
     root.mainloop()

@@ -1,6 +1,8 @@
-"""Allow ``python -m virusmapper`` as well as ``python VirusMAPPER.py``."""
+"""``python -m virusmapper`` runs the command line."""
 
-from virusmapper.app import main
+import sys
+
+from virusmapper.cli import main
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

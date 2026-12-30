@@ -1,0 +1,55 @@
+name: CI
+
+# Runs on every push and pull request to the development branches. The release
+# gate from qa to master is a separate workflow with an environment reviewer, so
+# that promotion needs an explicit human approval.
+on:
+  push:
+    branches: [dev, qa, master]
+  pull_request:
+    branches: [dev, qa, master]
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      # BLAST+ is only needed for the integration tests, which skip without it.
+      - name: Install BLAST+ (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ncbi-blast+
+
+      - name: Install BLAST+ (macOS)
+        if: runner.os == 'macOS'
+        run: brew install blast || echo "BLAST+ unavailable; integration tests will skip"
+
+      - name: Lint
+        run: python -m ruff check virusmapper tests
+
+      - name: Unit and integration tests
+        # No network: the integration tests use the demo data in the repository.
+        run: python -m pytest -q
+
+      - name: Walkthrough smoke test
+        if: runner.os == 'Linux'
+        run: |
+          python -m virusmapper doctor
+          python -m virusmapper run \
+            --r1 testfile_1.fastq --r2 testfile_2.fastq \
+            --db Databases/viral_refseqs --out "${RUNNER_TEMP}/vm"

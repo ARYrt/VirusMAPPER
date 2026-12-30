@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "virusmapper"
+version = "2.0.0.dev0"
+description = "Reference-guided detection of plant viruses in sequencing reads"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "Ary Rivillas", email = "amrivillast@unal.edu.co" }]
+keywords = ["bioinformatics", "plant virology", "virus detection", "BLAST"]
+classifiers = [
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+  "pandas>=1.5,<3",
+]
+
+[project.optional-dependencies]
+report = ["matplotlib>=3.6,<4", "seaborn>=0.12,<1"]
+gui = ["pillow>=9,<12", "matplotlib>=3.6,<4", "seaborn>=0.12,<1"]
+dev = ["pytest>=7", "ruff>=0.4"]
+
+[project.scripts]
+virusmapper = "virusmapper.cli:main"
+
+[tool.setuptools]
+packages = ["virusmapper", "virusmapper.core"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+# Correctness and import hygiene. Percent formatting is deliberate: it keeps the
+# code readable on Python 3.9 and consistent with the modules carried over from
+# the thesis version, so UP031 is not selected.
+select = ["E", "F", "W", "I", "B", "A"]
+ignore = ["E741"]
+
+[tool.ruff.lint.per-file-ignores]
+# The About tab carries the funding acknowledgement verbatim from the thesis
+# version; rewrapping it would change the text users see.
+"virusmapper/ui.py" = ["E501"]
