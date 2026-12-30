@@ -216,11 +216,12 @@ class ToolProbeTests(unittest.TestCase):
         self.assertNotIn("Everything a run needs is present", text)
 
     def test_a_tool_that_is_absent_is_reported_as_absent(self):
-        with mock.patch.dict(os.environ, {"PATH": tempfile.mkdtemp(prefix="vm-empty-")}):
+        with mock.patch.dict(os.environ, {"PATH": tempfile.mkdtemp(prefix="vm-empty-")}), \
+                mock.patch.object(tools, "own_folders", return_value=[]):
             tool = tools.find("blastn")
         self.assertFalse(tool.found)
         self.assertFalse(tool.available)
-        self.assertEqual(tool.error, "not found on PATH")
+        self.assertEqual(tool.error, "not found on this computer")
 
 
 @unittest.skipUnless(tools.find("blastn").available and tools.find("makeblastdb").available,

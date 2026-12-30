@@ -342,7 +342,7 @@ class IndexTests(unittest.TestCase):
             database=self.catalogue, output_root=os.path.join(self.work, "out"),
             progress=messages.append)
         self.assertTrue(index.exists(stem))
-        self.assertTrue(any("building the BLAST index" in m for m in messages))
+        self.assertTrue(any("preparing the catalogue for its first search" in m for m in messages))
         self.assertEqual(
             {v["reference"]: v["call"] for v in result.payload["viruses"]},
             {"NC_001616.1": "detected", "NC_011620.1": "detected"})

@@ -355,6 +355,10 @@ def _thresholds_from(args):
     )
 
 
+#: The line a run prints when it reached its end. A run that stopped prints
+#: "Not done." in its place, so the two cannot be taken for each other.
+RUN_DONE = "Done. The run finished without errors."
+
 #: Messages of the engine that a step line already says. Anything else the
 #: engine reports is kept and printed under the step it belongs to: an index
 #: built on first use, a PDF that could not be written.
@@ -483,7 +487,11 @@ def command_run(args):
         sys.stdout.write("\n")
     else:
         sys.stdout.write(report.render_text_report(result.payload) + "\n")
-        sys.stdout.write("\nYour files are in\n  %s\n" % result.directory)
+        # Said by a run that reached its end, and by no other: a person must be
+        # able to tell a finished run from one that stopped. It is about the
+        # program, not about the sample.
+        sys.stdout.write("\n%s\n" % RUN_DONE)
+        sys.stdout.write("Your files are in\n  %s\n" % result.directory)
         pdf = (result.payload.get("outputs") or {}).get("report_pdf")
         if pdf:
             sys.stdout.write("Open first: %s\n" % os.path.basename(pdf))
@@ -571,11 +579,11 @@ def command_doctor(args):
                 # how a Windows install without BLAST's DLLs looked healthy.
                 mark, note = "FAIL", tool.error
             elif name in tools.REQUIRED:
-                mark, note = "MISS", "not found on PATH"
+                mark, note = "MISS", "not found on this computer"
             else:
                 # An optional tool that is absent is not a problem, and showing
                 # it as MISS made a working installation look broken.
-                mark, note = "none", "not installed (optional)"
+                mark, note = "none", "not installed. It is optional: nothing to do."
             sys.stdout.write("[%s] %-17s %s\n" % (mark, name, note))
         sys.stdout.write("[%s] %-17s %s\n" % (
             "ok  " if self_test_ok else "FAIL", "self-test", self_test_detail))
@@ -589,10 +597,16 @@ def command_doctor(args):
         else:
             sys.stdout.write("\nNOT READY. A run will fail until this is fixed:\n")
             if missing:
-                sys.stdout.write(
-                    "  - missing: %s. Install BLAST+, which provides blastn and\n"
-                    "    makeblastdb. The portable download already carries them.\n"
-                    % ", ".join(missing))
+                import textwrap
+
+                first, _, command = tools.how_to_get_blast().partition("\n")
+                for text in ("%s (Looked for: %s.)" % (tools.WHAT_BLAST_IS, ", ".join(missing)),
+                             "What to do: " + first):
+                    sys.stdout.write("\n".join(textwrap.wrap(
+                        text, 79, initial_indent="  - " if text[0] == "B" else "    ",
+                        subsequent_indent="    ")) + "\n")
+                if command:
+                    sys.stdout.write("    " + command + "\n")
             for name in broken:
                 if name in tools.REQUIRED:
                     sys.stdout.write("  - %s\n" % found[name].error)
@@ -1071,6 +1085,38 @@ HANDLERS = {
 }
 
 
+def _at_a_terminal():
+    """Return whether a person is there to answer a question."""
+
+    return sys.stdin is not None and sys.stdin.isatty() and sys.stderr.isatty()
+
+
+def _offer_blast(args):
+    """Offer to download BLAST+ when it is missing, and return whether it is there now.
+
+    Only where a person can answer: in a terminal, in a downloaded copy that
+    has the script for it, and not under ``--json``, where another program is
+    reading the output. Nothing is downloaded without a yes.
+    """
+
+    from virusmapper.core import constraints, tools
+
+    if tools.copy_root() is None or not _at_a_terminal() or getattr(args, "json", False):
+        return False
+    sys.stderr.write("\n".join(constraints._wrap(tools.WHAT_BLAST_IS, 79)) + "\n")
+    sys.stderr.write(
+        "It can be downloaded now from NCBI into VirusMAPPER's own folder. This is done\n"
+        "once and takes a few minutes.\n")
+    sys.stderr.flush()
+    try:
+        answer = input("Download it now? [Y/n] ").strip().lower()
+    except EOFError:
+        return False
+    if answer not in ("", "y", "yes"):
+        return False
+    return tools.fetch_blast()
+
+
 def main(argv=None):
     """Read the command line, run the chosen command and return its exit code."""
 
@@ -1079,14 +1125,22 @@ def main(argv=None):
     if args.command is None:
         parser.print_help()
         return 0
-    try:
-        return HANDLERS[args.command](args)
-    except KeyboardInterrupt:
-        sys.stderr.write("\ninterrupted\n")
-        return 130
-    except Exception as error:
-        sys.stderr.write("error: %s\n" % error)
-        return 1
+    for attempt in (1, 2):
+        try:
+            return HANDLERS[args.command](args)
+        except KeyboardInterrupt:
+            sys.stderr.write("\ninterrupted\n")
+            return 130
+        except Exception as error:
+            from virusmapper.core import problems, tools
+
+            if attempt == 1 and isinstance(error, tools.MissingProgram) and _offer_blast(args):
+                # BLAST+ is there now: the command is started again, once.
+                sys.stderr.write("\n")
+                continue
+            sys.stderr.write("\n".join(problems.lines(error)) + "\n")
+            return 1
+    return 1
 
 
 if __name__ == "__main__":

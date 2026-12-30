@@ -912,6 +912,24 @@ in minutes and seconds, and a step line is laid out for a terminal 80 characters
 *A step that fails.* Its line ends with `stopped`, and only the error follows. No later step is
 printed and no report: a report over an empty list reads as a sample in which nothing was found.
 
+*How an error is said.* In three short lines, by every command: `Not done.` with what happened in
+words that need no knowledge of the program, `What to do:` with one action and not a list to
+choose from, and `Detail:` with the exact message, for the person who is asked for help. The
+names of programs, exit statuses and search paths appear only in that last line. An error that
+was not foreseen says that it is a fault in the program and not in what the person did. A run
+that reached its end prints `Done. The run finished without errors.`, so that a finished run and
+a stopped one cannot be taken for each other. The first wording named a search path and a
+program, and on a real first run it was read as a harmless note. The words are in
+`virusmapper/core/problems.py`.
+
+*BLAST+ on a first run.* A program is looked for where the computer looks, and then in the
+`blast` folder at the top of a downloaded copy, which is where the start files download BLAST+.
+So the check and a plain command always find the same programs. When BLAST+ is missing and a
+person is at the terminal, the command offers to make that download and starts again; nothing is
+downloaded without a yes, and nothing is asked under `--json` or where no person can answer.
+BLAST+ cuts a database name at a space, so it is started in the folder of the database and given
+the bare name: a copy in `VirusMAPPER-dev (2)`, or under a user name with a space, works.
+
 *Where it is printed.* The name, the settings and the steps go to the error stream and the result
 to the standard output, so `virusmapper run ... > report.txt` holds the report and nothing else.
 `--json` prints JSON only.
@@ -935,7 +953,7 @@ reported its stages; its events also carry the counts a step line needs. Nothing
 fill a wait: the search programs report nothing until they end, so there is no percentage.
 Scoring reports about twenty progress lines on a large catalogue and not one for each reference.
 
-*What guards it.* `tests/test_console.py`.
+*What guards it.* `tests/test_console.py` and `tests/test_first_run.py`.
 
 *What would change it.* A wish for progress inside the longest step. An elapsed-time line on a
 real terminal is the most that could be added without inventing a figure.

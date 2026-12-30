@@ -5,6 +5,49 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### A first run from a downloaded copy works by itself
+
+- **The command line finds the BLAST+ that the start file downloaded.** The
+  start files put BLAST+ into the `blast` folder of the copy, and only the
+  window was shown that folder. A command typed in a terminal looked where the
+  system looks, found nothing and stopped, one command after the check had said
+  that everything was present. Programs are now looked for in that folder too,
+  after the computer's own.
+- **A missing BLAST+ is offered, not explained.** In a terminal, the first
+  command that needs it asks whether to download it now, does so with the same
+  script and version as the start files, and starts again. Nothing is
+  downloaded without a yes.
+- **A folder with a space in its name works.** BLAST+ cut the name of a
+  database at a space, so a copy in `VirusMAPPER-dev (2)`, or a user name with
+  a space, could not index or search. BLAST+ is now started in the folder of
+  the database and given the bare name.
+- **Errors are said in plain words.** Every command ends a failure with
+  `Not done.` and what happened, `What to do:` and one action, and `Detail:`
+  with the exact message. A run that reached its end says
+  `Done. The run finished without errors.`
+- **The check says that an optional program needs nothing**:
+  `not installed. It is optional: nothing to do.`
+- **The mask step works on Windows.** `convert2blastmask` writes its output as
+  text there, which broke the binary form of the mask data; the text form is
+  used now.
+- Not run on Windows or macOS by hand. The tests for all of this run on the
+  three systems on GitHub, and the download itself is not part of them.
+
+### Every function and class starts with one plain line
+
+- **A one-line brief in common English is the first line of every docstring**
+  in the package, outside the window's files, which follow with the window's
+  own work. 243 briefs are new and about 95 first lines are reworded, with the
+  old text kept below. No code changed. `tests/test_docstrings.py` keeps the
+  rule.
+
+### The joined report names each run's catalogue
+
+- **When the runs of a joined report searched different catalogues, each run's
+  catalogue is written beside its sample**: under the bars, in the column
+  heads, in the companion table and in the heading over its figure. A report
+  over one catalogue is unchanged.
+
 ### A masked catalogue is searched with its mask
 
 - **`db build --mask` now has an effect on the search.** It wrote the masked

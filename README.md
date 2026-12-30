@@ -291,8 +291,13 @@ python packaging/fetch_blast.py --version 2.17.0 --platform linux --out blast
 the download against the checksum NCBI publishes and, on Windows, keeps the
 `.dll` files that sit beside the executables — `blastn.exe` without them is
 found and cannot start. It finishes by starting the fetched `blastn` with
-nothing else on `PATH` to lean on. Then put the folder on `PATH`. Each
-walkthrough has the exact commands for its system, including PowerShell.
+nothing else on `PATH` to lean on. A `blast` folder at the top of the copy
+needs nothing more: VirusMAPPER looks there by itself, after the computer's
+own BLAST+ when there is one. If BLAST+ is not on the computer at all, the
+first command that needs it offers to download it into that folder. The copy
+may lie in a folder with a space in its name, such as the `VirusMAPPER-dev (2)`
+that a second download makes on Windows. Each walkthrough has the exact
+commands for its system, including PowerShell.
 
 Magic-BLAST is **optional** and only needed for `--aligner magicblast`.
 
@@ -409,7 +414,8 @@ Plain text with no colour, in three parts:
    how long it took are added when it ends. A step that was left out is still a
    line and says why. `Finished in` gives the time of the whole run.
 3. **The report**: the notice, the table, the QC flags and the constraints in
-   full, and then where your files are and which one to open first.
+   full. Then `Done. The run finished without errors.`, where your files are
+   and which one to open first.
 
 The step lines of the bundled `demo_positive` sample:
 
@@ -426,10 +432,13 @@ The step lines of the bundled `demo_positive` sample:
 The first two parts go to the error stream and the report to the standard
 output, so `virusmapper run ... > report.txt` holds the report and nothing else,
 and `--json` prints JSON only. **If a step fails, its line ends with `stopped`
-and only the error follows**: no report is printed over an empty list, which
-would read as a sample in which nothing was found. The other commands that do
-long work (`db build`, `db import`, `stress`, `benchmark`) print in the same
-form.
+and three short lines follow**: `Not done.` says what happened in plain words,
+`What to do:` gives one thing to do, and `Detail:` keeps the exact message for
+whoever helps you. No report is printed over an empty list, which would read as
+a sample in which nothing was found, and only a run that reached its end says
+`Done.`. Every command says its errors in that form. The other commands that
+do long work (`db build`, `db import`, `stress`, `benchmark`) print their
+steps in the same form.
 
 ### What a run writes
 

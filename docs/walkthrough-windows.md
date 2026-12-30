@@ -197,9 +197,12 @@ the table, the QC flags, and the same constraints in full. The last lines say
 where your files are and which one to open first. All of it is plain text with
 no colour, so you can paste it into a mail.
 
-If a step fails, its line ends with `stopped` and only the error follows. No
-report is printed after an error, because an empty list would look like a
-sample in which nothing was found.
+A run that reached its end says `Done. The run finished without errors.` just
+above the lines about your files. If a step fails, its line ends with `stopped`
+and three short lines follow: `Not done.` says what happened, `What to do:`
+gives one thing to do, and `Detail:` keeps the exact message for whoever helps
+you. No report is printed then, because an empty list would look like a sample
+in which nothing was found.
 
 Reads aligned to two references, and the other three in the catalogue are not
 reported at all. That is the expected answer: this sample was simulated from
@@ -446,10 +449,13 @@ and Windows reports that only as exit status 3221225781. The script finishes
 by starting `blastn` with nothing else on `PATH` to lean on, and stops with an
 error if it does not start.
 
-Put both folders on `PATH` for this terminal:
+VirusMAPPER looks in the `blast` folder of the checkout by itself, so BLAST+
+needs no `PATH` step. If you skip the download above, the first command that
+needs BLAST+ offers to make it for you. Put the environment's folder on `PATH`
+for this terminal, so that `virusmapper` is found:
 
 ```powershell
-$env:Path = "$PWD\.venv\Scripts;$PWD\blast;$env:Path"
+$env:Path = "$PWD\.venv\Scripts;$env:Path"
 ```
 
 Then check it, from the top of the checkout:
@@ -462,7 +468,7 @@ From here on, **type `virusmapper` wherever this page says
 `.\virusmapper.exe`**. Every step from section 3 onward is otherwise the same,
 and `testdata\` is at the top of the checkout. The `$env:Path` line lasts
 until you close the terminal; section 8 shows how to make a `PATH` change
-permanent, using these two folders instead of the download's.
+permanent, using this folder instead of the download's.
 
 The window needs nothing more: it opens in Edge, which Windows has. For a native
 window with the Windows file dialogs, add
