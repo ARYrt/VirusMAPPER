@@ -242,7 +242,7 @@ class WordingTests(unittest.TestCase):
         self.assertIn(constraints.CONFIRMATION, page)
 
     def test_the_page_makes_no_infection_claim(self):
-        for name in ("index.html", "app.js", "files.js", "welcome.js"):
+        for name in ("index.html", "app.js", "files.js", "reader.js", "welcome.js"):
             text = web(name).lower()
             for word in ("infected", "diagnosed", "virus-free", "virus(es)"):
                 self.assertNotIn(word, text, name)
@@ -577,7 +577,8 @@ class PageTests(GuiTestCase):
         done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True,
                               encoding="utf-8", timeout=180, check=False)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        over_three, mail, together, white, single, printable, search, folder = opened
+        over_one, over_three, mail, together, white, single, printable, search, folder = opened
+        self.assertTrue(over_one.endswith("_report.pdf"), over_one)
         self.assertTrue(over_three.endswith("consolidated_report.pdf"), over_three)
         self.assertTrue(printable.endswith("_report_light.pdf"), printable)
         self.assertEqual(white, os.path.join(os.path.dirname(together),

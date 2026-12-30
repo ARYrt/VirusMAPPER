@@ -50,6 +50,7 @@ const ICONS = {
   database: "M5 6.5c0-4 14-4 14 0v11c0 4-14 4-14 0zM5 6.5c0 4 14 4 14 0M5 12c0 4 14 4 14 0", about: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 11v5M12 7.6v.1",
   result: "M4 19h16M6.5 15.5V11M12 15.5V5M17.5 15.5V8.5",
   folder: "M3.5 7c0-1 .7-1.7 1.7-1.7h4L11.300 7.500h7.500c1 0 1.700.7 1.700 1.700v8c0 1-.7 1.700-1.700 1.700H5.200c-1 0-1.700-.7-1.700-1.700z", file: "M7 3.500h7l4 4v13H7zM14 3.500v4h4",
+  copy: "M9 9h10v11H9zM15 9V4H5v11h4", print: "M7 9V4h10v5M7 17H4.500V9h15v8H17M7 14h10v6H7z",
   bin: "M5 7h14M9.5 7V4.500h5V7M7 7l1 12.500h8L17 7M10.500 10.500v5.500M13.500 10.500v5.500", caret: "M7 10l5 5 5-5",
   up: "M12 19V5M6 11l6-6 6 6", detected: "M5 12.500h3l2.500-7 3.500 13 2.500-6H20", weak: "M4 13c3 0 3-3 5.300-3s2.700 5 5.400 5S17 12 20 12", below_threshold: "M5 12h14",
 };
@@ -505,7 +506,8 @@ async function finished(job) {
 
 /* ---------- result ---------- */
 
-const openRun = attempt(async (directory, go = true) => {
+const openRun = attempt(async (directory, go = true, open = false) => {
+  app.reading = { ...app.reading, open, together: false };
   app.result = await call("result", { directory });
   app.chosen = app.result.payload.viruses.length ? app.result.payload.viruses[0].reference : null;
   if (go) show("result"); else navigation();
@@ -514,12 +516,11 @@ const ROWS = 200;
 function viewResult() {
   const run = app.result; const data = run.payload; const records = data.viruses;
   const kind = data.catalogue.catalogue_class === "demo" ? "Potato demo" : data.catalogue.catalogue_id || "unnamed database";
-  const more = [el("button", { class: "button", onclick: attempt(async () => { await navigator.clipboard.writeText((await call("text", { directory: run.directory })).text); toast("The text report is on the clipboard"); }) }, "Copy report"),
-    el("button", { class: "button", id: "open-pdf", onclick: attempt(() => call("open-pdf", { directory: run.directory })) }, "Open PDF report"),
-    el("button", { class: "button", id: "print-pdf", title: "The same report on white pages, which uses less ink", onclick: attempt(() => call("open-pdf", { directory: run.directory, print: true })) }, "Open PDF printable version"),
-    el("button", { class: "button", onclick: attempt(() => call("reveal", { directory: run.directory })) }, "Open folder")];
-  frame(data.run.sample, count(data.run.total_reads) + " reads against " + kind + ", " + when(run.finished_at), more, el("div", { class: "results" },
-    togetherStrip(run.directory),
+  const reading = app.reading;
+  frame(data.run.sample, reading.together ? "One report over " + app.together.length + " databases" : count(data.run.total_reads) + " reads against " + kind + ", " + when(run.finished_at), []);
+  $("toolbar").style.setProperty("--column", "1180px"); $("toolbar").append(resultBar(run));
+  if (reading.open) return viewReport(run);
+  $("content").replaceChildren(el("div", { class: "results" },
     el("p", { class: "headline" }, headline(records)),
     run.overridden.length ? el("div", { class: "callout" }, "Not comparable with a default run. Changed: " + run.overridden.map((o) => (THRESHOLDS[o.name] || [o.name])[0] + " " + o.value + " (default " + o.default + ")").join("; ") + ".") : null,
     records.length ? [el("div", { class: "card table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, ["Match", "Call", "Identity", "Flags"].map((t) => el("th", { scope: "col" }, t)), ["Reads", "Breadth", "Median depth"].map((t) => el("th", { class: "right", scope: "col" }, t)))),
@@ -532,16 +533,6 @@ function viewResult() {
       el("details", { style: "border-top:1px solid var(--line-soft)" }, el("summary", {}, "Files and versions"), el("div", { class: "files selectable" }, el("div", {}, el("span", { class: "quiet" }, run.directory)),
         run.files.map((f) => el("div", {}, el("span", {}, f.name), el("span", { class: "quiet num" }, bytes(f.bytes)))), run.tools.map((t) => el("div", {}, el("span", {}, t.name), el("span", { class: "quiet" }, t.version))))))));
   if (records.length) detail(records.find((r) => r.reference === app.chosen) || records[0]);
-}
-// The results of one analysis over several databases, one tab for each.
-function togetherStrip(directory) {
-  const runs = app.together;
-  if (!runs || !runs.some((run) => run.directory === directory)) return null;
-  return el("div", { class: "card row together", id: "together-strip" },
-    el("div", { class: "segmented", role: "group", "aria-label": "Database" }, runs.map((run, at) => el("button", { "aria-pressed": String(run.directory === directory), onclick: () => openRun(run.directory) }, (at + 1) + ". " + (databaseAt(run.database) || { name: "Database" }).name))),
-    el("button", { class: "button", id: "print-together", title: "White pages, which use less ink", onclick: attempt(() => call("consolidated-open", { print: true })) }, "Printable version"),
-    el("button", { class: "button primary", id: "open-together", onclick: attempt(() => call("consolidated-open", {})) }, "Open the report on all " + runs.length),
-    el("p", { class: "quiet small" }, "Each database was searched on its own. A match missing from one result may simply not be in that database."));
 }
 function resultRow(record) {
   const choose = () => { app.chosen = record.reference; for (const row of $("rows").children) row.setAttribute("aria-selected", String(row.dataset.reference === record.reference)); detail(record); };

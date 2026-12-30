@@ -92,7 +92,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-deep); 
 .slot-empty { display: grid; place-content: center; justify-items: center; gap: 2px; padding: 10px; border: 1.5px dashed var(--line); border-radius: 12px; background: none; color: var(--ink-2); font-size: 12px; } .slot-empty i { font-size: 22px; font-weight: 300; line-height: 1; font-style: normal; } .slot-empty b { font-weight: 550; color: var(--ink); } .slot-empty:hover { border-color: var(--accent); }
 #slots-say { margin: 12px 2px 0; } #slots-say p { margin: 0; } .order { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12.5px; margin-bottom: 6px !important; } .order .arrow { color: var(--unal-text); } .chip { padding: 1px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 11.5px; color: var(--ink-2); }
 @media (max-width: 1080px) { .slots, .slots.four, .slots.four:not(:has(.slot:nth-child(4).filled)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.together { flex-wrap: wrap; } .together .segmented { flex-wrap: wrap; } .together .segmented button { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .together .segmented { margin-right: auto; } .together p { flex-basis: 100%; margin: 0; }
 .facts { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--ink-2); font-size: 12px; margin: 0 0 3px; }
 .tag { display: inline-block; font-size: 11.5px; font-weight: 550; padding: 1px 8px; border-radius: 20px; background: var(--mute-soft); color: var(--ink-2); white-space: nowrap; }
 .tag.blue { background: var(--accent-soft); color: var(--accent-text); }
@@ -285,6 +284,15 @@ details > summary::before { border-color: var(--unal); }
 .carried { position: fixed; left: 0; top: 0; z-index: 60; display: flex; gap: 8px; align-items: center; padding: 7px 12px; border-radius: 9px; background: var(--accent-soft); border: 1px solid var(--accent); box-shadow: var(--lift); font-weight: 600; pointer-events: none; }
 .carrying, .carrying * { cursor: grabbing !important; user-select: none; }
 .carrying .slot-empty, .carrying .slot.filled { border-color: var(--accent); } .slot.over.filled, .slot.over .slot-empty { border-color: var(--unal); background: color-mix(in srgb, var(--unal) 10%, var(--card)); }
+
+/* the bar over a result, which stays while the page scrolls, and the report read in the window */
+.toolbar:has(.result-bar) { grid-template-columns: minmax(0, 1fr); } .toolbar:has(.result-bar) .titles { grid-column: 1; } .toolbar:has(.result-bar) .actions { display: none; }
+.result-bar { grid-column: 1 / -1; display: grid; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 13px; background: var(--card); box-shadow: var(--lift); } .result-row { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; } .result-row .grow { flex: 1; }
+.result-bar .segmented button { display: inline-flex; align-items: center; gap: 7px; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .result-bar .segmented { flex-wrap: wrap; } .result-bar .segmented button[aria-pressed="true"] { background: var(--accent-deep); color: #fff; }
+.result-bar .button { display: inline-flex; align-items: center; gap: 7px; }
+.reader { position: relative; min-width: min-content; } .sheets { display: grid; justify-content: center; gap: 18px; padding: 4px 0 64px; } .page { background: var(--card); box-shadow: var(--lift); border-radius: 4px; overflow: hidden; } .page svg { display: block; width: 100%; height: 100%; user-select: text; }
+.reader-tools { position: sticky; bottom: 0; left: 0; width: max-content; margin: -52px auto 0; display: flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 22px; background: var(--field); box-shadow: var(--lift); font-size: 12.5px; color: var(--ink-2); }
+.reader-tools button { min-width: 30px; height: 28px; padding: 0 9px; border: 0; border-radius: 14px; background: none; color: var(--ink); } .reader-tools button:hover { background: var(--mute-soft); } .reader-tools button[aria-pressed="true"] { background: var(--accent-deep); color: #fff; } .reader-tools i { width: 1px; height: 18px; margin: 0 5px; background: var(--line); }
 
 /* the start control without its rocket */
 .launch.sober { flex: 0 0 auto; margin-top: auto; } .launch.sober .launch-pad { display: none; } .launch.sober .button { align-self: stretch; font-size: 13px; } .launch .button[aria-disabled="true"] { opacity: .5; }

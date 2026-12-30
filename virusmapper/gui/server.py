@@ -31,7 +31,7 @@ from virusmapper.core import (
     tools,
 )
 from virusmapper.core.evidence import Thresholds
-from virusmapper.gui import desktop, runs
+from virusmapper.gui import desktop, preview, runs
 from virusmapper.gui.credits import CREDITS
 from virusmapper.gui.files import OPENS, Files
 from virusmapper.gui.jobs import SLOTS, Runner
@@ -280,6 +280,30 @@ class Application:
                                    "light" if query.get("print") else "dark"))
         return {}
 
+    def api_report(self, query):
+        """A report to be read in the window: its pages, or the drawing of one page."""
+
+        if query.get("together"):
+            made = self._joint_report()
+            path = runs.consolidated_pdf(made) if query.get("print") else made["pdf"]
+        else:
+            path = runs.pdf(self._run_directory(query), "light" if query.get("print") else "dark")
+        report = preview.Report(path)
+        if query.get("page") is not None:
+            return {"svg": report.svg(int(query["page"]))}
+        return {"pages": [report.size(page) for page in range(len(report.pages))]}
+
+    def _joint_report(self):
+        """What the last report over several results wrote, if it is still at hand."""
+
+        job = self.runner.job
+        made = job.result if job and not self.runner.busy else None
+        if made and job.kind != "report":
+            made = made.get("report")
+        if not made:
+            raise ValueError("that report is no longer at hand. It is in its folder")
+        return made
+
     def api_consolidate(self, query):
         """Start one report over several results."""
 
@@ -292,12 +316,7 @@ class Application:
     def api_consolidated_open(self, query):
         """The report just made, on dark or on white, or its folder."""
 
-        job = self.runner.job
-        made = job.result if job and not self.runner.busy else None
-        if made and job.kind != "report":
-            made = made.get("report")
-        if not made:
-            raise ValueError("that report is no longer at hand. It is in its folder")
+        made = self._joint_report()
         if query.get("folder"):
             desktop.reveal(made["directory"])
         else:

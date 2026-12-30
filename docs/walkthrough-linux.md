@@ -338,8 +338,9 @@ side panel, has the same switches and shows the welcome again.
 4. **History** keeps every run, including runs made from the command line in
    the same results folder. Search it, or filter it by result, database, date
    and kind. Tick two or more and press *One report of…* for a
-   single PDF and table over all of them. *Open PDF report* on a result opens
-   that run's own.
+   single PDF and table over all of them. The **Report** tab of a
+   result shows its PDF inside the window, with zoom, and *Open PDF* opens it in
+   your PDF program. *Print version* is the same report on white.
 5. **Databases** adds or builds a catalogue. For a first one, *Build new* has
    ready-made NCBI searches, with the steps in a small panel you can move and
    leave open. *Get a template* writes a table for the facts that FASTA files
@@ -357,7 +358,7 @@ side panel, has the same switches and shows the welcome again.
 9. **About** shows how a run works, as a diagram, and has the credits.
 
 The notice at the foot of the window never goes away: every record needs an
-independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the
+independent targeted assay, as EPPO PM 7/151 asks. *Copy*, over a result, gives the
 text report the command line prints, word for word.
 
 The window runs on this computer only. Your reads and results never leave it,

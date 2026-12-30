@@ -193,12 +193,15 @@ const [address, shots] = process.argv.slice(2);
   const parts = new Set(); const until = Date.now() + 90000;
   while (!(await page.locator("#together-strip").count()) && Date.now() < until) { const under = page.locator("#toolbar .sub"); if (await under.count()) parts.add((await under.innerText().catch(() => "")).split(",")[0]); await page.waitForTimeout(40); }
   for (const part of ["Database 1 of 3", "Database 2 of 3", "Database 3 of 3"]) assert(parts.has(part), "the running page did not say " + part + ", only " + [...parts].join("; "));
-  assert.strictEqual(await page.locator("#together-strip .segmented button").count(), 3);
+  assert.strictEqual(await page.locator("#together-strip button").count(), 4);
   const first = await page.evaluate(() => app.result.directory);
-  await page.locator("#together-strip .segmented button").nth(2).click(); await page.waitForFunction((one) => app.result.directory !== one, first);
+  await page.locator("#together-strip button").nth(2).click(); await page.waitForFunction((one) => app.result.directory !== one, first);
   assert.strictEqual(await page.locator('#together-strip [aria-pressed="true"]').count(), 1); assert.strictEqual(await page.locator("#rows tr").count(), 2);
   await notice("Result"); await page.waitForTimeout(300); await shot("window-together");
-  await page.click("#open-together"); await page.waitForTimeout(300);
+  await page.click("#open-pdf"); await page.waitForTimeout(300);
+  await page.click("#all-together"); await page.waitForSelector(".page:first-child svg"); assert(/Consolidated report/.test(await page.locator(".page").first().innerText())); await notice("Joined report");
+  assert.strictEqual(await page.locator("#together-strip [aria-pressed=true]").innerText(), "All 3 side by side"); await shot("window-report-together");
+  await page.click("#open-pdf"); await page.waitForTimeout(300); await page.click("#read-result"); await page.waitForSelector("#rows");
   await page.evaluate(async () => { for (const entry of app.state.databases.filter((one) => one.kind !== "demo")) app.state.databases = (await call("database-forget", { path: entry.path })).databases; app.form.slots = [app.state.databases[0].path, null, null, null]; });
   fs.rmSync(copies, { recursive: true, force: true });
 
@@ -253,7 +256,21 @@ const [address, shots] = process.argv.slice(2);
   await Promise.all([page.waitForResponse((reply) => reply.url().endsWith("/api/consolidated-open")), page.click("#print-consolidated")]);
   await page.keyboard.press("Escape");
   await page.locator(".history .row").first().click();
-  await page.click("#open-pdf"); await page.waitForTimeout(300); await page.click("#print-pdf");
+  await page.click("#open-pdf"); await page.waitForTimeout(300);
+  // The report inside the window: the pages of the PDF, larger and smaller, dark and white.
+  await page.click("#read-report"); await page.waitForSelector(".page svg"); await notice("Report");
+  await page.waitForSelector(".page:first-child svg");
+  const paper = () => page.locator(".page").first(), pageWidth = async () => (await paper().boundingBox()).width, colour = () => page.locator(".page svg path").first().getAttribute("fill");
+  for (const words of ["Run report", "Not a diagnosis"]) assert((await paper().innerText()).includes(words), "the report lacks " + words);
+  assert(/^Page 1 of \d+$/.test(await page.locator("#page-at").innerText()));
+  const barAt = (await page.locator(".result-bar").boundingBox()).y, fitted = await pageWidth(); await page.click("#zoom-in"); assert(await pageWidth() > fitted); await page.click("#zoom-in"); await page.click("#zoom-in");
+  await page.evaluate(() => { $("content").scrollTop = 500; });
+  assert.strictEqual((await page.locator(".result-bar").boundingBox()).y, barAt, "the bar moved");
+  await page.click("#zoom-out"); await page.click("#zoom-fit"); assert(Math.abs(await pageWidth() - fitted) < 2, "the page does not fit again");
+  const dark = await colour(); await page.click("#paper-white"); await page.waitForFunction((was) => { const first = document.querySelector(".page svg path"); return first && first.getAttribute("fill") !== was; }, dark);
+  assert.strictEqual(await colour(), "#ffffff"); await page.click("#paper-dark"); await page.waitForSelector(".page:first-child svg");
+  await page.evaluate(() => { $("content").scrollTop = $("content").scrollHeight; }); await page.waitForFunction(() => /^Page ([2-9]) of \1$/.test($("page-at").textContent)); await page.waitForTimeout(300); await shot("window-report");
+  await page.click("#read-result"); await page.waitForSelector(".headline"); await page.click("#print-pdf");
 
   await page.click('.nav-item:has-text("Databases")');
   await page.hover(".is-demo .explains");
