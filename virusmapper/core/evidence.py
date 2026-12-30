@@ -15,32 +15,28 @@ published method:
     potato viruses in Antioquia (Colombia)", Physiological and Molecular Plant
     Pathology 113:101604, section 2.4. doi:10.1016/j.pmpp.2021.101604
 
-No PVDP source code was used. The formulas are taken from the paper and
-implemented here independently.
+The formulas are implemented here from the paper; the code is not PVDP's. The
+three logistic coefficients are: their values, at full precision, come from
+PVDP's own `selectionOfPositives.py`, where the paper prints them rounded. PVDP
+is under the MIT licence, Copyright (c) 2020 Universidad Nacional de Colombia
+sede Medellin and Universidad CES, and is credited in ``NOTICE``.
 
-The paper underdetermines two details, which were settled on 2026-12-30 against
-the group's own `selectionOfPositives.py` (the paper names `outputTables.py`,
-a stale reference inside `PVDP.py`; the file does not exist). Both readings
-this implementation had already chosen are the ones the script uses:
+Two details that the paper leaves open were settled against the same script on
+2026-12-30, and both agree with what was already implemented here:
 
-* The cumulative sum is on a 0..100 scale, ``100 * cumsum(c) / sum(c)``. The
-  paper's ``1/N`` is a mis-transcription of ``100/N``.
+* The cumulative sum is on a 0..100 scale, ``100 * cumsum(c) / sum(c)``.
 * ``N`` is the hit count for the single virus being scored, over that species'
   own hundred-bin histogram. The dataset read total appears only in RPM.
 * The residual is ``CS_i - (i + 1)`` over a zero-based index, which is the
   paper's ``CS_i - i`` over a one-based one, so a uniform histogram gives
   exactly zero.
 
-The logistic coefficients are therefore carried at the script's full precision
-rather than the paper's rounded three figures. The script heads the column
-``Certainty``, not probability, which is the name this implementation already
-chose for its own reasons.
+The script heads the column ``Certainty``, not probability. This module calls
+it confidence.
 
-Three of PVDP's own thresholds -- ``-RPM``, ``-counts`` and ``-eveness`` -- are
-parsed by that pipeline and never applied, and ``counts`` is overwritten before
-use, so its only effective gates are probability and mean identity. The floors
-below are therefore an improvement on the published pipeline, not a
-reproduction of it, and are labelled that way wherever they are reported.
+VirusMAPPER also applies floors for reads per million, read count and evenness.
+They are this tool's own choice and not a reproduction of PVDP, so the two tools
+can call the same sample differently.
 """
 
 import math
@@ -149,8 +145,8 @@ class Thresholds:
         "min_base_phred": 20,
         "min_confidence": 50.0,
         "species_demarcation": 90.0,
-        # PVDP parses -RPM, -counts and -eveness and then never applies them.
-        # These are its documented defaults, applied for real. min_reads is
+        # The reads-per-million and evenness floors are PVDP's documented
+        # defaults. min_reads is this tool's own choice, and is
         # deliberately stricter than PVDP's `counts` default of 1: a single
         # collapsed read is not evidence, and the audit found it was being
         # reported as a detection.
@@ -227,7 +223,7 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
         ("mean_identity", round(mean_identity, 2) if mean_identity is not None else 0.0,
          thresholds["min_identity"],
          mean_identity is not None and mean_identity >= thresholds["min_identity"]),
-        # The next two are PVDP's own thresholds, which PVDP never applies.
+        # The next two use PVDP's documented defaults as floors.
         ("rpm", round(rpm, 2), thresholds["min_rpm"], rpm >= thresholds["min_rpm"]),
         ("evenness", round(evenness_value, 4), thresholds["min_evenness"],
          evenness_value >= thresholds["min_evenness"]),

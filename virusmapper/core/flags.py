@@ -45,8 +45,8 @@ VOCABULARY = {
     "db_stale": ("config", WARN, "catalogue older than the staleness window"),
     "ncbi_throttled": ("fetch", INFO, "requests delayed by the rate limiter"),
     "ncbi_retried": ("fetch", WARN, "requests retried after a transient failure"),
-    # Retired 2026-12-30: the scaling was confirmed against the group's own
-    # selectionOfPositives.py. Kept in the vocabulary so that a report written
+    # Retired 2026-12-30: the scaling was confirmed against PVDP's own
+    # script. Kept in the vocabulary so that a report written
     # by an earlier build still reads back, since the vocabulary is closed.
     "confidence_scaling_unverified": (
         "call",

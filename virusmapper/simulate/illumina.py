@@ -19,15 +19,19 @@ class FastqRecord:
 
 
 class HeaderFactory:
-    """Build HiSeq-like headers; a pair shares coordinates, R1 vs R2 differs."""
+    """Build Illumina-style headers; a pair shares coordinates, R1 vs R2 differs.
+
+    The instrument, run and flow cell are invented and say so, so that a
+    simulated read can never be taken for one from a real sequencing run.
+    """
 
     def __init__(
         self,
-        instrument: str = "MG00HS10",
-        run: str = "589",
-        flowcell: str = "C69NNACXX",
-        lane: str = "3",
-        index: str = "CTTGTA",
+        instrument: str = "VMSIM",
+        run: str = "1",
+        flowcell: str = "SIMULATED",
+        lane: str = "1",
+        index: str = "ACGTAC",
     ) -> None:
         self.instrument = instrument
         self.run = run
