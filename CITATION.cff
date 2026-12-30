@@ -6,7 +6,7 @@ message: >-
   file, and cite the article that describes the method it reimplements (the
   first entry under references).
 type: software
-title: "VirusMAPPER"
+title: "VirusMAPPER 2.0"
 abstract: >-
   VirusMAPPER screens sequencing reads for similarity to a catalogue of plant
   virus reference sequences. For each reference it reports read counts,

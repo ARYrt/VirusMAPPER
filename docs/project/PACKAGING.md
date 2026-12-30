@@ -1,4 +1,4 @@
-# VirusMAPPER — Packaging and First Use (Phase 2)
+# VirusMAPPER 2.0 — Packaging and First Use (Phase 2)
 
 > **Superseded in part, 2026-12-30.** This document was the Phase 2 plan. The
 > plan has now been built, and the implementation is the authority where the two

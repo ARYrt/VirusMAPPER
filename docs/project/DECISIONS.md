@@ -989,3 +989,27 @@ one no longer works. A person who downloads the ZIP cannot run the tests;
 moved file's history.
 
 *What would change it.* A published release whose bundles become what the README offers first.
+
+---
+
+## ADR-033 — The name is "VirusMAPPER 2.0" where it is a title, and nothing else is renamed
+**2026-12-30. Accepted.**
+
+Decided by the thesis author: this rework is called VirusMAPPER 2.0, and no link may break for it.
+
+Where the name stands as a title or a label it is "VirusMAPPER 2.0": the title of a page, the head
+and foot of a report, the title of the window. It comes from one constant,
+`virusmapper.DISPLAY_NAME`. Inside a sentence the plain name is used ("VirusMAPPER is a screening
+and triage tool"), so the scope statement and the confirmation notice are unchanged. The thesis
+version of 2020 is "VirusMAPPER" wherever a text is about it.
+
+*What is not renamed.* The repository and its address, the `virusmapper` command and package, the
+start files, every folder and file, the names of result folders and the program's data folder
+(`paths.APP_NAME`). A rename of any of these would break a link, a command that somebody has
+written down, or the place where a computer already keeps its results.
+
+*The name and the version are two things.* "2.0" in the name is the name. The version is still
+`2.0.0.dev0`, and a report writes both: "VirusMAPPER 2.0, version 2.0.0.dev0". The name does not
+follow the version by itself; a test fails if the first number of the two ever differs.
+
+*What guards it.* `tests/test_name.py`.

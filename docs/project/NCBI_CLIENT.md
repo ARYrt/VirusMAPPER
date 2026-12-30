@@ -1,4 +1,4 @@
-# VirusMAPPER — NCBI Client and Database Build (Phase 2)
+# VirusMAPPER 2.0 — NCBI Client and Database Build (Phase 2)
 
 **Status:** draft for review. **Date:** 2026-12-30. **Branch:** `dev`.
 Design only. No client has been written, no database has been built, and no NCBI request has been
