@@ -313,7 +313,7 @@ const [address, shots] = process.argv.slice(2);
       let before = null, speeds = null, top = 0, jolt = 0;
       for (let i = 0; i < 1200; i++) {
         worker.update(1 / 60);
-        const now = worker.pan ? null : [[worker.headX, worker.headY], ...worker.hand.map((h) => [h.x, h.y]), ...worker.hand.map((h) => [h.e[0].v, h.e[1].v])];
+        const now = worker.pan && worker.pan.t > 0.05 ? null : [[worker.headX, worker.headY], ...worker.hand.map((h) => [h.x, h.y]), ...worker.hand.map((h) => [h.e[0].v, h.e[1].v])];
         const speed = now && before ? now.map((p, k) => [(p[0] - before[k][0]) * 60, (p[1] - before[k][1]) * 60]) : null;
         if (speed) speed.forEach((v, k) => { top = Math.max(top, Math.hypot(...v)); if (speeds) jolt = Math.max(jolt, Math.hypot(v[0] - speeds[k][0], v[1] - speeds[k][1])); });
         speeds = speed;

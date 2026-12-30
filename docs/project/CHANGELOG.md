@@ -13,6 +13,8 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   a jump. The drawing still says nothing about the result.
 - **"Open PDF printable version"** on the Result page opens the same report on
   white pages, which uses less ink. It is written beside the dark one.
+  One report over several results has the same button, and its white version
+  goes into the folder already made.
 - **"Start VirusMAPPER" on Windows notices when it is started from inside the
   ZIP** and says in a small window how to extract it first.
 

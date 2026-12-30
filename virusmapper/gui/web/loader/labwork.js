@@ -415,7 +415,7 @@
       p = this.pan; p.t += dt * (d ? 2.2 : 1); var u = min(1, p.t / p.T), e = function (u) { u = clamp(u, 0, 1); return u * u * u * (10 - 15 * u + 6 * u * u); };
       xNow = mix(p.b, p.h, e(u * 1.06)); this.cam = mix(p.c, p.X, e(u * 1.06 - .06)); dir = u < .8 ? p.dir : 0; go = u > .84;
       if (u >= 1) { this.pan = null; this.b.x = this.c.x.v = xNow; this.old && this.old.items.slice().forEach(function (i) { i.sc.kill(i); }); this.old = null; this.since = 0; if (d) this.stand(); }
-    } else if (this.leave > 0) { this.leave -= dt; if (this.leave <= 0) { this.leave = 0; H.forEach(function (h) { self.drop(h.k); }); this.setOff(); } s = this.scene; }
+    } else if (this.leave > 0) { this.leave -= dt; if (this.leave <= 0) { this.leave = 0; H.forEach(function (h) { self.drop(h.k); }); this.setOff(); xNow = b.x; } s = this.scene; }
     else go = true;
     if (s.down !== undefined) { s.down -= dt; if (s.down <= 0) { s.down = undefined; H.forEach(function (h) { self.drop(h.k); }); if (d && !this.pan) this.stand(); } }
     if (go && !d && this.leave <= 0) {
@@ -479,13 +479,16 @@
       if (h.it) { p = s.grip(h.it, h.g); h.x = p.x + h.it.sc.X + h.ox.to(0, 14, dt); h.y = p.y + h.oy.to(0, 14, dt); }
       else if (h.mode === 'hang') { // back to its side, up over the edge of the bench first
         h.u += dt; w = mix(3, 7, ss(0, .4, h.u)); h.x = b.x + h.rx.to(sh.x - b.x + sg * 7 * cos(yaw) - 3 * yaw - clamp(b.vx * .045, -14, 14), w, dt);
-        h.y = h.ry.to(sh.y + (h.u < .2 && h.low === false ? 40 : 78.5), w, dt);
+        h.y = h.ry.to(sh.y + (h.u < .8 && h.low === false ? 40 : 78.5), w, dt);
       } else if (free) { p = exp(-14 * dt); h.x += h.wx * dt * p; h.y += h.wy * dt * p; }   // it comes to rest, it does not stop dead
       p = h.at || h; h.wx = (h.x - p.x) / dt; h.wy = (h.y - p.y) / dt; h.at = V(h.x, h.y);
       if (free || h.it || h.mode === 'hang') h.$v = { x: h.wx, y: h.wy };
       // The elbow hangs from the shoulder, near the ribs, and follows the hand smoothly.
       var j = ik(sh, V(h.x, h.y), UA, FA + PALM, sg * .42 * cos(yaw) - yaw * .4, .95).j, E = h.e || (h.e = [new Ch(j.x - sh.x), new Ch(j.y - sh.y)]);
       E[0].to(j.x - sh.x, 13, dt); E[1].to(j.y - sh.y, 13, dt);
+      // The hand points along the forearm. Close to the elbow that direction means little, so it turns slowly there.
+      var fx = h.x - sh.x - E[0].v, fy = h.y - sh.y - E[1].v, ang = h.flat !== undefined && !h.it ? h.flat : atan2(fy, fx) * 57.3;
+      h.ang = h.ang === undefined ? ang : h.ang + (((ang - h.ang) % 360 + 540) % 360 - 180) * (1 - exp(-21 * dt * clamp(hypot(fx, fy) / 24, .08, 1)));
       if (h.mode === 'hang' ? h.y < 202 : false) h.low = true; else if (h.mode !== 'hang' && h.y < 203) h.low = false;
     }
     this.cart.to(this.cam, 13, dt);
@@ -524,10 +527,9 @@
       var j = V(sh.x + h.e[0].v, sh.y + h.e[1].v), e = V(h.x, h.y), rl = hypot(e.x - sh.x, e.y - sh.y), rm = (UA + FA + PALM) * 1.6; if (rl > rm) e = V(sh.x + (e.x - sh.x) / rl * rm, sh.y + (e.y - sh.y) / rl * rm);
       var l = hypot(e.x - j.x, e.y - j.y) || 1, ux = (e.x - j.x) / l, uy = (e.y - j.y) / l;
       h.miss = hypot(e.x - h.x, e.y - h.y);
-      var arm = 'M' + xy(sh.x, sh.y) + 'L' + xy(j.x, j.y) + 'L' + xy(e.x - ux * 13, e.y - uy * 13);
+      var arm = 'M' + xy(sh.x, sh.y) + 'L' + xy(j.x, j.y) + 'L' + xy(e.x - ux * min(13, l), e.y - uy * min(13, l));
       D(A.edge, arm); D(A.fill, arm); D(A.hi, arm); move(A.elbow, j.x, j.y); move(A.shoulder, sh.x, sh.y);
-      var ang = h.flat !== undefined && !h.it ? h.flat : atan2(uy, ux) * 57.3;
-      h.ang = h.ang === undefined ? ang : h.ang + (((ang - h.ang + 540) % 360) - 180) * .3; move(A.hand, e.x, e.y, h.ang);
+      move(A.hand, e.x, e.y, h.ang);
       var gap = mix(5.4, 2.6, h.shut.v); move(A.f0, 0, -gap, 0, 1, 1); move(A.f1, 0, gap, 0, 1, -1);
       var it = h.it, tp = it && it.tip !== 'n'; show(v.tips[k], tp && !it.keep);
       if (tp) { var side = it.tip === 'w' || it.tip === 'p'; move(v.tips[k], e.x, e.y + (side ? 0 : 1.5), side ? it.r : it.r * .5); }
@@ -757,7 +759,7 @@
           var b = bits[i]; yield s.go(tw, b.x, b.y - 14, 24); yield s.go(tw, b.x, b.y - 1, 20, .2, 0); yield .08; s.lay.h.insertBefore(b.e, tw.e); s.stick(b, tw, 0, -1);
           var x = bx + rnd(-6, 6), y = BK + 3 - 20 - i * 1.2; yield s.go(tw, b.x + 4, 178, 10, .32);
           yield s.go(tw, bx - 2, 146, -30, .4, 0);
-          yield s.go(tw, x, y - 1, -14, .36, 0); b.on = null; s.lay.m.appendChild(b.e);
+          yield s.go(tw, x, y - 1, -14, .36, 0); b.on = null; s.lay.m.appendChild(b.e); s.tw(b, { y: BK + 3 - 19 - i * 1.2 }, .12);
           var v = min(.9, .2 + (i + 1) * .7 / k); s.tw(lev, { v: v + .09 }, .16); s.tw(lev, { v: v + .09 }, .16); yield .07;
           yield s.go(tw, bx - 4, 146, -30, .3, 0); s.tw(lev, { v: v }, .3); s.see(bx - 2, 206); yield rnd(.1, .55); if (s.late(2.4)) break; if (i < k - 1) yield s.go(tw, 196, 172, 26, .25);
         }
