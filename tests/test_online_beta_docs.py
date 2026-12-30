@@ -60,7 +60,12 @@ class BetaDocumentTests(unittest.TestCase):
 
     def test_the_page_loads_nothing_from_elsewhere_and_has_no_inline_code(self):
         page = read("web", "index.html")
-        self.assertNotRegex(page, r'(?:src|href)="(?:https?:)?//')
+        # A link the person may follow is not a load. There is one.
+        links = re.findall(r'<a href="(https://[^"]+)" target="_blank" rel="noopener noreferrer">',
+                           page)
+        self.assertEqual(links, ["https://github.com/ARYrt/VirusMAPPER/tree/dev"])
+        self.assertIn("Run it locally", page)
+        self.assertNotRegex(re.sub(r"<a [^>]*>", "", page), r'(?:src|href)="(?:https?:)?//')
         self.assertNotRegex(page, r"<style|\sstyle=|\son[a-z]+=")
 
     def test_the_page_is_dark_only(self):
