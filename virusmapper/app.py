@@ -8,4 +8,6 @@ from virusmapper.gui import window
 
 
 def main(mode="auto", port=0):
+    """Open the optional desktop window and return its exit code."""
+
     return window.open_window(mode=mode, port=port)

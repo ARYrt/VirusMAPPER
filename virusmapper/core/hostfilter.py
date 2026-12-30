@@ -88,6 +88,8 @@ def resolve(path):
 
 
 def argv(stem, query_fasta, out_table, threads=None):
+    """Build the blastn command that searches the sequences against the host database."""
+
     command = [
         "blastn",
         "-task", "megablast",

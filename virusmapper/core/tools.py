@@ -43,6 +43,8 @@ _WINDOWS_LOADER_FAILURES = {
 
 
 class ToolError(RuntimeError):
+    """The error raised when a needed tool is missing or does not run."""
+
     pass
 
 
@@ -85,7 +87,11 @@ def execute(argv, stop=None):
 
 
 class ExternalTool:
+    """One external program: its name, its path, its version and any error."""
+
     def __init__(self, name, path=None, version=None, error=None):
+        """Store what is known about one tool."""
+
         self.name = name
         self.path = path
         self.version = version
@@ -104,6 +110,8 @@ class ExternalTool:
         return self.path is not None and self.error is None
 
     def as_record(self):
+        """Return the name, version, path and checksum of the tool as a dictionary."""
+
         record = {"name": self.name, "version": self.version, "path": self.path}
         if self.path and os.path.isfile(self.path):
             record["sha256"] = _sha256(self.path)
@@ -113,6 +121,8 @@ class ExternalTool:
 
 
 def _sha256(path):
+    """Return the SHA-256 checksum of a file, or None if it cannot be read."""
+
     digest = hashlib.sha256()
     try:
         with open(path, "rb") as handle:
@@ -214,7 +224,10 @@ _query_threading = {}
 
 
 def version_tuple(text):
-    """``blastn: 2.12.0+`` -> ``(2, 12, 0)``. ``None`` when no version can be read."""
+    """Read the three version numbers out of the text a tool prints.
+
+    ``blastn: 2.12.0+`` -> ``(2, 12, 0)``. ``None`` when no version can be read.
+    """
 
     match = re.search(r"(\d+)\.(\d+)\.(\d+)", text or "")
     return tuple(int(part) for part in match.groups()) if match else None
@@ -300,6 +313,8 @@ def threading_used(threads, by_query=True, name="blastn"):
 
 
 def find(name):
+    """Look for a tool on PATH, check that it starts, and return what was found."""
+
     path = shutil.which(name)
     if path is None:
         return ExternalTool(name, error="not found on PATH")
@@ -308,6 +323,8 @@ def find(name):
 
 
 def inspect(names=None):
+    """Find each named tool, or every known tool, and return them by name."""
+
     names = names if names is not None else (REQUIRED + OPTIONAL)
     return {name: find(name) for name in names}
 

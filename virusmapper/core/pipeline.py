@@ -34,7 +34,11 @@ from virusmapper.core.tools import RunStopped
 
 
 class RunResult:
+    """The outcome of one finished run: its id, folder, results, manifest and flags."""
+
     def __init__(self, run_id, directory, payload, manifest, flags, depth=None):
+        """Store the id, folder, results, manifest, flags and depths of one run."""
+
         self.run_id = run_id
         self.directory = directory
         self.payload = payload
@@ -46,10 +50,14 @@ class RunResult:
 
     @property
     def detected(self):
+        """Return the virus records whose call is ``detected``."""
+
         return [r for r in self.payload["viruses"] if r["call"] == "detected"]
 
 
 def _noop(_message):
+    """Do nothing with the message, for a run with no progress function."""
+
     return None
 
 
@@ -72,6 +80,8 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
     progress = progress or _noop
 
     def stage(name, fraction, **counts):
+        """Stop the run if the user asked for it, and if not report one stage event."""
+
         if stop is not None and stop():
             raise RunStopped("stopped by the user")
         if on_stage is not None:
@@ -304,7 +314,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
 
 
 def _write_pdf_report(workspace, outputs, manifest, progress):
-    """One PDF report per run, in the run's own folder.
+    """Write one PDF report per run, in the run's own folder.
 
     Written last, and from the folder's own files exactly as ``virusmapper
     report RUN --pdf`` writes it later, so the two cannot differ. The results
@@ -340,7 +350,7 @@ def _write_pdf_report(workspace, outputs, manifest, progress):
 
 
 def _host_files(stem):
-    """Name, size and checksum of the host database's sequence volumes.
+    """Return the name, size and checksum of the host database's sequence volumes.
 
     The host database decides which reads never reach the virus search, so a
     result has to be traceable to it in the same way as to the catalogue.
@@ -359,7 +369,7 @@ def _host_files(stem):
 
 
 def load_catalogue(database, progress=None):
-    """The catalogue and its BLAST stem, with a missing index built."""
+    """Return the catalogue and its BLAST stem, with a missing index built."""
 
     catalogue, stem, index_if_missing = _locate_catalogue(database)
     if index_if_missing:
@@ -409,7 +419,7 @@ def _locate_catalogue(database):
 
 
 def _reads_aligned(hits, multiplicities):
-    """Reads with at least one retained alignment, each read counted once.
+    """Count the reads with at least one retained alignment, each read counted once.
 
     A non-redundant sequence that aligned to five references is one entry
     here, and stands for as many reads as were collapsed into it. Summing the
@@ -425,7 +435,7 @@ def _reads_aligned(hits, multiplicities):
 
 
 def _reads_unaligned(total_reads, reads_host, reads_aligned):
-    """What is left of the total once host reads and aligned reads are taken.
+    """Return what is left of the total once host reads and aligned reads are taken.
 
     Never below zero: a count that cannot be negative is not written as one.
     """
@@ -434,6 +444,8 @@ def _reads_unaligned(total_reads, reads_host, reads_aligned):
 
 
 def _query_metadata(collapsed):
+    """Return the read count and the mean quality of each collapsed sequence, by name."""
+
     multiplicities = {}
     phreds = {}
     for rank, key in enumerate(collapsed.ranked(), start=1):
@@ -464,6 +476,8 @@ def _mask_in_search(blast_db, aligner):
 
 def _search(aligner, blast_db, nr_fasta, workspace, sample, threads,
             multiplicities, phreds, thresholds, flags, progress, stop=None):
+    """Run the chosen search program and return its hits and their records."""
+
     if aligner == "dc-megablast":
         table = os.path.join(workspace, sample + "_hits.tsv")
         blast.DiscontiguousMegablast(blast_db, threads=threads).run(
@@ -491,6 +505,8 @@ def _search(aligner, blast_db, nr_fasta, workspace, sample, threads,
 
 
 def _hit_record(hit, aligner):
+    """Return one hit as a dictionary, ready to be written to the hits file."""
+
     return {
         "query_id": hit.query_id,
         "query_multiplicity": hit.multiplicity,
@@ -505,6 +521,8 @@ def _hit_record(hit, aligner):
 
 
 def _score(hits, catalogue, total_reads, thresholds, flags, progress, on_scored=None):
+    """Group the hits by reference and build the record, consensus and depth of each."""
+
     missing = catalogue.reconcile(hit.reference for hit in hits)
     if missing:
         raise KeyError(
@@ -561,6 +579,8 @@ def _score(hits, catalogue, total_reads, thresholds, flags, progress, on_scored=
 
 def _write_outputs(workspace, sample, payload, records, consensus_by_reference,
                    hit_records, catalogue, manifest):
+    """Write the result files of a run and return their paths by kind."""
+
     outputs = {}
 
     summary = os.path.join(workspace, sample + "_summary.tsv")
@@ -591,6 +611,8 @@ def _write_outputs(workspace, sample, payload, records, consensus_by_reference,
 
 
 def _remove(path):
+    """Delete a file if it exists, and do not fail if it cannot be deleted."""
+
     if os.path.isfile(path):
         try:
             os.remove(path)

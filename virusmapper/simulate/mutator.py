@@ -16,6 +16,7 @@ class IdentityMutator:
         identity_percent: int,
         rng: random.Random,
     ) -> Sequence:
+        """Return a copy in which identity_percent percent of the bases are left as they were."""
         length = len(sequence)
         n_mut = round(((100 - identity_percent) * length) / 100)
         n_mut = max(0, min(n_mut, length))

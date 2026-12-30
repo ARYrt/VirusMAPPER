@@ -47,11 +47,16 @@ LINE_WIDTH = 79
 
 
 def title():
+    """Return the name of the tool with its version."""
+
     return "%s, v%s" % (DISPLAY_NAME, __version__)
 
 
 def count(number):
-    """1000000 as 1,000,000. Anything that is not a whole number is left alone."""
+    """Return a whole number as text with commas between the thousands.
+
+    1000000 as 1,000,000. Anything that is not a whole number is left alone.
+    """
 
     if isinstance(number, bool) or not isinstance(number, int):
         return str(number)
@@ -59,14 +64,20 @@ def count(number):
 
 
 def counted(number, one, many=None):
-    """``1 reference``, ``2 references``, ``1,284 records``."""
+    """Return a number with its noun, singular for one and plural for the rest.
+
+    ``1 reference``, ``2 references``, ``1,284 records``.
+    """
 
     word = one if number == 1 else (many or one + "s")
     return "%s %s" % (count(number), word)
 
 
 def duration(seconds):
-    """``0.44 s`` under a minute, then ``7 min 53 s``, then ``1 h 04 min``."""
+    """Return a number of seconds as short text for a person to read.
+
+    ``0.44 s`` under a minute, then ``7 min 53 s``, then ``1 h 04 min``.
+    """
 
     seconds = max(0.0, float(seconds))
     if seconds < 59.995:
@@ -79,7 +90,9 @@ def duration(seconds):
 
 
 def settings(pairs):
-    """Label and value in two columns. A value may be several lines.
+    """Return lines with label and value in two columns.
+
+    A value may be several lines.
 
     Only what the command is going to work on, and what the person changed:
     a wrong file is seen before the work starts, and a default is not noise.
@@ -104,6 +117,8 @@ class Story(object):
 
     def __init__(self, steps=0, stream=None, quiet=False, clock=time.time,
                  name_width=NAME_WIDTH):
+        """Set the number of steps and where to print, and start timing the command."""
+
         self.steps = steps
         self.stream = stream
         self.quiet = quiet
@@ -117,6 +132,8 @@ class Story(object):
         self._waiting = []
 
     def _write(self, text):
+        """Write text to the stream and flush it, unless the story is quiet."""
+
         if self.quiet:
             return
         stream = self.stream if self.stream is not None else sys.stderr
@@ -124,12 +141,14 @@ class Story(object):
         stream.flush()
 
     def lines(self, *lines):
+        """Write each of the given lines, with a line end after it."""
+
         self._write("".join(line + "\n" for line in lines))
 
     # -- the start -----------------------------------------------------------
 
     def start(self, pairs=(), subtitle=None):
-        """The name, one line on what the tool is, and what it will work on."""
+        """Print the name, one line on what the tool is, and what it will work on."""
 
         self.lines(title(), *([subtitle] if subtitle else []))
         rows = settings(pairs)
@@ -154,7 +173,10 @@ class Story(object):
         self._write(head)
 
     def note(self, text):
-        """A line for the reader. Inside a step it waits until the step's line is closed."""
+        """Print a line for the reader.
+
+        Inside a step it waits until the step's line is closed.
+        """
 
         if self.open:
             self._waiting.append(text)
@@ -162,6 +184,8 @@ class Story(object):
             self.lines(INDENT + text)
 
     def _close(self, result, took):
+        """End the open step line with its result and time, then print the waiting notes."""
+
         gap = LINE_WIDTH - self._head - len(result) - len(took)
         self._write("%s%s%s\n" % (result, " " * max(2, gap), took))
         self.open = False
@@ -175,7 +199,10 @@ class Story(object):
             self._close(str(result), duration(self.clock() - self._step_started))
 
     def skip(self, name, why):
-        """A step that was left out is still a line, and says why."""
+        """Print the line of a step that was left out, with the reason.
+
+        A step that was left out is still a line, and says why.
+        """
 
         self.begin(name)
         self._close("skipped (%s)" % why, "-")
@@ -183,7 +210,7 @@ class Story(object):
     # -- the end -------------------------------------------------------------
 
     def stopped(self):
-        """After an error or Ctrl+C: the open line ends, and only the error follows."""
+        """End the open line after an error or Ctrl+C, so that only the error follows."""
 
         if self.open:
             self._write("stopped\n")
@@ -195,7 +222,7 @@ class Story(object):
             self.lines("")
 
     def finish(self):
-        """The time of the whole command, then a blank line before its result."""
+        """Print the time of the whole command, then a blank line before its result."""
 
         if self.open:
             self.end()

@@ -37,7 +37,10 @@ def program_root():
 
 
 def _places():
-    """``(folder, kind)``; a folder inside another one has its own kind."""
+    """Return the folders to measure, each with the kind of file it holds.
+
+    ``(folder, kind)``; a folder inside another one has its own kind.
+    """
 
     home, program = paths.data_home(), program_root()
     places = {
@@ -101,7 +104,10 @@ def measure():
 
 
 def readable(value):
-    """``1530000`` as ``1.5 MB``."""
+    """Return a number of bytes as short text with a unit.
+
+    ``1530000`` as ``1.5 MB``.
+    """
 
     units = ("B", "KB", "MB", "GB", "TB")
     index = 0
@@ -112,6 +118,8 @@ def readable(value):
 
 
 def render(measured):
+    """Return the measured disk space as a text table, one line for each kind."""
+
     lines = ["%-38s %10s %8s" % ("", "size", "files")]
     lines += ["%-38s %10s %8d" % (entry["label"], readable(entry["bytes"]), entry["files"])
               for entry in measured["kinds"]]

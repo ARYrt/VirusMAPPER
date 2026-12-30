@@ -29,6 +29,8 @@ class Pileup:
     BASES = ("A", "C", "G", "T")
 
     def __init__(self, reference):
+        """Start empty counts for every position of one reference."""
+
         self.reference = reference
         self.length = reference.length
         self.counts = [dict.fromkeys(self.BASES, 0) for _ in range(self.length)]
@@ -77,7 +79,9 @@ class Pileup:
         return placed
 
     def consensus(self):
-        """``(sequence, tie_positions)``, one character per reference base.
+        """Return the consensus sequence and the positions where the vote was a tie.
+
+        ``(sequence, tie_positions)``, one character per reference base.
 
         Upper case means the call matches the reference, lower case means it
         differs, ``n`` means no coverage, and an ambiguity code means a tie.
@@ -128,6 +132,8 @@ class Pileup:
         return sum(1 for value in self.depth if value > 0) / self.length
 
     def depth_stats(self):
+        """Return depth figures for the covered positions and the number of uncovered ones."""
+
         covered = [value for value in self.depth if value > 0]
         if not covered:
             return {"mean": 0.0, "median": 0, "max": 0, "uncovered": self.length}

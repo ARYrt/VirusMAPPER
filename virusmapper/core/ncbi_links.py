@@ -38,6 +38,8 @@ _VIRUS_QUERY = "?VirusLineage_ss=Viruses,%20taxid:10239&HostLineage_ss=taxid:{ta
 
 
 def _virus_preset(preset_id, title, host, taxid):
+    """Build one preset: an NCBI Virus search for virus sequences of one host."""
+
     return {
         "id": preset_id,
         "site": NCBI_VIRUS,
@@ -171,7 +173,10 @@ def command_for(files, out, query=None, description=None):
 
 
 def _quote(value, force=False):
-    """Double quotes, which Windows and the Unix shells both take."""
+    """Put a value in double quotes where a command line needs them.
+
+    Double quotes, which Windows and the Unix shells both take.
+    """
 
     value = str(value)
     if not force and value and not any(character in value for character in " \t\"'&|<>()^%!"):

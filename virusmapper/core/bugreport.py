@@ -47,6 +47,8 @@ def without_names(text):
 
 
 def facts(error=None, detail=None, interface="command line"):
+    """Return text about the program, the system and the last error, for a bug report."""
+
     blast = tools.inspect(tools.REQUIRED).get("blastn")
     lines = [
         "%s, v%s, %s" % (DISPLAY_NAME, __version__, interface),
@@ -64,6 +66,8 @@ def facts(error=None, detail=None, interface="command line"):
 
 
 def render(doing="", happened="", **about):
+    """Return the text of a bug report, made from the template."""
+
     return TEMPLATE.format(doing=doing, happened=happened, facts=facts(**about))
 
 

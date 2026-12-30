@@ -6,7 +6,7 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class SimulationConfig:
-    """Run knobs: input FASTA, output dir, read count, identity range, seed."""
+    """The settings of one simulation: input FASTA, output dir, read count, identity range, seed."""
 
     fasta_path: Path
     out_dir: Path
@@ -18,10 +18,14 @@ class SimulationConfig:
     pool: bool = False
 
     def identities(self) -> range:
-        """Exclusive end, matching range(start_identity, end_identity)."""
+        """Return the identity percentages to simulate, as a range.
+
+        Exclusive end, matching range(start_identity, end_identity).
+        """
         return range(self.start_identity, self.end_identity)
 
     def validate(self) -> None:
+        """Raise ValueError when a setting has a value that cannot be used."""
         if self.reads_per_sequence < 1:
             raise ValueError("reads_per_sequence must be >= 1")
         if not 0 <= self.start_identity <= 100:

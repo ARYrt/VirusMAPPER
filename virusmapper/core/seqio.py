@@ -43,11 +43,15 @@ def canonical(sequence):
 
 
 def count_ambiguous(sequence):
+    """Count the bases of a sequence that are ambiguity codes, such as N or R."""
+
     return sum(1 for base in sequence.upper() if base in AMBIGUOUS)
 
 
 def is_gzipped(path):
-    """Decided per file by its magic bytes, not by the first mate's suffix.
+    """Check whether a file is compressed with gzip.
+
+    Decided per file by its magic bytes, not by the first mate's suffix.
 
     ``fastq.py`` chose gzip for both mates from file 1's extension, so a plain
     R1 with a gzipped R2 read the second file as binary and produced garbage
@@ -62,6 +66,8 @@ def is_gzipped(path):
 
 
 def open_text(path):
+    """Open a file for reading as text, whether it is gzipped or not."""
+
     if is_gzipped(path):
         return gzip.open(path, "rt", errors="replace")
     return open(path, "r", errors="replace")
@@ -130,6 +136,8 @@ def read_fasta(path):
 
 
 def phred_scores(quality, offset=33):
+    """Return the quality score of each symbol in a FASTQ quality string."""
+
     return [ord(symbol) - offset for symbol in quality]
 
 

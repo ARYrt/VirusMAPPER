@@ -149,7 +149,10 @@ def is_long(records):
 
 
 def calls_text(calls):
-    """``12 detected, 3 weak, 1 below threshold``, leaving out a call that has none."""
+    """Return how many references got each call, as short text.
+
+    ``12 detected, 3 weak, 1 below threshold``, leaving out a call that has none.
+    """
 
     words = (("detected", "detected"), ("weak", "weak"), ("below_threshold", "below threshold"))
     parts = ["%d %s" % (calls.get(key, 0), word) for key, word in words if calls.get(key)]

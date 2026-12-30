@@ -70,7 +70,10 @@ class IndexBuildError(RuntimeError):
 
 
 def locate(path):
-    """``(catalogue, directory, sequences, stem)`` for a catalogue path."""
+    """Load a catalogue and return it with its folder, sequence file and index name.
+
+    ``(catalogue, directory, sequences, stem)`` for a catalogue path.
+    """
 
     if os.path.isdir(path):
         directory = path
@@ -88,6 +91,8 @@ def locate(path):
 
 
 def exists(stem):
+    """Return True if an index file exists for this index name."""
+
     return any(os.path.isfile(stem + suffix) for suffix in INDEX_SUFFIXES)
 
 
@@ -108,6 +113,8 @@ def is_current(stem, sequences):
 
 
 def mask_record_path(stem):
+    """Return the path of the file that records the mask of an index."""
+
     return str(stem) + MASK_RECORD_SUFFIX
 
 
@@ -127,6 +134,8 @@ def read_mask(stem):
 
 
 def _mask_files(stem):
+    """Return the paths of the mask files of an index, sorted by name."""
+
     directory, base = os.path.split(str(stem))
     wanted = re.compile(re.escape(base) + _MASK_FILE)
     try:
@@ -198,6 +207,8 @@ def mask_owed(stem):
 
 
 def _run(command, program, sequences):
+    """Run a program and raise IndexBuildError if it cannot start or fails."""
+
     try:
         completed = tools.execute(command)
     except OSError as error:
@@ -294,6 +305,8 @@ def _forget_mask(stem):
 
 
 def _write_mask_record(stem, record):
+    """Write the record of the mask beside the index and return it."""
+
     record = dict({"written_by": "virusmapper db index"}, **record)
     with open(mask_record_path(stem), "w", encoding="utf-8", newline="\n") as handle:
         json.dump(record, handle, indent=2)
@@ -302,6 +315,8 @@ def _write_mask_record(stem, record):
 
 
 def _plain_command(makeblastdb, sequences, stem, title):
+    """Build the makeblastdb command for an index without a mask."""
+
     return [
         makeblastdb.path, "-in", sequences, "-dbtype", "nucl",
         "-out", stem, "-parse_seqids", "-title", title,

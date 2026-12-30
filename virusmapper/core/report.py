@@ -33,12 +33,17 @@ def sanitize_header_field(value):
 
 
 def sanitize_filename(value):
+    """Return a value as text that is safe to use in a file name."""
+
     text = re.sub(r"[^A-Za-z0-9._-]+", "_", str(value)).strip("._")
     return text or "sample"
 
 
 def write_consensus_fasta(path, records, catalogue):
-    """One record per reported reference, with a parseable header."""
+    """Write the consensus sequences to a FASTA file and return its path.
+
+    One record per reported reference, with a parseable header.
+    """
 
     with open(path, "w") as handle:
         for record in records:
@@ -79,6 +84,8 @@ SUMMARY_COLUMNS = (
 
 
 def write_summary_tsv(path, records):
+    """Write the summary table, one row for each reference, and return its path."""
+
     with open(path, "w") as handle:
         # Comment lines before the header, so a spreadsheet or `cut` still
         # works but the file cannot be read without the constraint.
@@ -111,6 +118,8 @@ def write_summary_tsv(path, records):
 
 
 def write_results_json(path, payload):
+    """Write the results as a JSON file and return its path."""
+
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=2)
         handle.write("\n")
@@ -118,7 +127,10 @@ def write_results_json(path, payload):
 
 
 def write_hits_jsonl(path, hits):
-    """One JSON object per retained alignment, per docs/project/DATA_CONTRACT.md section 2."""
+    """Write the alignments to a file, one JSON object on each line.
+
+    One JSON object per retained alignment, per docs/project/DATA_CONTRACT.md section 2.
+    """
 
     with open(path, "w", encoding="utf-8") as handle:
         for hit in hits:
@@ -127,8 +139,11 @@ def write_hits_jsonl(path, hits):
 
 
 def below_demarcation_note(record):
-    """The sentence that goes under a record whose identity is below the
-    species demarcation, or ``None``. One wording, used by every interface."""
+    """Return the note for a record below the species demarcation, or None.
+
+    The sentence that goes under a record whose identity is below the
+    species demarcation, or ``None``. One wording, used by every interface.
+    """
 
     if not record["identity"].get("below_species_demarcation"):
         return None
@@ -182,7 +197,10 @@ def host_line(run):
 
 
 def _grouped(number):
-    """2400 as 2,400, so that a long count can be read at a glance."""
+    """Return a whole number as text with commas between the thousands.
+
+    2400 as 2,400, so that a long count can be read at a glance.
+    """
 
     if isinstance(number, bool) or not isinstance(number, int):
         return str(number)
@@ -190,6 +208,8 @@ def _grouped(number):
 
 
 def _text_row(record):
+    """Return one row of the text report for a record."""
+
     identity = record["identity"]["mean_percent"]
     return "%-14s %-30s %-16s %8s %10s %7.1f%% %6s%% %5.1f" % (
         record["reference"],

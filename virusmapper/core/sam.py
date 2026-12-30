@@ -27,6 +27,8 @@ QUERY_CONSUMING = frozenset("MIS=X")
 
 
 class Alignment:
+    """One alignment of a read to a reference, as read from a SAM line."""
+
     __slots__ = (
         "query_id", "multiplicity", "mean_phred", "flag", "reference",
         "ref_start", "mapq", "cigar", "sequence",
@@ -34,6 +36,8 @@ class Alignment:
 
     def __init__(self, query_id, multiplicity, mean_phred, flag, reference,
                  ref_start, mapq, cigar, sequence):
+        """Store the fields of one SAM alignment."""
+
         self.query_id = query_id
         self.multiplicity = multiplicity
         self.mean_phred = mean_phred
@@ -46,18 +50,26 @@ class Alignment:
 
     @property
     def is_secondary(self):
+        """Return True if the flag marks this as a secondary alignment."""
+
         return bool(self.flag & FLAG_SECONDARY)
 
     @property
     def is_supplementary(self):
+        """Return True if the flag marks this as a supplementary alignment."""
+
         return bool(self.flag & FLAG_SUPPLEMENTARY)
 
     @property
     def is_unmapped(self):
+        """Return True if the flag says the read is not aligned."""
+
         return bool(self.flag & FLAG_UNMAPPED)
 
     @property
     def strand(self):
+        """Return "-" if the read aligned to the reverse strand, otherwise "+"."""
+
         return "-" if self.flag & FLAG_REVERSE else "+"
 
     @property
@@ -68,18 +80,27 @@ class Alignment:
 
     @property
     def identity_percent(self):
+        """Return None, because the percent identity is not read from a SAM line."""
+
         return None
 
     @property
     def evalue(self):
+        """Return None, because no E-value is read from a SAM line."""
+
         return None
 
     def aligned_pairs(self):
+        """Return each aligned reference position with the read base found there."""
+
         return aligned_pairs(self.cigar, self.ref_start, self.sequence)
 
 
 def parse_cigar(cigar):
-    """``[(length, operation), ...]``. ``*`` yields an empty list."""
+    """Split a CIGAR string into a list of (length, operation) pairs.
+
+    ``[(length, operation), ...]``. ``*`` yields an empty list.
+    """
 
     if not cigar or cigar == "*":
         return []
@@ -90,7 +111,10 @@ def parse_cigar(cigar):
 
 
 def reference_span(cigar):
-    """Reference bases consumed. Zero for an absent CIGAR."""
+    """Count the reference bases that a CIGAR string covers.
+
+    Reference bases consumed. Zero for an absent CIGAR.
+    """
 
     return sum(length for length, op in parse_cigar(cigar) if op in REF_CONSUMING)
 

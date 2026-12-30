@@ -11,6 +11,7 @@ DEFAULT_INSERT_WEIGHTS = (
 
 
 def _normalize(weights: tuple[float, ...]) -> tuple[float, ...]:
+    """Return the weights divided by their sum, so that they add up to 1."""
     total = sum(weights)
     if total <= 0:
         raise ValueError("weights must sum to a positive value")
@@ -25,10 +26,12 @@ class InsertSizeModel:
         lengths: tuple[int, ...] = DEFAULT_INSERT_LENGTHS,
         weights: tuple[float, ...] = DEFAULT_INSERT_WEIGHTS,
     ) -> None:
+        """Store the fragment lengths and how likely each one is."""
         if len(lengths) != len(weights):
             raise ValueError("lengths and weights must have the same size")
         self.lengths = lengths
         self.weights = _normalize(weights)
 
     def sample(self, rng: random.Random) -> int:
+        """Pick one fragment length at random, using the weights."""
         return rng.choices(self.lengths, weights=self.weights, k=1)[0]

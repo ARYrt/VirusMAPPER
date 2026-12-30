@@ -18,6 +18,8 @@ from virusmapper.core import stages
 # Taken from core.constraints, so the help text, every report and the run
 # manifest say the same thing in the same words.
 def _epilog():
+    """Return the text at the end of the help, which says what the tool is and is not."""
+
     from virusmapper.core import constraints
 
     return "\n\n".join(
@@ -35,6 +37,8 @@ EPILOG = _epilog()
 
 
 def build_parser():
+    """Build the command line parser, with every command and its options."""
+
     parser = argparse.ArgumentParser(
         prog="virusmapper",
         description="Reference-guided detection of plant viruses in sequencing reads.",
@@ -332,6 +336,8 @@ def build_parser():
 
 
 def _thresholds_from(args):
+    """Build the thresholds of a run from the command line options."""
+
     from virusmapper.core.evidence import Thresholds
 
     return Thresholds(
@@ -370,14 +376,20 @@ class _RunStory(object):
     STEPS = len(stages.STAGES)
 
     def __init__(self, story):
+        """Store the story that prints the step lines, with no host step open yet."""
+
         self.story = story
         self._host_open = False
 
     def progress(self, message):
+        """Pass on a message from the engine as a note, unless a step line already says it."""
+
         if not message.startswith(_SAID_BY_A_STEP):
             self.story.note(message[:1].upper() + message[1:])
 
     def on_stage(self, name, fraction, counts):
+        """Turn one stage event of the engine into the start or the end of a step line."""
+
         from virusmapper.core.console import count, counted
 
         story = self.story
@@ -409,7 +421,7 @@ class _RunStory(object):
 
 
 def _run_settings(args, thresholds):
-    """What the run will work on, and every setting the person changed."""
+    """Return what the run will work on, and every setting the person changed."""
 
     from virusmapper.core import paths
 
@@ -427,6 +439,8 @@ def _run_settings(args, thresholds):
 
 
 def command_run(args):
+    """Run the `run` command: search one sample against a catalogue and print the report."""
+
     from virusmapper.core import console, constraints, pipeline, report
 
     thresholds = _thresholds_from(args)
@@ -477,6 +491,8 @@ def command_run(args):
 
 
 def command_bug(_args):
+    """Print a bug report to fill in, and where to send it."""
+
     from virusmapper.core import bugreport
 
     print(bugreport.render(doing="...", happened="..."))
@@ -487,6 +503,8 @@ def command_bug(_args):
 
 
 def command_storage(args):
+    """Print how much disk space the folders of VirusMAPPER take."""
+
     from virusmapper.core import storage
 
     measured = storage.measure()
@@ -496,6 +514,8 @@ def command_storage(args):
 
 
 def command_doctor(args):
+    """Check that everything a run needs is installed and works, and print what was found."""
+
     from virusmapper.core import paths, tools
     from virusmapper.core.catalogue import Catalogue
 
@@ -582,6 +602,8 @@ def command_doctor(args):
 
 
 def command_db(args):
+    """Run the `db` subcommand that was chosen, such as build, info or verify."""
+
     from virusmapper.core.catalogue import Catalogue
 
     if args.db_command is None:
@@ -629,16 +651,22 @@ class _BuildStory(object):
     """The step lines of `db build` and `db import`, from the builder's own events."""
 
     def __init__(self, story, importing=False):
+        """Store the story that prints the step lines, and whether this is an import."""
+
         self.story = story
         self.importing = importing
 
     def progress(self, message):
+        """Pass on a message from the builder as a note, unless it says a file is being read."""
+
         # The names of the files are in the settings, and an import is read into
         # a staging file whose name means nothing to the person importing.
         if not message.startswith("reading "):
             self.story.note(message[:1].upper() + message[1:])
 
     def on_step(self, name, counts):
+        """Turn one step event of the builder into the start or the end of a step line."""
+
         from virusmapper.core.console import count, counted
 
         story = self.story
@@ -657,6 +685,8 @@ class _BuildStory(object):
             story.begin("Writing the catalogue")
 
     def written(self, metadata):
+        """Close the writing step with the number of records and bases written."""
+
         from virusmapper.core.console import count, counted
 
         self.story.end("%s, %s bases" % (
@@ -664,7 +694,7 @@ class _BuildStory(object):
 
 
 def _index_step(story, out, skip):
-    """The last step of a build: the search index, or the line that says it was left out."""
+    """Build the search index as the last step of a build, or print that it was left out."""
 
     from virusmapper.core import console, index
 
@@ -678,6 +708,8 @@ def _index_step(story, out, skip):
 
 
 def _build_catalogue(args):
+    """Run `db build`: build a catalogue from sequence files and print what was done."""
+
     from virusmapper.core import build, console
 
     for path in args.genbank:
@@ -753,6 +785,8 @@ def _report_build_notes(metadata, description, query):
 
 
 def _import_catalogue(args):
+    """Run `db import`: turn an existing database into a catalogue and print what was done."""
+
     from virusmapper.core import build, console
 
     story = console.Story(steps=3, stream=sys.stderr)
@@ -830,6 +864,8 @@ def _index_catalogue(path, force=False):
 
 
 def command_report(args):
+    """Print the report of a finished run again, or write its PDF report again."""
+
     from virusmapper.core import report
 
     if args.pdf:
@@ -869,6 +905,8 @@ def command_report(args):
 
 
 def command_consolidate(args):
+    """Write one report over several finished runs and print the names of its files."""
+
     from virusmapper.core import pdfreport
 
     written = pdfreport.write_consolidated(
@@ -893,6 +931,8 @@ _STRESS_STEPS = {
 
 
 def command_stress(args):
+    """Write a large set of synthetic reads and print how to time a run on them."""
+
     from virusmapper.core import benchmark, console
     from virusmapper.simulate import stress
 
@@ -939,6 +979,8 @@ def command_stress(args):
 
 
 def command_benchmark(args):
+    """Measure how fast this computer runs a fixed workload and print the summary."""
+
     from virusmapper.core import benchmark, console
 
     # The reads, the host database, then the three passes: five steps.
@@ -952,6 +994,8 @@ def command_benchmark(args):
     ])
 
     def progress(message):
+        """Turn one message of the benchmark into a step line or a note."""
+
         if message.startswith("writing the "):
             story.begin("Writing the reads")
         elif message.startswith("building a host database"):
@@ -982,12 +1026,16 @@ def command_benchmark(args):
 
 
 def command_gui(args):
+    """Open the optional desktop window."""
+
     from virusmapper.app import main as gui_main
 
     return gui_main(mode=args.mode, port=args.port)
 
 
 def command_simulate(args):
+    """Write test reads made from reference genomes and print the path of each file."""
+
     from virusmapper.simulate import ReadSimulator, SimulationConfig
 
     out_dir = pathlib.Path(args.out_dir)
@@ -1024,6 +1072,8 @@ HANDLERS = {
 
 
 def main(argv=None):
+    """Read the command line, run the chosen command and return its exit code."""
+
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command is None:
