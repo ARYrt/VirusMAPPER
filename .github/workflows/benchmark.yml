@@ -79,6 +79,22 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The file itself in the log, with its checksum, so that it can be copied
+      # into benchmarks/ from a place that cannot download artifacts, and the
+      # copy checked against what the machine wrote.
+      - name: Print the measurement
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, hashlib
+          for path in sorted(glob.glob("benchmark_results/*.json")):
+              data = open(path, "rb").read()
+              name = path.replace("\\", "/").split("/")[-1]
+              print("MEASUREMENT-FILE %s %s" % (name, hashlib.sha256(data).hexdigest()))
+              print(data.decode("utf-8"), end="")
+              print("MEASUREMENT-END")
+          PY
+
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark-${{ matrix.os }}
