@@ -114,6 +114,10 @@ class Catalogue:
             accession = record["accession"]
             molecule = record.get("molecule", {})
             taxonomy = record.get("taxonomy", {})
+            # Where `db build` and `db import` keep what the source record
+            # says about the specimen. Absent from a catalogue that states
+            # neither, such as the demo one.
+            specimen = record.get("specimen") or {}
             references.append(
                 Reference(
                     accession=accession,
@@ -125,6 +129,8 @@ class Catalogue:
                     genus=taxonomy.get("genus"),
                     ictv_species=taxonomy.get("ictv_species"),
                     ictv_msl=taxonomy.get("ictv_msl"),
+                    host=specimen.get("host"),
+                    country=specimen.get("country"),
                     segment=molecule.get("segment"),
                     is_demo_slice=record.get("curation", {}).get("is_demo_slice", False),
                 )

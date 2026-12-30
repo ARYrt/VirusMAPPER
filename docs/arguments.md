@@ -25,7 +25,7 @@ virusmapper run --help
 | `--r1` | your reads, or mate 1. `.gz` is fine |
 | `--r2` | mate 2, only for paired-end data |
 | `--db` | the reference catalogue. See [own-database.md](own-database.md) |
-| `--out` | where results go. Defaults to the OS data directory |
+| `--out` | where results go. Defaults to the OS data directory. Each run makes its own folder inside it, named `results-{kind}-{sample}-{database}-{date}-{time}-{id}` |
 
 And one that matters for real samples:
 
@@ -162,6 +162,10 @@ virusmapper report DIR         # re-print a finished run; --json for the raw res
 virusmapper simulate --help    # make your own test reads at a known identity
 virusmapper gui                # the optional window
 ```
+
+`DIR` for `virusmapper report` is the folder one run wrote, the one named on
+the last line of that run's output. A folder named `run_<id>` by an earlier
+build is read the same way.
 
 `virusmapper simulate` writes Illumina-like paired FASTQ from a FASTA:
 `--fasta`, `--out-dir`, `--reads`, `--identity`, `--read-length`, `--seed`

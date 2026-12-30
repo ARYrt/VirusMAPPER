@@ -170,7 +170,13 @@ a row is the reference the reads sit closest to. Whether that species is what
 is in the sample is a judgement made from `CALL`, `IDENT` and the flags
 together, which is why they are printed on the same row.
 
-In `.\my-first-run\run_<id>\`:
+Look in the folder the last line of the output names. It is inside
+`.\my-first-run\` and is called
+`results-{kind}-{sample}-{database}-{date}-{time}-{id}`, for example
+`results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3`: `TEST`
+because this is the demo catalogue (a run against any other is `RUN`), then the
+sample, the catalogue, the date and time the run started, and the start of the
+run's id. In it:
 
 | File | What it is |
 | --- | --- |

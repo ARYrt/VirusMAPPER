@@ -178,9 +178,10 @@ virusmapper run --r1 sample_R1.fastq.gz --r2 sample_R2.fastq.gz \
                 --db /path/to/my-catalogue --host-db /path/to/potato_host \
                 --out results/
 
-# re-print a finished run, or get it as JSON
-virusmapper report results/run_<id>
-virusmapper report results/run_<id> --json
+# re-print a finished run, or get it as JSON. A run's folder is named
+# results-{kind}-{sample}-{database}-{date}-{time}-{id}
+virusmapper report results/results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3
+virusmapper report results/results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3 --json
 ```
 
 Single-end data works too: give `--r1` alone. Gzip is detected per file by its
@@ -222,7 +223,7 @@ mistaken for a default one.
 ### What a run writes
 
 ```
-results/run_<id>/
+results/results-{kind}-{sample}-{database}-{date}-{time}-{id}/
   <sample>_results.json      every number behind the table, per reference
   <sample>_summary.tsv       the same table, for a spreadsheet
   <sample>_hits.tsv/.jsonl   every retained alignment
@@ -230,10 +231,20 @@ results/run_<id>/
   run_manifest.json          inputs, tool versions and checksums, every stage
 ```
 
+The folder's name says what is in it.
+`results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3` is the
+sample `demo_positive_R1` against the catalogue `virusmapper-demo`, started on
+30 December 2026 at 09:45:01 local time. `TEST` marks a run against the bundled
+demo catalogue and every other run is `RUN`; the last field is the start of the
+run's id. Hyphens separate the fields, so a hyphen inside a name is written `_`,
+as is anything else that is not a letter, a digit, `.` or `_`. A folder named
+`run_<id>` by an earlier build is still read by `virusmapper report`.
+
 `run_manifest.json` is the one to keep. It records which binary ran and its
 checksum, the catalogue's id, version, class and the checksums of its two files,
-every resolved threshold and which were overridden, per-stage read counts, and a
-checksum for every output file. It is written when a run fails as well as when
+every resolved threshold and which were overridden, per-stage read counts, the
+threads asked for and the peak memory the run took, and a checksum for every
+output file. It is written when a run fails as well as when
 it succeeds. The thesis version recorded neither the database a result came from
 nor the thresholds that produced it.
 

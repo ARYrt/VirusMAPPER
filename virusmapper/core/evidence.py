@@ -277,6 +277,14 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
             "ictv_species": reference.ictv_species,
             "ictv_msl": reference.ictv_msl,
         },
+        # What the reference's own record states about the specimen it was
+        # sequenced from. It describes the reference, never the sample that
+        # was screened, and is `None` where the record does not say.
+        "source": {
+            "host": reference.host,
+            "country": reference.country,
+            "segment": reference.segment,
+        },
         "reads": {
             "unique": pileup.alignments,
             "total": pileup.reads,
@@ -300,6 +308,12 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
         },
         "evenness": round(evenness_value, 4),
         "dispersion": round(dispersion_value, 4),
+        # The histogram the two figures above are computed from: retained
+        # alignments per hundredth of the reference, by the midpoint of each
+        # alignment. One count per alignment of a non-redundant sequence, not
+        # weighted by how many reads were collapsed into it, so the hundred
+        # values sum to `reads.unique`.
+        "position_bins": list(counts),
         "confidence_percent": confidence,
         "confidence_basis": CONFIDENCE_BASIS,
         "consensus": {

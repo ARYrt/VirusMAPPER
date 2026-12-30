@@ -8,22 +8,145 @@ import sys
 
 from virusmapper.core import constraints
 
-# 1.1 adds the `constraints` block. Additive, so a 1.0 reader still works.
-MANIFEST_VERSION = "1.1"
+# 1.1 adds the `constraints` block. 1.2 adds `results_folder` and `resources`.
+# Both are additive, so a 1.0 reader still works.
+MANIFEST_VERSION = "1.2"
+
+_MEBIBYTE = 1024.0 * 1024.0
 
 
-def _now():
-    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+def _local_now():
+    return datetime.datetime.now().astimezone()
+
+
+def _stamp(moment):
+    return moment.isoformat(timespec="seconds")
+
+
+def _megabytes(byte_count):
+    """Megabytes of 1024 x 1024 bytes to one decimal, or ``None`` for nothing."""
+
+    if not byte_count or byte_count < 0:
+        return None
+    return round(byte_count / _MEBIBYTE, 1)
+
+
+def _unix_peak_bytes(who):
+    """``ru_maxrss`` for ``who`` in bytes. Linux counts kilobytes, macOS bytes."""
+
+    import resource
+
+    peak = resource.getrusage(who).ru_maxrss
+    return peak if sys.platform == "darwin" else peak * 1024
+
+
+def _windows_counters_type():
+    """``PROCESS_MEMORY_COUNTERS``, as ``GetProcessMemoryInfo`` fills it."""
+
+    import ctypes
+    from ctypes import wintypes
+
+    class ProcessMemoryCounters(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    return ProcessMemoryCounters
+
+
+def _windows_peak_bytes():
+    """``PeakWorkingSetSize`` of this process."""
+
+    import ctypes
+    from ctypes import wintypes
+
+    counters_type = _windows_counters_type()
+    counters = counters_type()
+    counters.cb = ctypes.sizeof(counters)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    # A handle is pointer-sized. Left at the default C int, the pseudo-handle
+    # for the current process is cut to 32 bits on 64-bit Windows.
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    query = ctypes.WinDLL("psapi", use_last_error=True).GetProcessMemoryInfo
+    query.argtypes = [wintypes.HANDLE, ctypes.POINTER(counters_type), wintypes.DWORD]
+    query.restype = wintypes.BOOL
+    if not query(kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+        return None
+    return counters.PeakWorkingSetSize
+
+
+def _measured(function, *arguments):
+    """A measurement in megabytes, or ``None``. A run never fails over this."""
+
+    try:
+        return _megabytes(function(*arguments))
+    except Exception:
+        return None
+
+
+def peak_memory_mb():
+    """Peak resident memory so far, in megabytes of 1024 x 1024 bytes.
+
+    ``virusmapper`` is this process. ``search_programs`` is the largest single
+    program this process started and waited for, which in a run is blastn,
+    makeblastdb or magicblast; it is a maximum over them, not a sum. Both are
+    the highest the operating system has seen since this process started, so
+    in a window that has done several runs they are the highest of those runs
+    so far and not the last run's alone.
+
+    ``search_programs`` is exact only when it is above ``virusmapper``. A
+    program starts life as a copy of the process that started it, and Linux
+    counts that copy in the program's peak (measured: a child that does
+    nothing, started by a parent holding 300 MB, is reported at the parent's
+    size). So the figure is never lower than this process was when it started
+    the search, and when it is not above ``virusmapper`` it is an upper bound
+    on the search programs and nothing more.
+
+    Windows keeps no such figure for finished child processes, so there
+    ``search_programs`` is ``None``. Any figure that cannot be read is
+    ``None``, which means not determined; this function never raises.
+    """
+
+    figures = {"virusmapper": None, "search_programs": None}
+    try:
+        if platform.system() == "Windows":
+            figures["virusmapper"] = _measured(_windows_peak_bytes)
+        else:
+            import resource
+
+            figures["virusmapper"] = _measured(_unix_peak_bytes, resource.RUSAGE_SELF)
+            figures["search_programs"] = _measured(
+                _unix_peak_bytes, resource.RUSAGE_CHILDREN)
+    except Exception:
+        # No `resource` module, or a platform that will not say what it is.
+        # Whatever was read before the failure is kept; the rest stays None.
+        pass
+    return figures
 
 
 class RunManifest:
     def __init__(self, run_id, interface="cli", version=None):
         from virusmapper import __version__
 
+        #: When the run started, local time with its offset. The results
+        #: folder is named from this same moment, so the two cannot disagree.
+        self.started = _local_now()
         self.document = {
             "manifest_version": MANIFEST_VERSION,
             "run_id": run_id,
-            "started_at": _now(),
+            # Name, pattern, kind and the six fields of the folder this file
+            # sits in. Set by the pipeline once the folder has a name.
+            "results_folder": None,
+            "started_at": _stamp(self.started),
             "finished_at": None,
             "status": "running",
             "virusmapper": {
@@ -49,6 +172,12 @@ class RunManifest:
             },
             "outputs": [],
             "flags": [],
+            # What the run asked for and what it took. The peaks are filled
+            # in by `finish`, on a failed run as on a completed one.
+            "resources": {
+                "threads_requested": None,
+                "peak_memory_mb": {"virusmapper": None, "search_programs": None},
+            },
             "error": None,
             # The manifest is the file that gets kept, so it carries the limits
             # of what any output listed above may be taken to mean. Written on
@@ -91,8 +220,9 @@ class RunManifest:
         self.document["inputs"].append(record)
 
     def finish(self, status="completed", error=None, flags=None):
-        self.document["finished_at"] = _now()
+        self.document["finished_at"] = _stamp(_local_now())
         self.document["status"] = status
+        self.document["resources"]["peak_memory_mb"] = peak_memory_mb()
         if error is not None:
             self.document["error"] = str(error)
         if flags is not None:

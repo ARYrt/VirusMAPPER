@@ -25,6 +25,60 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   description said the rulesets were entered; they are files to be entered,
   and are not in force until they are.
 
+### Result folders, and what a run records
+
+- **A run's folder has a name a person can read.** It was `run_<12 hex>`, which
+  said nothing about what was inside. It is now
+  `results-{kind}-{sample}-{database}-{date}-{time}-{id}`, for example
+  `results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3`.
+  `kind` is `TEST` for a run against the bundled demo catalogue and `RUN` for
+  every other; `sample` is the sample name, at most 40 characters; `database`
+  is the catalogue's id, at most 30; `date` and `time` are when the run
+  started, local time; `id` is the first six characters of the run id. The run
+  id itself is unchanged, and stays whole in the manifest and the results JSON.
+- **Hyphens separate the six fields, so no field contains one.** Inside a
+  field every character that is not a letter, a digit, `.` or `_` is written
+  `_`, the hyphen included; repeats of `_` collapse; `.` and `_` are stripped
+  from both ends; a field with nothing left is `unnamed`. The result is a valid
+  name on Windows, macOS and Linux. `core/paths.py` writes the name
+  (`results_folder_name`) and reads it back (`parse_results_folder`).
+- **A run that fails still leaves a manifest, in a folder with a name.** The
+  folder is named for the catalogue, so the catalogue is now read before the
+  folder is made. When it cannot be read, the folder is `RUN` with the base
+  name of the `--db` path as its database field, the manifest written there
+  says `failed` and why, and the error is raised as before.
+- **Folders written by earlier builds are still read.** `virusmapper report`
+  looks at what a folder holds, not at what it is called, so a `run_<id>`
+  folder prints as it always did.
+- **The results JSON says what kind of run it was and where the reads went.**
+  The `run` block gains `results_folder`, `kind`, `started_at`,
+  `reads_aligned` and `reads_unaligned`. `reads_aligned` counts reads with at
+  least one retained alignment to a reference, each read once however many
+  references it aligned to; the per-reference totals count such a read once
+  per reference and so can add up to more. `reads_unaligned` is the total less
+  the reads removed as host and the reads aligned.
+- **Each per-reference record carries the histogram behind its score.**
+  `position_bins` is the hundred counts that `evenness`, `dispersion` and
+  `confidence_percent` are computed from, so the shape of the distribution can
+  be drawn or recomputed without the hits file. It sums to `reads.unique`.
+- **Each per-reference record says what the reference's own record states**, in
+  `source`: host, country and segment. These describe the specimen the
+  reference was sequenced from, not the sample that was screened. A catalogue
+  made by `db build` or `db import` already stored host and country under
+  `specimen`; they were written and never read back, and now are.
+- **Manifest version 1.2**, additive over 1.1. `results_folder` holds the name,
+  the pattern, the kind and the six fields taken apart, so a program does not
+  have to parse a name. `resources` holds the threads asked for and the peak
+  memory of VirusMAPPER and of the search programs, in megabytes, on a failed
+  run as on a completed one. A figure that cannot be read is `null` and a run
+  never fails over it. Windows gives none for the search programs. On Linux
+  the figure for the search programs is exact only when it is above
+  VirusMAPPER's own, and is an upper bound otherwise; `DATA_CONTRACT.md` §5.3
+  says why.
+- **Not changed:** the sample name, which is still the first reads file's name
+  up to its first dot, so the bundled positive sample is `demo_positive_R1`;
+  the names of the files inside the folder; and the text report.
+
 ### Change of approach — local only, inside the institution
 
 Decided by the thesis author on 30 December 2026 (ADR-024).

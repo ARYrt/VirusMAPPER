@@ -31,6 +31,12 @@ the group's own `selectionOfPositives.py`. Nothing in §4.2 is provisional any m
 `confidence_scaling_unverified` flag is retired. See §4.2 for what changed and §4.2.1 for the two
 places this tool deliberately diverges.
 
+**Revision 4 (2026-12-30): result folders, and what a run records.** A run's folder is named
+`results-{kind}-{sample}-{database}-{date}-{time}-{id}` (§5.2). The results JSON gains a
+documented `run` block (§4.4), each evidence record gains `source` and `position_bins` (§4), and
+the manifest becomes version 1.2 with `results_folder` and `resources` (§5, §5.3). Every change is
+an addition: nothing an earlier reader used has moved.
+
 ---
 
 ## 1. Reference catalogue
@@ -244,6 +250,9 @@ the "flag weak hits instead of silent drop" default from the intake form.
   "reference": "NC_001616.1",
   "taxonomy": { "name": "Potato virus Y", "genus": "Potyvirus", "family": "Potyviridae",
                 "ictv_species": "Potyvirus yituberosi", "ictv_msl": "MSL41" },
+  "source": {                        // what the REFERENCE's record states; never the sample. See 4.5
+    "host": "Solanum tuberosum", "country": "Colombia", "segment": null
+  },
   "reads": { "unique": 418, "total": 5120, "rpm": 1678.0 },
   "coverage": {
     "breadth_fraction": 0.87,        // covered positions / reference length
@@ -260,6 +269,7 @@ the "flag weak hits instead of silent drop" default from the intake form.
   "evalue": { "median": 2.6e-43, "best": 1.1e-70 },
   "evenness": 0.97,                  // Shannon index over 100 position bins / ln(100); see 4.2
   "dispersion": 6.74,                // agreement of the cumulative-sum vector with uniform; see 4.2
+  "position_bins": [3, 5, 4, 4, …],  // exactly 100 integers: the cᵢ of 4.2. Sums to reads.unique. See 4.5
   "confidence_percent": 100.0,       // empirical logistic in (E, D); see 4.2. NOT P(infection)
   "confidence_basis": "pvdp-2021-logistic",   // names the fit, so the figure is never read as a probability
   "consensus": {
@@ -394,6 +404,60 @@ that 10% of simulated reads are still detected at **68.9%** identity under dc-me
 past the point that discards divergent isolates. These are cited measurements from the paper on
 simulated data, not VirusMAPPER measurements, and are labelled as such wherever they appear.
 
+### 4.4 The `run` block of `<sample>_results.json`
+
+`<sample>_results.json` holds `run`, `catalogue` (§1.2), `thresholds` (§4.1), `viruses` (the
+records of this section), `flags` (§3), `confirmation_required`, `constraints` (§5.1) and
+`outputs`. The `run` block says which run this is and where its reads went:
+
+```jsonc
+{
+  "run_id": "a1b2c3d4e5f6",          // 12 hexadecimal characters, the same as in the manifest
+  "results_folder": "results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3",
+                                     // the name of the folder this file was written into; see 5.2
+  "kind": "TEST",                    // TEST | RUN; see 5.2
+  "started_at": "2026-12-30T09:45:01-05:00",   // the manifest's started_at, unchanged
+  "sample": "demo_positive_R1",      // the first reads file's name, up to its first dot
+  "total_reads": 4800,               // reads read from the input files
+  "collapsed_reads": 4097,           // non-redundant sequences after the collapse
+  "reads_aligned": 4800,             // reads with at least one retained alignment to a reference
+  "reads_unaligned": 0,              // total_reads − reads removed as host − reads_aligned
+  "aligner": "dc-megablast",
+  "host_subtraction": null           // null, or the manifest's host_database record (§5)
+}
+```
+
+`reads_aligned` counts **reads, not alignments**. It is the sum of the multiplicities of the
+distinct non-redundant sequences that have at least one retained alignment (§2). A sequence that
+aligned to five references is counted once, for as many reads as were collapsed into it. Summing
+`reads.total` over the evidence records counts that sequence five times, so that sum can be
+larger than `reads_aligned`, and larger than `total_reads`; `reads_aligned` cannot.
+
+`reads_unaligned` is what is left: `total_reads` less the reads removed as host
+(`host_subtraction.reads_removed`, zero when no host database was given) and less
+`reads_aligned`. It is never negative. Reads removed as host are counted in neither figure, so
+the three add up to the total. A read counted here had no retained alignment to a reference **in
+this catalogue, under the thresholds in force**. The figure says nothing about what those reads
+are.
+
+### 4.5 `source` and `position_bins`
+
+**`source` is what the reference's own record states** about the specimen it was sequenced from:
+`host`, `country` and `segment`. They are copied from the catalogue record, which keeps them as
+`specimen.host`, `specimen.country` and `molecule.segment` in a catalogue written by `db build` or
+`db import`, and in the columns of the same names in a legacy table. Each is `null` where the
+record does not say; the bundled demo catalogue states none of the three. **These describe the
+reference, not the sample.** Reads that align to a reference isolated from potato in Colombia are
+not thereby from potato or from Colombia, and no interface may present `source` as a property of
+the sample that was screened.
+
+**`position_bins` is the histogram of §4.2**: exactly 100 non-negative integers, the `cᵢ`, in
+order along the reference. Each retained alignment adds one to the bin its midpoint falls in. An
+alignment of a sequence that stands for many collapsed reads still adds one, so the hundred values
+sum to `reads.unique` and not to `reads.total`. `evenness`, `dispersion` and therefore
+`confidence_percent` are computed from exactly this list, so a reader holding the record can
+recompute all three, or draw the distribution, without the hits file.
+
 ---
 
 ## 5. `run_manifest.json`
@@ -402,8 +466,16 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
 
 ```jsonc
 {
-  "manifest_version": "1.1",                 // 1.1 added `constraints` and the catalogue class
-  "run_id": "01JGQ…",                       // ULID
+  "manifest_version": "1.2",                 // 1.1 added `constraints` and the catalogue class;
+                                             // 1.2 added `results_folder` and `resources`
+  "run_id": "a1b2c3d4e5f6",                  // 12 hexadecimal characters
+  "results_folder": {                        // the folder this file is in; see 5.2
+    "name": "results-RUN-plot_7-vm_solanaceae_co-20261230-091402-a1b2c3",
+    "pattern": "results-{kind}-{sample}-{database}-{date}-{time}-{id}",
+    "kind": "RUN",                           // TEST | RUN
+    "fields": { "kind": "RUN", "sample": "plot_7", "database": "vm_solanaceae_co",
+                "date": "20261230", "time": "091402", "id": "a1b2c3" }
+  },
   "started_at": "2026-12-30T09:14:02-05:00",
   "finished_at": "2026-12-30T09:41:55-05:00",
   "status": "completed",                     // completed | failed | cancelled
@@ -429,10 +501,18 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
   "ncbi": { "requests": 0, "cache_hits": 0, "throttle_waits_s": 0.0, "retries": [], "api_key_used": false },
   "outputs": [ { "path": "…_summary.tsv", "kind": "summary_tsv", "sha256": "sha256:…" } ],
   "flags": [],
+  "resources": {                             // what the run asked for and what it took; see 5.3
+    "threads_requested": 8,                  // the --threads value; null when none was given
+    "peak_memory_mb": { "virusmapper": 412.6, "search_programs": null }   // null: not determined
+  },
   "error": null,
   "constraints": { }                         // what the tool may and may not claim; see 5.1
 }
 ```
+
+**Version 1.2 is additive.** Every key a 1.1 manifest had is still there, with the same meaning,
+so a reader written for 1.1 or 1.0 still works. A manifest of either earlier version has no
+`results_folder` and no `resources`; a reader must treat both as optional.
 
 Nothing here is cosmetic. Pinning the tool versions, the catalogue version and checksum, the ICTV
 MSL, the resolved parameters and which of them were overridden is what makes a result
@@ -481,6 +561,91 @@ Three rules follow, and `tests/test_constraints.py` holds each of them:
 - **The wording is neutral.** The table is headed `CLOSEST REFERENCE`; a record is "reads aligned
   to", never "virus found" and never a statement about the plant.
 - **No performance figure appears anywhere**, in an output or in a document.
+
+### 5.2 The results folder
+
+Each run writes into one folder of its own, made inside the output directory (`--out`, or the
+operating system's data directory when none is given):
+
+```
+<out>/
+  results-{kind}-{sample}-{database}-{date}-{time}-{id}/
+    <sample>_results.json      the run block (4.4), the evidence records (4) and the constraints (5.1)
+    <sample>_summary.tsv       one row per reported reference
+    <sample>_hits.jsonl        one record per retained alignment (2)
+    <sample>_hits.tsv          the search program's own table (dc-megablast; <sample>.sam for magicblast)
+    <sample>_consensus.fasta   only when a reference is called detected or weak
+    run_manifest.json          this section; written on a failed run too
+```
+
+for example `results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3`. The name
+is `results` and six fields, separated by hyphens:
+
+| Field | What it is | Limit |
+| --- | --- | --- |
+| `kind` | `TEST` when the catalogue's `catalogue_class` is `demo` (§1.2); `RUN` for every other | |
+| `sample` | the sample name, as in `run.sample` | 40 characters |
+| `database` | the catalogue's `catalogue_id` | 30 characters |
+| `date` | the day the run started, local time, `YYYYMMDD` | |
+| `time` | the time the run started, local time, `HHMMSS` | |
+| `id` | the first six characters of `run_id` | |
+
+`kind` says which catalogue was searched, never what was found: a `TEST` folder is a run against
+the five bundled genomes, and holds nothing that should be read as a screening result.
+
+**Hyphens separate the fields, so no field contains one.** Inside `sample` and `database` every
+character outside `[A-Za-z0-9._]` is written `_`, the hyphen included; a run of `_` collapses to
+one; `.` and `_` are stripped from both ends; the field is cut to its limit; and a field with
+nothing left is `unnamed`. So the catalogue `vm-solanaceae-co` appears as `vm_solanaceae_co`, and a
+name always splits on `-` into exactly seven parts. The name holds no character that Windows,
+macOS or Linux refuses in a file name, never ends in a dot or a space, and is at most 107
+characters long.
+
+**The name is for people. A program reads the manifest.** `results_folder.fields` carries the six
+fields already taken apart, and `run_id`, `started_at` (with its UTC offset, which the name does
+not carry), `catalogue.catalogue_id` and `inputs` carry the full values the name abbreviates.
+`virusmapper.core.paths.parse_results_folder(name)` returns the same six fields from a name, and
+`None` for any name this pattern did not write.
+
+**When the catalogue cannot be read**, the run still gets a folder and the folder still gets a
+manifest. The catalogue is read before the folder is made, because the folder is named for it; if
+that fails, `kind` is `RUN`, `database` is taken from the base name of the `--db` path, the
+manifest written there has `status: "failed"`, the `error`, and an empty `catalogue`, and the
+error is raised to the caller as before. A run that fails after the catalogue was read is named
+for the catalogue in the ordinary way.
+
+**Folders written before this pattern** are named `run_<run_id>`. Nothing reads a folder by its
+name: `virusmapper report <folder>` looks for `*_results.json` and `run_manifest.json` inside it,
+so those folders still print as they did. `parse_results_folder` returns `None` for them.
+
+### 5.3 `resources`
+
+What the run asked for and what it took, filled when the run finishes or fails.
+
+- `threads_requested` is the value given to `--threads`, or `null` when none was given and the
+  search program ran with its own default. It is what was asked for, not what was used.
+- `peak_memory_mb.virusmapper` is the peak resident memory of the VirusMAPPER process, in
+  megabytes of 1024 × 1024 bytes, to one decimal place.
+- `peak_memory_mb.search_programs` is the same for the largest single program VirusMAPPER started
+  and waited for: `blastn`, `makeblastdb` or `magicblast`. It is a maximum over them, not a sum.
+
+Three things a reader has to know before using these figures:
+
+1. **`null` means not determined** (Conventions), never zero. A figure the operating system would
+   not give is `null`, and a run never fails over it.
+2. **Windows gives no figure for the search programs.** It keeps a peak for the running process
+   (`PeakWorkingSetSize`) and none for the children that have finished, so `search_programs` is
+   always `null` there.
+3. **On Linux, `search_programs` is exact only when it is above `virusmapper`.** A program starts
+   as a copy of the process that started it, and Linux counts that copy in the program's own
+   peak. So the figure is never lower than VirusMAPPER was when it started the search. When it is
+   not above `virusmapper`, it is an upper bound on the search programs and nothing more. This
+   was observed on Linux and has not been checked on macOS; reading the macOS figure by the same
+   rule is safe either way.
+
+Both figures are the highest since the process started. From the command line that is one run.
+In the window, which can do several runs without closing, they are the highest of the runs so
+far, not the last run's alone.
 
 ---
 

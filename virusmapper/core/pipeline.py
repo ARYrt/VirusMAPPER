@@ -13,6 +13,7 @@ import os
 import time
 
 from virusmapper.core import blast, constraints, dedup, hostfilter, paths, report, seqio
+from virusmapper.core import index as index_module
 from virusmapper.core import sam as sam_module
 from virusmapper.core.aligner import MagicBlast
 from virusmapper.core.catalogue import Catalogue
@@ -67,18 +68,46 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
 
     run_id = paths.new_run_id()
     output_root = paths.ensure_writable(output_root or paths.default_output_root())
-    workspace = paths.run_workspace(output_root, run_id)
     sample = report.sanitize_filename(seqio.sample_name(r1))
-
     manifest = RunManifest(run_id, interface=interface)
+
+    # The folder is named for the catalogue, so the catalogue is read before
+    # the folder exists. A catalogue that cannot be read still has to leave a
+    # manifest behind, so its error is held here, the folder is named from
+    # the --db path, and the error is raised inside the block that records it.
+    catalogue = blast_db = load_error = None
+    index_if_missing = False
+    try:
+        catalogue, blast_db, index_if_missing = _locate_catalogue(database)
+    except Exception as error:
+        load_error = error
+    database_name = os.path.basename(os.path.normpath(str(database)))
+    if catalogue is None:
+        kind = paths.kind_for(None)
+    else:
+        kind = paths.kind_for(catalogue.metadata.get("catalogue_class"))
+        database_name = catalogue.metadata.get("catalogue_id") or database_name
+    folder = paths.results_folder_name(kind, sample, database_name, manifest.started, run_id)
+    workspace = paths.run_workspace(output_root, folder)
+
+    manifest["results_folder"] = {
+        "name": folder,
+        "pattern": paths.FOLDER_PATTERN,
+        "kind": kind,
+        "fields": paths.parse_results_folder(folder),
+    }
+    manifest["resources"]["threads_requested"] = threads or None
     manifest["parameters"]["resolved"] = dict(thresholds.values)
     manifest["parameters"]["overridden"] = list(thresholds.overridden)
-    for index, path in enumerate(inputs):
-        manifest.add_input(path, "R%d" % (index + 1))
 
     try:
-        catalogue, blast_db = _load_catalogue(database, progress=progress)
+        for index, path in enumerate(inputs):
+            manifest.add_input(path, "R%d" % (index + 1))
+        if load_error is not None:
+            raise load_error
         manifest["catalogue"] = dict(catalogue.metadata)
+        if index_if_missing:
+            index_module.ensure(database, progress=progress)
 
         from virusmapper.core import tools
         needed = "blastn" if aligner == "dc-megablast" else "magicblast"
@@ -152,12 +181,28 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
                            inputs=len(hits), outputs=len(records))
 
         # 5. write
+        reads_aligned = _reads_aligned(hits, multiplicities)
+        reads_host = host_record["reads_removed"] if host_record else 0
         payload = {
             "run": {
                 "run_id": run_id,
+                # The folder this file was written into, and whether it holds
+                # a run against the bundled demo catalogue (TEST) or any
+                # other (RUN). The name is what a person sees; the manifest
+                # carries the same name with its fields taken apart.
+                "results_folder": folder,
+                "kind": kind,
+                "started_at": manifest["started_at"],
                 "sample": sample,
                 "total_reads": collapsed.total_reads,
                 "collapsed_reads": written,
+                # Reads with at least one retained alignment to a reference,
+                # each read counted once however many references it aligned
+                # to, and the reads left over once those and the reads
+                # removed as host are taken from the total.
+                "reads_aligned": reads_aligned,
+                "reads_unaligned": _reads_unaligned(
+                    collapsed.total_reads, reads_host, reads_aligned),
                 "aligner": aligner,
                 # None when no host database was given; otherwise what was
                 # removed, against what, and by which thresholds.
@@ -212,20 +257,19 @@ def _host_files(stem):
     return files
 
 
-def _load_catalogue(database, progress=None):
+def _locate_catalogue(database):
     """Accept a catalogue directory, a catalogue file, or a BLAST database stem.
 
-    For a catalogue (a directory, or its ``catalogue.json``) a missing BLAST
-    index is built here, so a first run needs no separate step. An index that
-    exists is used as it is.
+    Returns ``(catalogue, stem, index_if_missing)`` and writes nothing. For a
+    catalogue (a directory, or its ``catalogue.json``) the last value is true:
+    the run builds a missing BLAST index itself, so a first run needs no
+    separate step. That is done by the caller, once the run has a folder to
+    record a failure in. An index that exists is used as it is.
     """
 
-    from virusmapper.core import index
-
     if os.path.isdir(database) or database.endswith(".json"):
-        catalogue, _directory, _sequences, stem = index.locate(database)
-        index.ensure(database, progress=progress)
-        return catalogue, stem
+        catalogue, _directory, _sequences, stem = index_module.locate(database)
+        return catalogue, stem, True
 
     directory = os.path.dirname(os.path.abspath(database))
     if database.endswith(".tsv"):
@@ -241,17 +285,42 @@ def _load_catalogue(database, progress=None):
                 "to a catalogue first: virusmapper db import %s --out <directory>"
                 % (database, "no" if not stems else "more than one", database)
             )
-        return Catalogue.load(database), stems[0]
+        return Catalogue.load(database), stems[0], False
 
     # A BLAST database stem: look for the catalogue beside it.
     for candidate in ("catalogue.json", "database_viral.tsv"):
         path = os.path.join(directory, candidate)
         if os.path.isfile(path):
-            return Catalogue.load(path), database
+            return Catalogue.load(path), database, False
     raise FileNotFoundError(
         "no catalogue found next to %s (expected catalogue.json or "
         "database_viral.tsv)" % database
     )
+
+
+def _reads_aligned(hits, multiplicities):
+    """Reads with at least one retained alignment, each read counted once.
+
+    A non-redundant sequence that aligned to five references is one entry
+    here, and stands for as many reads as were collapsed into it. Summing the
+    per-reference read counts instead would count it five times.
+    """
+
+    reads = {}
+    for hit in hits:
+        if hit.query_id not in reads:
+            reads[hit.query_id] = max(
+                1, int(multiplicities.get(hit.query_id, hit.multiplicity)))
+    return sum(reads.values())
+
+
+def _reads_unaligned(total_reads, reads_host, reads_aligned):
+    """What is left of the total once host reads and aligned reads are taken.
+
+    Never below zero: a count that cannot be negative is not written as one.
+    """
+
+    return max(0, total_reads - reads_host - reads_aligned)
 
 
 def _query_metadata(collapsed):
