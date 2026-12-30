@@ -35,7 +35,7 @@ CREDITS = {
     "copyright": [
         "Copyright 2020, Biotecnologia Microbiana Research Group, "
         "Universidad Nacional de Colombia - Sede Medellín",
-        "Copyright 2026, Ary Rivillas",
+        "Copyright 2026, Ary Rivillas-Torres",
     ],
     "method": (
         "Gutiérrez P., Rivillas A., Tejada D., Giraldo S., Restrepo A., Ospina M., "

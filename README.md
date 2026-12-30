@@ -214,21 +214,13 @@ keep their names, so no link and no command changed.
 The thesis version was a single 1,640-line file with a Tkinter window, no tests,
 no CI and no command line, distributed as a Google Drive zip. A
 [Phase 1 audit](docs/project/AUDIT_REPORT.md) found several defects that changed reported
-results. All are fixed, each with a test that names it. The ones that mattered
-most:
+results. All are fixed, each with a test that names it.
 
-- Reads were collapsed against their **plain complement without reversing**, so
-  opposite-strand reads never collapsed together and every multiplicity, depth
-  and read count was wrong in a strand-dependent way.
-- A **tie in the consensus vote appended nothing**, so the call list grew shorter
-  than the genome and every base after the tie was paired with the wrong
-  reference base.
-- **Alignment gaps advanced reference and query together**, so one insertion
-  displaced everything downstream.
-- The **SAM FLAG was compared to the string `"256"`**, so every combined flag —
-  272, 2048, 2304 — entered the pileup.
-- Detection rested on a **bare 10% breadth gate** with no depth, read, identity
-  or E-value floor.
+The thesis version miscounted reads, skipped bases, shifted the alignment out of
+step, let mixed flags slip through, and called findings on evidence that was too
+thin. In short, its author did not know how to program yet. The exact faults,
+one by one, are in the audit and in the
+[change log](docs/project/CHANGELOG.md).
 
 Since then the engine has been checked against a known answer, which it never
 had been: reads simulated from five complete genomes at a known 95% identity
