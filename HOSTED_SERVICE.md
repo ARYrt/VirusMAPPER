@@ -305,6 +305,127 @@ that got attached along the way — in that order of cost. Terminating the
 instance alone does not stop the EBS and snapshot charges, which is the usual
 way a shut-down project keeps billing.
 
+## 5b. Would another AWS service do this better?
+
+Short answer: **probably yes. Pay per job instead of keeping a machine.** This
+section compares the design above with two alternatives, in plain terms, and
+recommends one. It changes how the job is run. It changes nothing about the
+precondition at the top of this annex, the retention rule or the caps.
+
+### The three ways to run one sample
+
+**A. A machine that is switched off until needed** — the design in section 4.
+You own a small server. It is off, a sample arrives, it boots, runs, and
+switches itself off. You pay for its disk every hour of the month, on or off.
+
+**B. A job that exists only while it runs** — AWS Batch on Fargate. There is no
+server of yours at all. The tool and the reference database are packed into one
+container image, kept in AWS's image store (ECR). When a sample arrives, a small
+function asks Batch to run that image once; AWS finds a machine, runs it,
+bills by the second, and the machine is gone when the program exits. Batch
+itself is free. You pay for the seconds of CPU and memory, and a few cents to
+store the image.
+
+**C. A function only** — AWS Lambda running the whole search. The simplest
+thing there is: no queue, no machine, no container service. But a function has
+a hard time limit, and at that limit AWS kills it.
+
+### Side by side
+
+At the light use assumed in section 5: 30 samples a month, about 15 minutes of
+billed time each, four CPU cores and 8 GB of memory, us-east-1.
+
+| | A. Stop-and-start machine | B. Batch on Fargate | C. Function only |
+| --- | --- | --- | --- |
+| What you keep when idle | a 20 GB disk | a container image | a container image |
+| **Cost when nothing runs** | **≈ $1.65/month** | **≈ $0.10/month** | **≈ $0.10/month** |
+| Compute for 30 runs | $1.09 | $1.19 | $0 inside Lambda's free allowance |
+| **Total, light use** | **≈ $2.75/month** | **≈ $1.30/month** | **≈ $0.10/month** |
+| Longest a job may run | no limit | no limit; you set one | **30 minutes, then killed** |
+| Can it be left running by accident | yes — the risk section 4 guards twice | no: it ends when the program ends | no |
+| Software you must keep patched | a whole operating system image | one container image | one container image |
+| Moving parts | function, instance, self-stop, CPU alarm | function, Batch queue, job definition | function |
+
+How the Fargate figure is reached: Linux on ARM is $0.0000089944 per vCPU per
+second and $0.0000009889 per GB per second, so four cores and 8 GB cost about
+$0.158 an hour, against $0.145 for the `c7g.xlarge`. Thirty runs of 15 minutes
+are 7.5 hours: **$1.19**. A job needs a public address while it runs so that it
+can fetch its image, at $0.005 an hour: **$0.04**. The image, around half a
+gigabyte, costs $0.10 per GB-month to store: **$0.05**. S3 is as before. The
+compute is a few cents dearer than the instance. The saving is the disk, which
+is the one charge in design A that never stops.
+
+### Does a run fit inside a function?
+
+In size, yes. In time, nobody knows yet, and that is what rules it out for now.
+
+- **Size is not the problem.** A function can be a container image of up to
+  10 GB, with up to 10 GB of memory and 10 GB of scratch disk. The thesis test
+  database is 112.5 million bases, about 30 MB as a BLAST database. Even with
+  the potato host database beside it, around 180 MB, the image is a small
+  fraction of the limit.
+- **Time is the problem.** AWS's quota page gives a function's maximum run time
+  as 30 minutes (it was 15 for many years). The only timing measured for this
+  tool is on simulated test files of a few thousand reads, which finish in
+  seconds. A real sequencing library is millions of reads, and how long
+  dc-megablast takes on one, on four cores, has not been measured. A job that
+  needs 31 minutes on a function is killed and returns nothing, and it is
+  billed for the 30.
+- So a function is the cheapest option and the wrong one to commit to today.
+  If the trial shows that real samples finish in well under ten minutes, it
+  becomes the right one, and moving from B to C is small: it is the same
+  container image.
+
+### Recommendation
+
+**Run each sample as a Batch job on Fargate (option B), on ARM, four cores and
+8 GB.** One recommendation, for four reasons:
+
+1. **It cannot be left running.** The failure this annex worries about most is a
+   machine that stays on. With B there is no machine to leave on: billing stops
+   when the program exits, by construction rather than by two safety
+   mechanisms.
+2. **The idle cost falls from about $1.65 to about ten cents a month.** For a
+   service that will sit unused most days, the idle cost is most of the bill.
+3. **No time limit to guess at.** A job may take five minutes or fifty. You set
+   your own ceiling, a job timeout, and Batch stops anything that passes it.
+4. **Nothing to patch but one image.** No operating system of yours is on the
+   internet between runs, because nothing of yours is running between runs.
+
+What it asks in return: the tool and its database have to be built into a
+container image, and there are two AWS services to configure instead of one.
+That is about the same afternoon as building the machine image in section 10.
+
+**The spending limits, restated for B:**
+
+| Limit | Setting | What it stops |
+| --- | --- | --- |
+| Job timeout | 2 hours | one pathological sample |
+| Most cores in use at once | 4, which is one job at a time | a burst of uploads running in parallel; the rest wait in the queue |
+| Monthly budget with an action | $25; the action takes away the function's permission to submit jobs | a runaway month. There is no instance to stop, so the action removes the ability to start work |
+| Trial budget, alert only | $200 | the trial itself overrunning |
+| Upload size limit | section 7 | a job that is expensive before it starts |
+
+The first two action-enabled budgets in an AWS account are free; ordinary
+budgets with alerts are free. AWS still has no hard spending cap, so a budget
+action acts shortly after the spend and not before it. With one job at a time,
+the most the service could spend if it somehow ran without pause is about
+$3.80 a day, which the $25 budget catches within a week.
+
+**What changes elsewhere in this annex if B is adopted:** in section 4, the
+instance becomes a job and its two self-stop mechanisms are no longer needed;
+in section 5, the storage floor becomes the image; in section 10, items 4 and 5
+become "a function that submits a Batch job" and "a container image". The page,
+the pre-signed uploads, the one-day lifecycle rule, the retention notice and
+the 200 dollar trial are exactly as written.
+
+**What the trial should measure first**, because both remaining choices turn on
+it: how long a real sample takes. That one number says whether four cores is
+the right size and whether option C is on the table.
+
+This is still a proposal. None of it is built, and none of it is built before
+the approval at the top of this annex.
+
 ## 6. Retention: uploads and results are deleted daily
 
 An **S3 lifecycle rule** expires everything under `jobs/` and `results/` after
@@ -414,7 +535,16 @@ front-end work on a site that already exists.
 
 ## 11. Recommendation
 
-Approve the shape, and only after the data question in section 2 is settled.
+Approve the shape, and only after the data question in section 2 is settled and
+both teachers have approved (the precondition at the top).
+
+**How each job runs:** section 5b compares the stop-and-start machine below
+with two alternatives and recommends running each sample as a **Batch job on
+Fargate** instead: about $1.30 a month at light use rather than $2.75, about
+ten cents rather than $1.65 when nothing runs, and nothing that can be left
+switched on. The list below is the original machine design, kept so the two can
+be compared; everything in it except the first bullet applies to both.
+
 If it is settled yes:
 
 - `c7g.xlarge`, us-east-1, **stopped by default, started on demand**.
@@ -448,3 +578,19 @@ All figures retrieved 30 December 2026.
   [S3 pricing](https://www.nops.io/aws-s3-pricing/)
 - Public IPv4 at $0.005/hour, effective 1 February 2024:
   [AWS News Blog](https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights)
+- Fargate, Linux/ARM, us-east-1: $0.0000089944 per vCPU-second and
+  $0.0000009889 per GB-second; 20 GB of ephemeral storage included:
+  [AWS Fargate pricing](https://aws.amazon.com/fargate/pricing/)
+- AWS Batch, "There is no additional charge for AWS Batch":
+  [AWS Batch pricing](https://aws.amazon.com/batch/pricing/)
+- Lambda limits — 1,800 seconds maximum run time, 10,240 MB memory, 10,240 MB
+  of `/tmp`, 10 GB container image:
+  [Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)
+- Lambda price and free allowance — $0.0000166667 per GB-second on x86, with
+  1,000,000 requests and 400,000 GB-seconds a month free:
+  [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/)
+- ECR private storage at $0.10 per GB-month, transfer within the region free:
+  [Amazon ECR pricing](https://aws.amazon.com/ecr/pricing/)
+- Budgets — alerts free, the first two action-enabled budgets free, $0.10 a day
+  for each one after:
+  [AWS Budgets pricing](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/)

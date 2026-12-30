@@ -346,6 +346,13 @@ the answer is no.
 
 *What would change it.* The data-governance answer, either way.
 
+*Amended 2026-12-30.* `HOSTED_SERVICE.md` section 5b compares the stop-and-start instance with
+running each sample as a Batch job on Fargate and with a Lambda function alone, and recommends the
+Batch job: nothing that can be left running, and an idle cost of about ten cents a month instead of
+the price of a disk. A function alone is cheapest and is not chosen, because its run time is capped
+and the run time of a real sample has not been measured. The decision above is unchanged: proposed,
+not built, secondary to the installed tool, and gated on both supervisors (ADR-021).
+
 ---
 
 ## ADR-018 — This is a screening and triage tool, and one module says what it may claim
