@@ -29,8 +29,9 @@ from virusmapper.core.catalogue import Catalogue  # noqa: E402
 
 DEMO = os.path.join(REPO, "testdata", "catalogue")
 GENOMES = os.path.join(DEMO, "sequences.fasta")
-LEGACY_TABLE = os.path.join(REPO, "Databases", "database_viral.tsv")
-LEGACY_FASTA = os.path.join(REPO, "Databases", "viral_refseqs.fasta")
+THESIS_DEMO = os.path.join(REPO, "tests", "thesis_demo")
+LEGACY_TABLE = os.path.join(THESIS_DEMO, "Databases", "database_viral.tsv")
+LEGACY_FASTA = os.path.join(THESIS_DEMO, "Databases", "viral_refseqs.fasta")
 READS = os.path.join(REPO, "testdata", "reads")
 
 HAS_BLAST = all(tools.find(name).available for name in ("blastn", "makeblastdb"))

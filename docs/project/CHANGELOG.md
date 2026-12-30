@@ -5,6 +5,31 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### A folder that is short to look at
+
+- **The top of the folder went from 33 names to 10 in the download.** The
+  project's documents moved to `docs/project/`, the pictures to `docs/images/`
+  (the pictures of the window to `docs/images/window/`, where the README and
+  the project page both read them), and the thesis version's demonstration
+  files to `tests/thesis_demo/`. Every link and every mention was rewritten
+  with the move; `tests/test_layout.py` follows each link between the
+  documents to a file.
+- **"Download ZIP" leaves out what only a developer needs**: `tests/`,
+  `scripts/`, `benchmarks/`, `site/`, `.github/`, the two git settings files
+  and `CITATION.cff`. They are marked `export-ignore` in `.gitattributes` and
+  are still in the repository; `git clone` gets all of it. The licence and the
+  notice stay in the download.
+- **The single file `VirusMAPPER.py` at the top is removed.** It only opened
+  the window. The start files and `python -m virusmapper gui` do that. The
+  thesis version of that file is unchanged on the branch `thesis-v1.0`.
+- **The README says what each of the ten things is**, at the end of its first
+  part, and `docs/README.md` lists the guides.
+- **Web addresses of the moved documents changed.** A link from outside to,
+  for example, `blob/dev/PROPOSAL.md` now needs `blob/dev/docs/project/PROPOSAL.md`.
+- Decision records ADR-031 (long reports shown by name group, which the
+  section "Reports as pages" below describes) and ADR-032 (this layout) are
+  written.
+
 ### Open source under the MIT licence, and nothing online in the proposal
 
 - **The `LICENSE` file is added, and it is MIT.** Decided by the author on 30
@@ -30,7 +55,7 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   and does not replace the rights in the published article.
 - **Gone:** the caution picture `images/licence-caution.svg` and its narrow
   copy, the words "intended MIT, not yet granted" and "do not redistribute"
-  in the README, the proposal, the walkthroughs, `CONTRIBUTING.md` and the
+  in the README, the proposal, the walkthroughs, `docs/project/CONTRIBUTING.md` and the
   project page, and the test that failed when a `LICENSE` file appeared.
   `virusmapper.LICENCE_STATUS` and `virusmapper.LICENCE_NOTICE` keep their
   names and now say "Licence: MIT." and "Free to use, change and share. Keep
@@ -57,8 +82,8 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   `qa`; no forced push, no merge commit, and the thesis commit stays in its
   history.
 - **That is not a review and not a release, and every status line now says so.**
-  The README, the proposal, the project page, `CONTRIBUTING.md` and
-  `docs/release-gate.md` no longer say that `master` holds the thesis version or
+  The README, the proposal, the project page, `docs/project/CONTRIBUTING.md` and
+  `docs/project/release-gate.md` no longer say that `master` holds the thesis version or
   that it waits for the supervisors. They say it was put there by its author,
   that this does not mean the laboratory has reviewed or endorsed it, that no
   installer has been published and no version tagged.
@@ -102,7 +127,7 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   without `--pdf`) gives every reference its row. A name group is made from
   the names in the catalogue. It is not a species assignment, and the report
   says so where it uses one. The counting itself is unchanged, and is item 5
-  of `ROADMAP.md`. The two notes above the figure no longer print over each
+  of `docs/project/ROADMAP.md`. The two notes above the figure no longer print over each
   other, and a name is no longer written across the demarcation line.
 - **The university green marks the structure of the PDF pages.** The line
   under the page header, the line over the footer, a bar before the title and
@@ -220,7 +245,7 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   run as on a completed one. A figure that cannot be read is `null` and a run
   never fails over it. Windows gives none for the search programs. On Linux
   the figure for the search programs is exact only when it is above
-  VirusMAPPER's own, and is an upper bound otherwise; `DATA_CONTRACT.md` §5.3
+  VirusMAPPER's own, and is an upper bound otherwise; `docs/project/DATA_CONTRACT.md` §5.3
   says why.
 - **Not changed:** the sample name, which is still the first reads file's name
   up to its first dot, so the bundled positive sample is `demo_positive_R1`;
@@ -252,7 +277,7 @@ Decided by the thesis author on 30 December 2026 (ADR-024).
 - **The project's own code is intended to be MIT; no licence file yet.** The
   thesis source has declared MIT since 2020 and names the research group at
   the university as copyright holder. Whose name the licence file should
-  carry is now a question for the supervisors, in `PROPOSAL.md` and
+  carry is now a question for the supervisors, in `docs/project/PROPOSAL.md` and
   `PVDP_REVIEW_QUESTIONS.md` §1b, with what each source declares laid out as
   evidence. Until the file lands no licence is formally granted. *Superseded
   on 30 December 2026: the file was added. See "Open source under the MIT
@@ -291,7 +316,7 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   reference catalogue.
 - A hosted page was first gated on both teachers' approval and then
   **withdrawn altogether**; see "Change of approach" below.
-- Added `CONTRIBUTING.md`: co-maintenance as a rule, with what a change must
+- Added `docs/project/CONTRIBUTING.md`: co-maintenance as a rule, with what a change must
   update and what is not accepted.
 
 ### The window
@@ -459,7 +484,7 @@ from a bundle because it imported a library the bundle excluded.
   rulesets, kept as files in `.github/rulesets/`, to be entered in the
   repository's settings and not in force until they are: `master` cannot be deleted or force-pushed and accepts only a commit
   that passed all six CI jobs; nothing may update it except a deploy key; `dev`
-  and `qa` cannot be deleted or rewritten. `docs/release-gate.md` is the account.
+  and `qa` cannot be deleted or rewritten. `docs/project/release-gate.md` is the account.
 - **Fixed — the promotion workflow could not be started.** It runs only by
   hand, and GitHub starts a workflow by hand only when its file is on the
   default branch or it has run before. `master` does not hold it, so asking
@@ -711,5 +736,5 @@ from a bundle because it imported a library the bundle excluded.
   December 2026 for the licence file: it was added.*
 - No hosted version for the laboratory. The laboratory's sequence data does
   not leave the laboratory's computers.
-- No language-model or reinforcement-learning feature. See `DECISIONS.md`
+- No language-model or reinforcement-learning feature. See `docs/project/DECISIONS.md`
   ADR-007.

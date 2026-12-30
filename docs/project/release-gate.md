@@ -16,7 +16,7 @@ Three branches carry the work.
 ## 1. What GitHub enforces: three rulesets
 
 They are set under **Settings, Rules, Rulesets**. The same values are kept as
-files in [`.github/rulesets/`](../.github/rulesets/), which is where the tests
+files in [`.github/rulesets/`](../../.github/rulesets/), which is where the tests
 read them, so this page, the files and the CI jobs cannot drift apart.
 
 `master` has **two** rulesets and that is deliberate. A bypass applies to every
@@ -223,4 +223,4 @@ stops working.
    fast-forwarded onto `master` without a pull request and without bypassing
    the checks.
 
-The decision itself is ADR-015 in [`DECISIONS.md`](../DECISIONS.md).
+The decision itself is ADR-015 in [`docs/project/DECISIONS.md`](DECISIONS.md).

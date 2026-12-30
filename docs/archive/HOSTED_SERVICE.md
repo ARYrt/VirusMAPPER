@@ -10,7 +10,7 @@ in it was ever built.**
 **Why.** The laboratory's sequence data does not leave the laboratory's
 computers. That is a fixed rule of this project, and a service on a personal
 account cannot meet it however it is designed. The decision is ADR-024 in
-[`DECISIONS.md`](../../DECISIONS.md).
+[`docs/project/DECISIONS.md`](../project/DECISIONS.md).
 
 **What replaced it, and was set aside the same day.**
 [`LAB_CLOUD.md`](LAB_CLOUD.md): computing for heavy jobs that the laboratory

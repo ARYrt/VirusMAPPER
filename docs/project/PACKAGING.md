@@ -6,11 +6,11 @@
 >
 > | For | Read |
 > | --- | --- |
-> | First use on your system | [`docs/walkthrough-windows.md`](docs/walkthrough-windows.md), [`-linux`](docs/walkthrough-linux.md), [`-macos`](docs/walkthrough-macos.md) |
-> | Every option | [`docs/arguments.md`](docs/arguments.md) |
-> | Bringing your own database | [`docs/own-database.md`](docs/own-database.md) |
-> | How a bundle is built | [`packaging/`](packaging/) and `.github/workflows/release.yml` |
-> | Why it is unsigned | `DECISIONS.md` ADR-011, ADR-012 |
+> | First use on your system | [`docs/walkthrough-windows.md`](../walkthrough-windows.md), [`-linux`](../walkthrough-linux.md), [`-macos`](../walkthrough-macos.md) |
+> | Every option | [`docs/arguments.md`](../arguments.md) |
+> | Bringing your own database | [`docs/own-database.md`](../own-database.md) |
+> | How a bundle is built | [`packaging/`](../../packaging/) and `.github/workflows/release.yml` |
+> | Why it is unsigned | `docs/project/DECISIONS.md` ADR-011, ADR-012 |
 >
 > Two things changed from the plan below. BLAST+ is **bundled**, not listed as a
 > prerequisite, because it is in the public domain — which is what made "install
@@ -111,7 +111,7 @@ virusmapper report results/<run-id> --format html
 
 `virusmapper doctor` exists because of the audit: nothing today checks that `magicblast` and
 `blastn` are on `PATH`, so a missing tool surfaces as an uncaught `FileNotFoundError` from inside
-a Tk callback (`AUDIT_REPORT.md` §3.3). `doctor` resolves every external tool, prints its version
+a Tk callback (`docs/project/AUDIT_REPORT.md` §3.3). `doctor` resolves every external tool, prints its version
 and path, verifies the catalogue checksums, and exits non-zero with a plain message naming what is
 missing and how to install it.
 

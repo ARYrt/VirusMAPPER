@@ -46,7 +46,7 @@ document that the outputs can drift away from.
 
 ## Why it needed more than tidying
 
-A full audit is in [`AUDIT_REPORT.md`](AUDIT_REPORT.md). The short version is
+A full audit is in [`docs/project/AUDIT_REPORT.md`](AUDIT_REPORT.md). The short version is
 that five defects changed the numbers the tool reported, and none of them were
 visible from the interface.
 
@@ -88,9 +88,9 @@ All of it on `master` and `dev`, with the thesis version kept unchanged on the
 branch `thesis-v1.0`.
 
 **The command line is now the interface.** `virusmapper run`, with every
-threshold as a documented argument. The window still opens with
-`python VirusMAPPER.py`, but it is now a front end over the same engine, running
-on a real worker thread. The engine imports no UI toolkit at all, which is what
+threshold as a documented argument. The window opens with the start files at
+the top of the folder, or with `python -m virusmapper gui`, and it is now a
+front end over the same engine. The engine imports no UI toolkit at all, which is what
 makes it testable.
 
 **The defects above are fixed**, each with a test that names it. Ties resolve to
@@ -231,7 +231,7 @@ added on 30 December 2026, on its author's decision, and the `NOTICE` file
 beside it says which parts are the project's own, which are reimplemented from
 your paper, and that nothing is taken from the pipeline. The one question
 about the licence file is in "What is being asked" below. The questions about
-PVDP are in [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
+PVDP are in [`PVDP_REVIEW_QUESTIONS.md`](../../PVDP_REVIEW_QUESTIONS.md).
 
 **Nothing online.** The tool is installed and run on the laboratory's own
 computers, and the laboratory's sequence data does not leave the laboratory's
@@ -246,7 +246,7 @@ queries under a request budget — is better solved by a throttled client with a
 cache, because a rebuild of the reference database must produce the same
 database from the same queries, and a learned policy would make that
 irreproducible. The reasoning is recorded as ADR-007 in
-[`DECISIONS.md`](DECISIONS.md). If any language-model feature is ever added it
+[`docs/project/DECISIONS.md`](DECISIONS.md). If any language-model feature is ever added it
 will be a flag that is off by default, and it will never touch a detection call.
 
 **No claim of accuracy, sensitivity or diagnostic validity.** None has been
@@ -308,7 +308,7 @@ the dataset's reads or the hits for that reference — have been settled against
    or with both, and should the copyright line read differently?** If it
    should, the file will be corrected. Nothing taken from PVDP is included,
    and none will be without your approval; those questions are separate and
-   are in [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) §1.
+   are in [`PVDP_REVIEW_QUESTIONS.md`](../../PVDP_REVIEW_QUESTIONS.md) §1.
 3. **Settle the phytosanitary question** — which instrument the README's "health
    risk" sentence meant, the ICA regulated-pest list or the seed certification
    tolerances your paper cites. The dispersion scaling is no longer a question:
@@ -316,7 +316,7 @@ the dataset's reads or the hits for that reference — have been settled against
    implementation had already chosen from the paper turned out to be the ones
    your script uses. Details, including one erratum in the published paper and
    one observation about three thresholds PVDP parses but never applies, are in
-   [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) §3.
+   [`PVDP_REVIEW_QUESTIONS.md`](../../PVDP_REVIEW_QUESTIONS.md) §3.
 4. **Say whether there should be a release.** The code is already on `master`
    as a development version, on its author's decision; see the note at the top.
    What has not happened is a release: a tagged version with installers for the
@@ -324,9 +324,9 @@ the dataset's reads or the hits for that reference — have been settled against
    branch where the installers are built and tested on
    all three systems, and `master` as the release branch, with branch rules and
    a required reviewer on the promotion workflow so that it does not rely on
-   anyone remembering ([`docs/release-gate.md`](docs/release-gate.md)).
+   anyone remembering ([`docs/project/release-gate.md`](release-gate.md)).
 
-5. **Read the value-and-roadmap annex**, [`ROADMAP.md`](ROADMAP.md). It sets out
+5. **Read the value-and-roadmap annex**, [`docs/project/ROADMAP.md`](ROADMAP.md). It sets out
    the honest case for the tool — where it brings value, and where it is
    overstated or weak — and a ranked list of what is worth adding next. The
    short version: the value is in running offline on a lab computer, in

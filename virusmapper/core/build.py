@@ -6,7 +6,7 @@ NCBI's "Send to: File, GenBank" button gives you), plain FASTA files, or both
 at once -- told apart by content, not by extension -- and writes a catalogue
 directory that ``virusmapper run --db`` accepts:
 
-    <out>/catalogue.json    the records, per DATA_CONTRACT.md section 1
+    <out>/catalogue.json    the records, per docs/project/DATA_CONTRACT.md section 1
     <out>/sequences.fasta   the sequences, one accession per header
     <out>/sequences.n*      the BLAST index, written by `db index`
 

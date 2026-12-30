@@ -20,7 +20,7 @@ support for users bringing their own virus and host databases; a reference set r
 rather than the frozen June 2020 copy; and a report that records which database, which tool
 versions and which parameters produced each result, so a call can be audited afterwards.
 
-A Phase 1 audit of the existing code is in [`AUDIT_REPORT.md`](AUDIT_REPORT.md) on this branch. It
+A Phase 1 audit of the existing code is in [`docs/project/AUDIT_REPORT.md`](docs/project/AUDIT_REPORT.md) on this branch. It
 found several defects that change results. One of them is directly relevant to you: **VirusMAPPER
 collapses a read against its plain complement, without reversing it**, whereas PVDP — as §2.3 of
 your paper states — stores "a sequence and its reverse complement under a unique key, selected as
@@ -38,7 +38,7 @@ that approach into VirusMAPPER, with credit, and possibly its code.
 - **No PVDP code has been copied.** The source has now been read, in the Drive copies, to settle
   the two scaling questions below. Reading it changed nothing that was implemented: both readings
   VirusMAPPER had already chosen from the paper turned out to be the ones the script uses. The
-  statistics in `DATA_CONTRACT.md` §4.2 are still an independent implementation from the published
+  statistics in `docs/project/DATA_CONTRACT.md` §4.2 are still an independent implementation from the published
   formulas, now with the script's full-precision coefficients and with the paper's two
   transcription slips corrected.
 - No PVDP database has been copied or redistributed.
@@ -208,7 +208,7 @@ work is described:
 > **`-RPM`, `-counts` and `-eveness` are parsed by PVDP and never applied**, and `counts` is
 > overwritten before use. The effective gates are probability and mean identity. VirusMAPPER applies
 > all of them, which means its thresholds are an *improvement on the published pipeline, not a
-> reproduction of it*. It is labelled that way in `DATA_CONTRACT.md` §4.2.1 and in `DECISIONS.md`,
+> reproduction of it*. It is labelled that way in `docs/project/DATA_CONTRACT.md` §4.2.1 and in `docs/project/DECISIONS.md`,
 > so that nobody reads a VirusMAPPER result as reproducing a PVDP result. If you would rather this
 > were described differently, say so.
 

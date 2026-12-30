@@ -9,17 +9,21 @@ drift from the tool it describes:
 * the statements about what the tool may and may not claim, taken from
   ``virusmapper/core/constraints.py`` -- the same module every report uses;
 * the version, taken from the package;
-* the pictures: the terminal captures in ``images/`` (generated from real runs
-  by ``scripts/make_readme_images.py``), and whatever has been put in
-  ``site/media/``.
+* the pictures: the terminal captures in ``docs/images/`` (generated from real
+  runs by ``scripts/make_readme_images.py``), and whatever has been put in
+  ``docs/images/window/``.
 
-``site/media/`` is where the interface's own pictures go. Nothing there is
-required. A slot in the page shows its fallback until its file exists:
+``docs/images/window/`` is where the pictures of the window are kept, the same
+files the README shows. Nothing there is required. A slot in the page shows
+its fallback until its file exists:
 
-    site/media/teaser.gif              replaces the terminal capture in the hero
-    site/media/interface-windows.png   \\
-    site/media/interface-linux.png      > replace the "being redesigned" note
-    site/media/interface-macos.png     /
+    docs/images/window/teaser.gif              replaces the terminal capture in the hero
+    docs/images/window/interface-windows.png   \\
+    docs/images/window/interface-linux.png      > replace the "being redesigned" note
+    docs/images/window/interface-macos.png     /
+
+The published page keeps its own two short addresses, ``images/`` and
+``media/``, whatever the folders are called in the repository.
 
 Standard library only.
 """
@@ -39,7 +43,8 @@ from virusmapper.core import constraints  # noqa: E402
 
 MEDIA_TYPES = (".gif", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".mp4", ".webm")
 SITE = os.path.join(ROOT, "site")
-IMAGES = os.path.join(ROOT, "images")
+IMAGES = os.path.join(ROOT, "docs", "images")
+MEDIA = os.path.join(IMAGES, "window")
 REPOSITORY = "https://github.com/ARYrt/VirusMAPPER"
 
 SLOT = re.compile(
@@ -109,10 +114,9 @@ def fill_slots(page, media):
     return GALLERY.sub(gallery, SLOT.sub(slot, page))
 
 
-def build(out, site=SITE, images=IMAGES):
+def build(out, site=SITE, images=IMAGES, media=MEDIA):
     """Write the finished site into ``out``. Returns the list of files written."""
 
-    media = os.path.join(site, "media")
     with open(os.path.join(site, "index.html"), encoding="utf-8") as handle:
         page = handle.read()
     page = fill_slots(fill_placeholders(page), media)

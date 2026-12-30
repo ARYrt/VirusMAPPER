@@ -5,7 +5,7 @@ GitHub reads its own settings, not the files in ``.github/rulesets/``, so
 nothing here can prove the settings are right. What it can do is keep the
 written record, the workflow and the CI jobs saying the same thing, so that
 whoever enters or checks the settings is working from something true. See
-docs/release-gate.md.
+docs/project/release-gate.md.
 """
 
 import json
@@ -16,7 +16,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKFLOWS = os.path.join(REPO, ".github", "workflows")
 RULESETS = os.path.join(REPO, ".github", "rulesets")
-GATE_DOC = os.path.join(REPO, "docs", "release-gate.md")
+GATE_DOC = os.path.join(REPO, "docs", "project", "release-gate.md")
 
 GITHUB_ACTIONS_APP = 15368
 
@@ -102,7 +102,7 @@ class RulesetFileTests(unittest.TestCase):
         self.assertEqual(
             required, ci_job_names(),
             "the checks master requires and the jobs CI runs differ. Update "
-            ".github/rulesets/master-history-and-checks.json, docs/release-gate.md and the "
+            ".github/rulesets/master-history-and-checks.json, docs/project/release-gate.md and the "
             "ruleset in GitHub together, or promotions will wait on a check that never runs.")
 
     def test_a_required_check_only_counts_when_github_actions_reports_it(self):
@@ -214,7 +214,7 @@ class GateDocumentTests(unittest.TestCase):
         for message in refusals:
             self.assertTrue(
                 any(phrase in message for phrase in quoted),
-                "docs/release-gate.md section 4 has no row for: %s" % message)
+                "docs/project/release-gate.md section 4 has no row for: %s" % message)
 
     def test_the_page_says_what_has_not_been_tried(self):
         self.assertIn("has not yet run end to end", self.flat)
@@ -222,9 +222,9 @@ class GateDocumentTests(unittest.TestCase):
 
     def test_the_other_documents_point_here(self):
         readme = read(os.path.join(REPO, "README.md"))
-        decisions = read(os.path.join(REPO, "DECISIONS.md"))
-        self.assertIn("docs/release-gate.md", readme)
-        self.assertIn("docs/release-gate.md", decisions)
+        decisions = read(os.path.join(REPO, "docs/project/DECISIONS.md"))
+        self.assertIn("docs/project/release-gate.md", readme)
+        self.assertIn("docs/project/release-gate.md", decisions)
         record = decisions.split("## ADR-015", 1)[1].split("\n## ADR-", 1)[0]
         for needle in ("ruleset", "deploy key", "Amended"):
             self.assertIn(needle, record)

@@ -219,7 +219,8 @@ class DocumentedFolderTests(unittest.TestCase):
 
     WALKTHROUGHS = ("docs/walkthrough-linux.md", "docs/walkthrough-macos.md",
                     "docs/walkthrough-windows.md")
-    DOCUMENTS = ("README.md", "DATA_CONTRACT.md", "CHANGELOG.md", "docs/arguments.md") \
+    DOCUMENTS = ("README.md", "docs/project/DATA_CONTRACT.md", "docs/project/CHANGELOG.md",
+                 "docs/arguments.md") \
         + WALKTHROUGHS
     EXAMPLE = "results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3"
 
@@ -238,7 +239,8 @@ class DocumentedFolderTests(unittest.TestCase):
             paths.results_folder_name("TEST", "demo_positive_R1", "virusmapper-demo",
                                       WHEN, RUN_ID),
             self.EXAMPLE)
-        for name in ("README.md", "DATA_CONTRACT.md", "CHANGELOG.md") + self.WALKTHROUGHS:
+        for name in ("README.md", "docs/project/DATA_CONTRACT.md",
+                     "docs/project/CHANGELOG.md") + self.WALKTHROUGHS:
             self.assertIn(self.EXAMPLE, self.read(name), name)
 
     def test_every_folder_name_written_in_a_document_is_one_the_tool_could_write(self):
@@ -266,7 +268,7 @@ class DocumentedFolderTests(unittest.TestCase):
 
     def test_the_data_contract_states_the_manifest_version_in_use(self):
         self.assertIn('"manifest_version": "%s"' % manifest.MANIFEST_VERSION,
-                      self.read("DATA_CONTRACT.md"))
+                      self.read("docs/project/DATA_CONTRACT.md"))
 
 
 class ReadCountTests(unittest.TestCase):
