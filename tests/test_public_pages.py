@@ -3,12 +3,13 @@
 Notes about how the project is run are not kept in them: who is reviewing
 what, what is still to be decided and by whom, and proposals that were not
 accepted. Such notes are kept outside the repository. The decision records and
-the change log are history, keep the words they had on the day, and are not
-read here.
+the change log are read too: they say what was decided and what changed, and
+not who was waited for.
 """
 
 import glob
 import os
+import re
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,15 +19,17 @@ PAGES = sorted(
     + [os.path.relpath(path, REPO) for path in glob.glob(os.path.join(REPO, "docs", "*.md"))]
     + [os.path.join("docs", "project", name) for name in (
         "CONTRIBUTING.md", "ROADMAP.md", "release-gate.md", "DATA_CONTRACT.md",
-        "NCBI_CLIENT.md", "PACKAGING.md")]
+        "NCBI_CLIENT.md", "PACKAGING.md", "DECISIONS.md", "CHANGELOG.md")]
 )
 
-#: Words that belong to running the project, not to using the tool. Lower case.
+#: Words that belong to running the project, not to using the tool. Each is a
+#: pattern, tried on the page in lower case.
 NOT_HERE = (
-    "supervisor", "the reviewers", "still open", "their answer", "until they answer",
-    "is asked of", "asked of the", "teachers", "pablo", "mauricio",
-    "proposal.md", "lab_cloud", "hosted_service", "docs/archive",
-    "personal website", "actuallysmart", "laboratory-owned",
+    r"supervisors?\b", r"the reviewers\b", r"still open\b", r"their answer\b",
+    r"until they answer", r"\bis asked of\b", r"\basked of the\b", r"\bteachers?\b",
+    r"\bprofessors?\b", r"\bpablo\b", r"\bmauricio\b",
+    r"proposal\.md", r"lab_cloud", r"hosted_service", r"docs/archive",
+    r"personal website", r"actuallysmart", r"laboratory-owned",
 )
 
 #: Documents that were written for running the project and left the repository.
@@ -41,15 +44,16 @@ def flat(name):
 
 class PublicPageTests(unittest.TestCase):
     def test_the_list_of_pages_is_not_empty(self):
-        self.assertGreaterEqual(len(PAGES), 15)
+        self.assertGreaterEqual(len(PAGES), 17)
         for name in PAGES:
             self.assertTrue(os.path.isfile(os.path.join(REPO, name)), name)
 
     def test_no_page_carries_notes_about_how_the_project_is_run(self):
         for name in PAGES:
             text = flat(name).lower()
-            for words in NOT_HERE:
-                self.assertNotIn(words, text, "%s says %r" % (name, words))
+            for pattern in NOT_HERE:
+                found = re.search(pattern, text)
+                self.assertIsNone(found, "%s says %r" % (name, found and found.group(0)))
 
     def test_the_documents_written_for_that_are_not_in_the_repository(self):
         for _folder, folders, names in os.walk(REPO):
