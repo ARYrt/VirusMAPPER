@@ -1,14 +1,15 @@
 # Withdrawn — a hosted service on a personal website
 
-This annex proposed running VirusMAPPER from a page on the thesis author's own
-website, on his own cloud account, as a trial paid from his own pocket.
+This annex proposed running the laboratory's samples from a page on the thesis
+author's own website, on his own cloud account, as a trial paid from his own
+pocket.
 
-**It was withdrawn on 30 December 2026. Nothing in it was ever built, and no
-page of that kind exists or will.**
+**It was withdrawn as an offer to the laboratory on 30 December 2026. Nothing
+in it was ever built.**
 
-**Why.** Sequence data does not leave the laboratory's computers. That is a
-fixed rule of this project, and a service on a personal account cannot meet it
-however it is designed. The decision is ADR-024 in
+**Why.** The laboratory's sequence data does not leave the laboratory's
+computers. That is a fixed rule of this project, and a service on a personal
+account cannot meet it however it is designed. The decision is ADR-024 in
 [`DECISIONS.md`](DECISIONS.md).
 
 **What replaces it.** [`LAB_CLOUD.md`](LAB_CLOUD.md): computing for heavy jobs

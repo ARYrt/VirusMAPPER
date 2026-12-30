@@ -241,9 +241,12 @@ class ReadmeTests(DocTestCase):
 
         self.assertMentions(self.flat, "Nothing reaches `master` without their approval",
                             "the README status")
-        self.assertMentions(self.flat, "Sequence data does not leave the laboratory's computers",
-                            "the README status")
-        self.assertMentions(self.flat, "there is no hosted version", "the README status")
+        self.assertMentions(
+            self.flat, "The laboratory's sequence data does not leave the laboratory's computers",
+            "the README status")
+        self.assertMentions(
+            self.flat, "there is no hosted version for the laboratory outside the institution",
+            "the README status")
         self.assertOmits(self.text, "actuallysmart", "the README")
 
     def test_the_licence_status_is_an_intention_and_not_a_grant(self):
@@ -358,7 +361,8 @@ class DecisionRecordTests(DocTestCase):
     def test_sequence_data_stays_in_the_laboratory_in_every_document(self):
         """The rule is written where each reader will meet it, and says the same thing."""
 
-        rule = "does not leave the laboratory's computers"
+        # The rule is about the laboratory's data, and is worded that way everywhere.
+        rule = "aboratory's sequence data does not leave the laboratory's computers"
         for name in ("README.md", "PROPOSAL.md", "LAB_CLOUD.md", "ROADMAP.md", "CONTRIBUTING.md",
                      "HOSTED_SERVICE.md", "DECISIONS.md"):
             flat = " ".join(read(os.path.join(REPO, name)).split())

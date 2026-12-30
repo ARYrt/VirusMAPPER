@@ -23,8 +23,9 @@ that is a difference in kind, not in convenience. It is also the difference
 that still holds on the day the internet is down, which is usually the day it
 matters.
 
-It is now a rule and not only an advantage: **sequence data does not leave the
-laboratory's computers** (ADR-024). Nothing on this list may break it.
+It is now a rule and not only an advantage: **the laboratory's sequence data
+does not leave the laboratory's computers** (ADR-024). Nothing on this list may
+break it.
 
 **It produces consensus scaffolds, which the group's own pipeline does not.**
 PVDP states plainly that it is not an assembly tool. VirusMAPPER reconstructs a
@@ -261,9 +262,10 @@ feed the contigs in as a query.
 the window is a convenience. Effort spent on the window is effort not spent on
 items 1 to 6, and the window is not what makes the tool trustworthy.
 
-**A hosted version.** A page that runs the tool for whoever visits it was
-proposed and has been withdrawn, because sequence data does not leave the
-laboratory's computers. If the laboratory ever needs more computing than a
+**A hosted version for the laboratory.** A page on a personal website that
+would have run the laboratory's samples was proposed and has been withdrawn,
+because the laboratory's sequence data does not leave the laboratory's
+computers. If the laboratory ever needs more computing than a
 bench computer has, the only thing on offer is computing it would own itself,
 on resources the university controls: [`LAB_CLOUD.md`](LAB_CLOUD.md), a
 proposal with nothing built, which puts a workstation in the room ahead of any

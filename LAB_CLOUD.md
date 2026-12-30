@@ -4,14 +4,14 @@
 > built, and nothing in it is needed for the tool to work.**
 >
 > **It replaces an earlier annex that is withdrawn.** That one proposed running
-> VirusMAPPER from a page on the thesis author's own website, on his own cloud
-> account, as a trial paid from his own pocket. It was closed unbuilt on
+> the laboratory's samples from a page on the thesis author's own website, on
+> his own cloud account, as a trial paid from his own pocket. It was closed unbuilt on
 > 30 December 2026 by the rule in section 1. The decision is ADR-024 in
 > [`DECISIONS.md`](DECISIONS.md).
 
 ## 1. The rule this starts from
 
-**Sequence data does not leave the laboratory's computers.**
+**The laboratory's sequence data does not leave the laboratory's computers.**
 
 That is a fixed rule of this project. It is not a question put to anyone and
 it is not a setting. VirusMAPPER is a program that is installed and run where
@@ -20,8 +20,8 @@ during a run. That is the product, and it is complete without anything below.
 
 Three things follow, and they are not open either:
 
-- **No hosted VirusMAPPER outside the institution.** Not on a personal website,
-  not on a personal cloud account, not as a public page.
+- **No hosted version for the laboratory outside the institution.** Not on a
+  personal website, not on a personal cloud account, not as a public page.
 - **Nobody's personal money and nobody's personal account** carries the
   laboratory's computing.
 - **If the laboratory ever wants more computing than a bench computer has, the

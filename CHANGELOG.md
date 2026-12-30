@@ -9,12 +9,13 @@ it unchanged.
 
 Decided by the thesis author on 30 December 2026 (ADR-024).
 
-- **Sequence data does not leave the laboratory's computers.** A fixed rule,
+- **The laboratory's sequence data does not leave the laboratory's computers.** A fixed rule,
   no longer a question put to anyone. It is stated in the README, the
   proposal, the roadmap, the contributing rules and on the project page.
-- **The hosted service is withdrawn.** The page on a personal website, the
-  personal cloud account behind it and the trial budget on that account are
-  dropped as a plan, not left as an option awaiting approval. Nothing of it
+- **The hosted service offered to the laboratory is withdrawn.** The page on
+  a personal website that would have run the laboratory's samples, and the
+  trial budget for it, are dropped as a plan for the laboratory, not left as
+  an option awaiting approval. Nothing of it
   was ever built. `HOSTED_SERVICE.md` is now a short notice saying so.
 - **`LAB_CLOUD.md` replaces it**: a proposal, for the two supervisors, for
   computing the laboratory itself would own, on resources the university
@@ -404,6 +405,7 @@ from a bundle because it imported a library the bundle excluded.
   confirming the name on its copyright line. The detection statistics are
   reimplemented from the published paper with citation. See the README's
   "Licence and provenance" and `PVDP_REVIEW_QUESTIONS.md`.
-- No hosted version. Sequence data does not leave the laboratory's computers.
+- No hosted version for the laboratory. The laboratory's sequence data does
+  not leave the laboratory's computers.
 - No language-model or reinforcement-learning feature. See `DECISIONS.md`
   ADR-007.

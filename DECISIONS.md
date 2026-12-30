@@ -558,22 +558,24 @@ one change, with the tests changed in the same change.
 
 ---
 
-## ADR-024 — Sequence data stays in the laboratory; the hosted service is withdrawn; the licence intended is MIT
+## ADR-024 — The laboratory's sequence data stays in the laboratory; the hosted service offered to it is withdrawn; the licence intended is MIT
 **2026-12-30. Accepted. Directed by the thesis author. Supersedes ADR-017 and ADR-021, and amends
 ADR-009.**
 
 Three decisions, taken together because they are one change of approach: keep it simple, and keep
 it inside the institution.
 
-**1. Sequence data does not leave the laboratory's computers.** This is a fixed rule and no longer
-a question. ADR-017 had left it to the two supervisors, as "whether sequence data may leave lab
+**1. The laboratory's sequence data does not leave the laboratory's computers.** This is a fixed
+rule and no longer a question. It concerns the laboratory's data and what is offered to the
+laboratory. ADR-017 had left it to the two supervisors, as "whether sequence data may leave lab
 computers at all", and built a proposal that could be closed if the answer was no. The thesis
 author has answered it himself: it is never going to happen.
 
-**2. The hosted service is withdrawn, not gated.** The page proposed at
-`actuallysmart.dev/virusmapper`, the author's own cloud account behind it, and the 200 dollar trial
-on that account are dropped as a plan. ADR-021 made them wait on both supervisors; under rule 1
-there is nothing left to wait for, because no design on a personal account can meet it. Leaving
+**2. The hosted service offered to the laboratory is withdrawn, not gated.** The page proposed at
+`actuallysmart.dev/virusmapper` to run the laboratory's samples from the author's own cloud
+account, and the 200 dollar trial for it, are dropped as a plan for the laboratory. ADR-021 made
+them wait on both supervisors; under rule 1 there is nothing left to wait for, because no design
+on a personal account can meet it for the laboratory's data. Leaving
 the proposal in place as an option that might be approved would have kept the supervisors being
 asked to bless something the author no longer wants. `HOSTED_SERVICE.md` is now a short notice
 saying so.

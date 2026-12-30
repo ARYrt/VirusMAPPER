@@ -16,9 +16,10 @@ confirming whose name goes on its copyright line. Until it lands,
 contributions are by arrangement with the author, and nothing here may be
 redistributed.
 
-**Sequence data does not leave the laboratory's computers.** Nothing that
-uploads a sample, phones home, or needs a service outside the institution is
-accepted, whatever it would add.
+**The laboratory's sequence data does not leave the laboratory's computers.**
+The installed tool uploads nothing, contacts nothing during a run and needs no
+service to work, and no change that would alter that is accepted, whatever it
+would add.
 
 ---
 

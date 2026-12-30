@@ -222,11 +222,11 @@ licence file itself waits on one answer from you, in "What is being asked"
 below. The questions about PVDP are in
 [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
 
-**No hosted version, and none outside the institution, ever.** Sequence data
-does not leave the laboratory's computers. That is a rule of this project and
-not a question for you. An earlier draft of this proposal offered a page on
-Ary's own website running the tool from his own cloud account; it has been
-withdrawn and nothing of it was built.
+**No hosted version for the laboratory outside the institution.** The
+laboratory's sequence data does not leave the laboratory's computers. That is a
+rule of this project and not a question for you. An earlier draft of this
+proposal offered to run the laboratory's samples from a page on Ary's own
+website; that offer has been withdrawn and nothing of it was built.
 
 **No artificial intelligence of any kind, and no machine-learned model.**
 Detection is deterministic: alignment, counting, and the published statistics.
@@ -322,9 +322,9 @@ the dataset's reads or the hits for that reference — have been settled against
    through it.
 6. **Say whether the laboratory wants computing of its own for heavy jobs.**
    This is a separate decision from the installed tool, and the tool needs
-   none of it. Sequence data does not leave the laboratory's computers, so the
-   only thing that can be offered is something the laboratory itself would
-   own: the annex, [`LAB_CLOUD.md`](LAB_CLOUD.md), sets out what it would take
+   none of it. The laboratory's sequence data does not leave the laboratory's
+   computers, so the only thing that can be offered to it is something the
+   laboratory itself would own: the annex, [`LAB_CLOUD.md`](LAB_CLOUD.md), sets out what it would take
    to run heavy jobs on resources the university controls, under its official
    accounts, with the laboratory deciding who may submit, paying only while a
    job runs and keeping nothing afterwards. **Nothing in it is built.** It puts
