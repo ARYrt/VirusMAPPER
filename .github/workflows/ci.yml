@@ -66,16 +66,35 @@ jobs:
       - name: Lint
         run: python -m ruff check virusmapper tests packaging scripts
 
-      # No network: the tests use the data in the repository. On Linux they
-      # run under a virtual display so the optional window is exercised too;
-      # elsewhere the window tests run if a display exists and skip if not.
-      - name: Unit and integration tests (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a python -m pytest -q
+      # The window is a page, so its test drives it in a real browser. The
+      # version is pinned because the browser it downloads belongs to it.
+      - name: Install a browser for the window test
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          # Playwright has no build of Chromium for the newest Ubuntu runner,
+          # which carries Chrome, so the test uses that one there.
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            echo "VM_CHROMIUM=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install chromium
+          fi
 
+      # No network: the tests use the data in the repository.
       - name: Unit and integration tests
-        if: runner.os != 'Linux'
+        env:
+          VIRUSMAPPER_PAGE_TEST: "1"
+          VIRUSMAPPER_PAGE_SHOTS: ${{ runner.temp }}/window
         run: python -m pytest -q
+
+      - name: Keep the pictures of the window
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-${{ matrix.os }}-${{ matrix.python }}
+          path: ${{ runner.temp }}/window
+          if-no-files-found: ignore
+          retention-days: 14
 
       # The same commands the walkthroughs tell a new user to type, run on
       # every supported system, so a walkthrough cannot drift from the tool.
@@ -93,6 +112,16 @@ jobs:
               --r2 "testdata/reads/demo_${sample}_R2.fastq.gz" \
               --db testdata/catalogue --out "${RUNNER_TEMP}/vm"
           done
+
+      # What the README's first part asks a beginner to do, with BLAST+
+      # downloaded as it would be on a computer that has none.
+      - name: The start file for Windows
+        if: runner.os == 'Windows' && matrix.python == '3.13'
+        shell: cmd
+        run: call "Start VirusMAPPER.bat" --check --fetch
+      - name: The start file for Linux and macOS
+        if: runner.os != 'Windows' && matrix.python == '3.13'
+        run: sh start.sh --check --fetch
 
       # The bundled test files are generated. If the generator and the
       # committed bytes disagree, one of the two is stale.

@@ -12,7 +12,6 @@ open a terminal first.
 """
 
 import os
-import subprocess
 
 from virusmapper.core import tools
 from virusmapper.core.catalogue import Catalogue
@@ -77,7 +76,7 @@ def build(path, force=False):
         "-title", str(catalogue.metadata.get("catalogue_id", "virusmapper")),
     ]
     try:
-        completed = subprocess.run(command, capture_output=True, text=True, check=False)
+        completed = tools.execute(command)
     except OSError as error:
         raise IndexBuildError("makeblastdb could not be run: %s" % error) from error
     if completed.returncode != 0:

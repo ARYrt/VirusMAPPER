@@ -1,0 +1,153 @@
+"""Put the page in a window, using the best one this computer already has.
+
+1. pywebview, when installed: a native window over the system's own web view.
+2. Edge or Chrome in app mode: a plain window with no tabs or address bar.
+3. A tab in the default browser.
+
+All three show the same page. Only the first can open the system's own file
+dialog; the other two use the picker built into the page.
+"""
+
+import os
+import subprocess
+import sys
+import time
+import webbrowser
+
+from virusmapper.core import paths
+from virusmapper.gui import desktop
+from virusmapper.gui.server import Application, Server
+
+TITLE = "VirusMAPPER"
+SIZE = (1200, 820)
+MINIMUM = (900, 640)
+#: A reload says goodbye too, then comes straight back.
+GRACE_SECONDS = 6
+
+FILTERS = {
+    "reads": ("Sequencing reads (*.fastq;*.fq;*.fastq.gz;*.fq.gz;*.gz)", "All files (*.*)"),
+    "sequences": ("GenBank and FASTA files (*.gb;*.gbk;*.gbff;*.genbank;*.fasta;*.fa;*.fna)",
+                  "All files (*.*)"),
+    "database": ("Databases (*.json;*.tsv;*.nin;*.nal)", "All files (*.*)"),
+    "host": ("BLAST databases (*.nin;*.nal)", "All files (*.*)"),
+    "table": ("Tables (*.csv;*.tsv;*.txt)", "All files (*.*)"),
+}
+
+
+def _say(text):
+    # A windowed bundle on Windows has no console, and sys.stderr is None.
+    if sys.stderr is not None:
+        sys.stderr.write(text + "\n")
+        sys.stderr.flush()
+
+
+def open_window(mode="auto", port=0):
+    application = Application()
+    server = Server(application, port=port).start()
+    try:
+        if mode == "serve":
+            _say("VirusMAPPER is at %s\nPress Ctrl+C to stop it." % server.url)
+            while True:
+                time.sleep(3600)
+        if mode != "browser" and (_native(application, server.url)
+                                  or _app_mode(application, server.url)):
+            return 0
+        if mode == "window":
+            _say("No window could be opened. Try `virusmapper gui --mode browser`.")
+            return 1
+        _browser_tab(application, server.url)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        application.runner.stop()
+        _wait_for_stop(application)
+        server.shutdown()
+    return 0
+
+
+def _wait_for_stop(application, seconds=5):
+    """Give a running search time to be killed, so none outlives the window."""
+
+    deadline = time.monotonic() + seconds
+    while application.runner.busy and time.monotonic() < deadline:
+        time.sleep(0.05)
+
+
+def _native(application, url):
+    try:
+        import webview
+    except ImportError:
+        return False
+
+    try:
+        window = webview.create_window(
+            TITLE, url, width=SIZE[0], height=SIZE[1], min_size=MINIMUM,
+            background_color="#151A25", text_select=True)
+        application.dialogs = _dialogs(webview, window)
+        webview.start()
+        return True
+    except Exception as error:  # a missing system web view is not fatal
+        application.dialogs = None
+        _say("the native window is not available (%s); using a browser window" % error)
+        return False
+
+
+def _dialogs(webview, window):
+    kinds = getattr(webview, "FileDialog", None)
+    folder = kinds.FOLDER if kinds else webview.FOLDER_DIALOG
+    single = kinds.OPEN if kinds else webview.OPEN_DIALOG
+
+    def show(kind, _title):
+        if kind == "folder":
+            chosen = window.create_file_dialog(folder)
+        else:
+            chosen = window.create_file_dialog(
+                single, allow_multiple=kind == "sequences",
+                file_types=FILTERS.get(kind, ("All files (*.*)",)))
+        if not chosen:
+            return []
+        return [chosen] if isinstance(chosen, str) else list(chosen)
+
+    return show
+
+
+def _app_mode(application, url):
+    browser = desktop.app_browser()
+    if browser is None:
+        return False
+    # Its own profile, so the process lives exactly as long as the window and
+    # the user's own tabs and extensions are left out of it.
+    profile = os.path.join(paths.data_home(), "window")
+    started = time.monotonic()
+    try:
+        status = subprocess.call(
+            [browser, "--app=" + url, "--user-data-dir=" + profile, "--no-first-run",
+             "--no-default-browser-check", "--disable-background-networking",
+             "--disable-component-update", "--disable-sync", "--force-dark-mode",
+             "--window-size=%d,%d" % SIZE],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return False
+    if time.monotonic() - started > 3:
+        return True
+    if status != 0:
+        return False
+    # It handed the page to a window that was already open, and left.
+    _until_the_page_leaves(application)
+    return True
+
+
+def _browser_tab(application, url):
+    _say("VirusMAPPER is open in your browser. Close the tab to quit, or press Ctrl+C.\n"
+         "If nothing opened, go to %s" % url)
+    webbrowser.open(url)
+    _until_the_page_leaves(application)
+
+
+def _until_the_page_leaves(application):
+    while True:
+        time.sleep(0.5)
+        left = application.left_at
+        if (left is not None and not application.runner.busy
+                and time.monotonic() - left > GRACE_SECONDS):
+            return

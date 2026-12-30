@@ -1,7 +1,7 @@
 """The native interface.
 
 ``virusmapper run`` is the reference way to use this tool. The desktop window
-in ``virusmapper.ui`` is an optional front end over the same engine, and both
+in ``virusmapper.gui`` is an optional front end over the same engine, and both
 go through ``virusmapper.core.pipeline.run``.
 """
 
@@ -98,6 +98,17 @@ def build_parser():
     doctor.add_argument("--db", metavar="PATH", help="also verify this catalogue")
     doctor.add_argument("--json", action="store_true")
 
+    space = subparsers.add_parser(
+        "storage", help="how much disk space VirusMAPPER takes",
+        description="Print the size of VirusMAPPER's own folders: the program, its "
+                    "results and its databases. Folders of your own are not counted.")
+    space.add_argument("--json", action="store_true", help="the same as JSON")
+
+    subparsers.add_parser(
+        "bug", help="write a bug report to hand over",
+        description="Print a bug report with the version and the system filled in, and "
+                    "where to send it. Nothing is sent.")
+
     db = subparsers.add_parser("db", help="manage reference catalogues")
     db_sub = db.add_subparsers(dest="db_command", metavar="SUBCOMMAND")
     db_info = db_sub.add_parser("info", help="print a catalogue's metadata")
@@ -117,9 +128,10 @@ def build_parser():
     db_build.add_argument("genbank", nargs="+", metavar="FILE",
                           help="GenBank flat files and/or FASTA files, told apart "
                                "by content")
-    db_build.add_argument("--metadata", metavar="TSV",
-                          help="a tab-separated table stating what the sequence "
-                               "files do not: accession, name, family, genus, "
+    db_build.add_argument("--metadata", metavar="TABLE",
+                          help="a table (tabs, commas or semicolons) stating what the "
+                               "sequence files do not; `db template` writes one to fill "
+                               "in. Columns: accession, name, family, genus, "
                                "topology, host, country, segment")
     db_build.add_argument("--description", metavar="TEXT",
                           help="what this catalogue is for, in your own words; "
@@ -176,6 +188,16 @@ def build_parser():
     )
     db_links.add_argument("name", nargs="?", metavar="NAME",
                           help="one of the names the bare command lists; prints its steps")
+
+    db_template = db_sub.add_parser(
+        "template", help="write a metadata table to fill in for `db build --metadata`",
+        description="Write a CSV table that opens in Excel or LibreOffice. With sequence "
+                    "files it has a row for each record, with the accession filled in.",
+    )
+    db_template.add_argument("sequences", nargs="*", metavar="FILE",
+                             help="the GenBank or FASTA files the table is for")
+    db_template.add_argument("--out", required=True, metavar="CSV",
+                             help="the file to write; an existing file is never replaced")
 
     db_index = db_sub.add_parser(
         "index", help="build the BLAST index a catalogue needs before its first run")
@@ -292,7 +314,19 @@ def build_parser():
     sim.add_argument("--pool", action="store_true",
                      help="write one R1/R2 pair for all genomes instead of one per accession")
 
-    subparsers.add_parser("gui", help="open the optional desktop window")
+    gui = subparsers.add_parser(
+        "gui", help="open the optional desktop window",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        description="A window over the same engine. It is served to this computer only, "
+                    "on 127.0.0.1, and needs no internet connection.",
+    )
+    gui.add_argument("--mode", choices=("auto", "window", "browser", "serve"), default="auto",
+                     help="auto: the best window this computer has; window: the same, but "
+                          "never a browser tab; browser: a tab in your browser; serve: "
+                          "print the address and open nothing")
+    gui.add_argument("--port", type=int, default=0, metavar="N",
+                     help="port on 127.0.0.1; 0 takes any free one")
+
     return parser
 
 
@@ -350,6 +384,25 @@ def command_run(args):
     else:
         sys.stdout.write(report.render_text_report(result.payload) + "\n")
         sys.stdout.write("\nResults written to %s\n" % result.directory)
+    return 0
+
+
+def command_bug(_args):
+    from virusmapper.core import bugreport
+
+    print(bugreport.render(doing="...", happened="..."))
+    print("Fill in the first two parts and send it to %s, or post it at\n%s\n"
+          "Leave out sequences and sample names. Nothing has been sent."
+          % (bugreport.EMAIL, bugreport.ISSUES))
+    return 0
+
+
+def command_storage(args):
+    from virusmapper.core import storage
+
+    measured = storage.measure()
+    sys.stdout.write(
+        (json.dumps(measured, indent=2) if args.json else storage.render(measured)) + "\n")
     return 0
 
 
@@ -444,13 +497,19 @@ def command_db(args):
 
     if args.db_command is None:
         sys.stderr.write(
-            "virusmapper db: choose a subcommand (build, links, import, index, info, "
-            "verify)\n")
+            "virusmapper db: choose a subcommand (build, links, template, import, index, "
+            "info, verify)\n")
         return 2
     if args.db_command == "links":
         from virusmapper.core import ncbi_links
 
         sys.stdout.write(ncbi_links.render(args.name) + "\n")
+        return 0
+    if args.db_command == "template":
+        from virusmapper.core import build
+
+        rows = build.write_metadata_template(args.out, args.sequences)
+        sys.stdout.write("wrote %s with %d row(s) to fill in\n" % (args.out, rows))
         return 0
     if args.db_command == "build":
         return _build_catalogue(args)
@@ -694,17 +753,10 @@ def command_benchmark(args):
     return 0
 
 
-def command_gui(_args):
-    try:
-        from virusmapper.app import main as gui_main
-    except ImportError as error:
-        sys.stderr.write(
-            "the desktop window needs tkinter: %s\n"
-            "The command line works without them.\n" % error
-        )
-        return 1
-    gui_main()
-    return 0
+def command_gui(args):
+    from virusmapper.app import main as gui_main
+
+    return gui_main(mode=args.mode, port=args.port)
 
 
 def command_simulate(args):
@@ -731,6 +783,8 @@ def command_simulate(args):
 HANDLERS = {
     "run": command_run,
     "doctor": command_doctor,
+    "storage": command_storage,
+    "bug": command_bug,
     "db": command_db,
     "report": command_report,
     "consolidate": command_consolidate,

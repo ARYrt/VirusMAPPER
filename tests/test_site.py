@@ -273,7 +273,7 @@ class ThemeTests(BuiltSite):
                   "muted": "ink-2", "border": "line", "border-soft": "line-soft",
                   "accent": "accent", "accent-deep": "accent-deep", "link": "accent-text",
                   "accent-soft": "accent-soft", "warn-text": "weak", "warn-bg": "weak-soft",
-                  "warn-border": "weak-line"}
+                  "warn-border": "weak-line", "unal": "unal"}
         for page_name, window_name in shared.items():
             self.assertEqual(self.colours[page_name].lower(), window[window_name].lower(),
                              "--%s on the page and --%s in the window differ"
@@ -309,7 +309,8 @@ class SlotTests(unittest.TestCase):
         work = tempfile.mkdtemp(prefix="virusmapper-site-")
         self.addCleanup(shutil.rmtree, work, ignore_errors=True)
         site = os.path.join(work, "site")
-        shutil.copytree(build_site.SITE, site)
+        # Without the real pictures, so that each test chooses which exist.
+        shutil.copytree(build_site.SITE, site, ignore=shutil.ignore_patterns("*.png", "*.gif"))
         for name in media:
             with open(os.path.join(site, "media", name), "wb") as handle:
                 handle.write(b"GIF89a")

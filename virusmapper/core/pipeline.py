@@ -30,6 +30,7 @@ from virusmapper.core.evidence import Thresholds, build_record
 from virusmapper.core.flags import FlagSet
 from virusmapper.core.manifest import RunManifest
 from virusmapper.core.pileup import Pileup
+from virusmapper.core.tools import RunStopped
 
 
 class RunResult:
@@ -54,10 +55,25 @@ def _noop(_message):
 
 def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         aligner="dc-megablast", threads=None, host_db=None, progress=None,
-        interface="cli", keep_intermediates=False):
-    """Collapse, search, pile up, score, report. Returns a :class:`RunResult`."""
+        interface="cli", keep_intermediates=False, on_stage=None, stop=None):
+    """Collapse, search, pile up, score, report. Returns a :class:`RunResult`.
+
+    ``on_stage(name, fraction, counts)`` reports what has actually been done:
+    ``name`` is ``collapse``, ``search``, ``score`` or ``write``; ``fraction``
+    is 0 when a stage starts and 1 when it ends, and moves in between only
+    where the engine can measure it (BLAST reports nothing until it finishes).
+    Host subtraction is the first part of ``search``. ``stop()`` is polled, and
+    ends the run as ``cancelled`` once it is true.
+    """
 
     progress = progress or _noop
+
+    def stage(name, fraction, **counts):
+        if stop is not None and stop():
+            raise RunStopped("stopped by the user")
+        if on_stage is not None:
+            on_stage(name, fraction, counts)
+
     thresholds = thresholds if thresholds is not None else Thresholds()
     flags = FlagSet()
 
@@ -132,11 +148,14 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         # 1. collapse
         started = time.time()
         progress("collapsing reads")
+        stage("collapse", 0.0)
         nr_fasta = os.path.join(workspace, sample + "_nr.fasta")
         collapsed, written = dedup.collapse(
             inputs, nr_fasta, min_base_phred=thresholds["min_base_phred"],
             progress=progress, flags=flags,
+            on_fraction=lambda done, reads: stage("collapse", done, reads=reads),
         )
+        stage("collapse", 1.0, reads=collapsed.total_reads, unique=written)
         manifest.add_stage("dedup", time.time() - started,
                            inputs=collapsed.total_reads, outputs=written)
         manifest["inputs"][0]["reads"] = collapsed.total_reads
@@ -154,10 +173,11 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
             manifest["host_database"] = None
         else:
             started = time.time()
+            stage("search", 0.0, doing="host")
             search_fasta = os.path.join(workspace, sample + "_nr_nohost.fasta")
             host_record = hostfilter.subtract(
                 nr_fasta, host_db, search_fasta, multiplicities=multiplicities,
-                threads=threads, progress=progress,
+                threads=threads, progress=progress, stop=stop,
             )
             host_record["files"] = _host_files(host_record["path"])
             manifest["resources"]["threads_shared_host"] = tools.threading_used(threads)
@@ -174,28 +194,36 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
 
         # 3. search
         started = time.time()
+        stage("search", 0.0, doing="viruses",
+              host_reads_removed=host_record["reads_removed"] if host_record else None)
         if searched:
             hits, hit_records = _search(
                 aligner, blast_db, search_fasta, workspace, sample, threads,
-                multiplicities, phreds, thresholds, flags, progress,
+                multiplicities, phreds, thresholds, flags, progress, stop,
             )
         else:
             # Every read was host. There is nothing to search, and an empty
             # query file is an error to blastn rather than an empty result.
             hits, hit_records = [], []
+        stage("search", 1.0, hits=len(hits))
         manifest.add_stage("search", time.time() - started,
                            inputs=searched, outputs=len(hits))
 
         # 4. pile up and score
         started = time.time()
         progress("building consensus")
+        stage("score", 0.0)
         records, consensus_by_reference, depth_by_reference = _score(
-            hits, catalogue, collapsed.total_reads, thresholds, flags, progress
+            hits, catalogue, collapsed.total_reads, thresholds, flags, progress,
+            on_scored=lambda done, total: stage(
+                "score", done / total, scored=done, references=total),
         )
+        stage("score", 1.0, scored=len(records), references=len(records))
         manifest.add_stage("consensus", time.time() - started,
                            inputs=len(hits), outputs=len(records))
 
         # 5. write
+        stage("write", 0.0)
         reads_aligned = _reads_aligned(hits, multiplicities)
         reads_host = host_record["reads_removed"] if host_record else 0
         payload = {
@@ -249,9 +277,15 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         manifest.finish("completed", flags=flags)
         manifest.write(workspace)
         _write_pdf_report(workspace, outputs, manifest, progress)
+        if on_stage is not None:
+            on_stage("write", 1.0, {})
         return RunResult(run_id, workspace, payload, manifest.document, flags,
                          depth=depth_by_reference)
 
+    except RunStopped as error:
+        manifest.finish("cancelled", error=error, flags=flags)
+        manifest.write(workspace)
+        raise
     except Exception as error:
         manifest.finish("failed", error=error, flags=flags)
         manifest.write(workspace)
@@ -311,6 +345,15 @@ def _host_files(stem):
             files.append({"name": name, "bytes": os.path.getsize(path),
                           "sha256": file_sha256(path)})
     return files
+
+
+def load_catalogue(database, progress=None):
+    """The catalogue and its BLAST stem, with a missing index built."""
+
+    catalogue, stem, index_if_missing = _locate_catalogue(database)
+    if index_if_missing:
+        index_module.ensure(database, progress=progress)
+    return catalogue, stem
 
 
 def _locate_catalogue(database):
@@ -390,11 +433,11 @@ def _query_metadata(collapsed):
 
 
 def _search(aligner, blast_db, nr_fasta, workspace, sample, threads,
-            multiplicities, phreds, thresholds, flags, progress):
+            multiplicities, phreds, thresholds, flags, progress, stop=None):
     if aligner == "dc-megablast":
         table = os.path.join(workspace, sample + "_hits.tsv")
         blast.DiscontiguousMegablast(blast_db, threads=threads).run(
-            nr_fasta, table, progress=progress
+            nr_fasta, table, progress=progress, stop=stop
         )
         hits = list(blast.parse_tabular(
             table, multiplicities=multiplicities, phreds=phreds,
@@ -406,7 +449,8 @@ def _search(aligner, blast_db, nr_fasta, workspace, sample, threads,
 
     if aligner == "magicblast":
         out_sam = os.path.join(workspace, sample + ".sam")
-        MagicBlast(blast_db, threads=threads).run(nr_fasta, out_sam, progress=progress)
+        MagicBlast(blast_db, threads=threads).run(
+            nr_fasta, out_sam, progress=progress, stop=stop)
         hits = list(sam_module.read_sam(out_sam, flags=flags))
         for hit in hits:
             hit.multiplicity = multiplicities.get(hit.query_id, hit.multiplicity)
@@ -430,7 +474,7 @@ def _hit_record(hit, aligner):
     }
 
 
-def _score(hits, catalogue, total_reads, thresholds, flags, progress):
+def _score(hits, catalogue, total_reads, thresholds, flags, progress, on_scored=None):
     missing = catalogue.reconcile(hit.reference for hit in hits)
     if missing:
         raise KeyError(
@@ -473,6 +517,8 @@ def _score(hits, catalogue, total_reads, thresholds, flags, progress):
         consensus_by_reference[accession] = consensus
         depth_by_reference[accession] = list(pileup.depth)
         progress("scored " + accession)
+        if on_scored is not None:
+            on_scored(len(records), len(by_reference))
 
     records.sort(key=lambda item: (-item["reads"]["total"], item["reference"]))
     return records, consensus_by_reference, depth_by_reference

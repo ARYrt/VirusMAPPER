@@ -18,7 +18,6 @@ report, and a flag is raised.
 """
 
 import os
-import subprocess
 
 from virusmapper.core import seqio, tools
 
@@ -134,7 +133,7 @@ def host_ids(table):
 
 
 def subtract(nr_fasta, host_db, out_fasta, multiplicities=None, threads=None,
-             progress=None):
+             progress=None, stop=None):
     """Write ``out_fasta`` without the host reads of ``nr_fasta``.
 
     Returns a record for the run manifest: the database, the thresholds, and
@@ -149,10 +148,7 @@ def subtract(nr_fasta, host_db, out_fasta, multiplicities=None, threads=None,
     if progress is not None:
         progress("subtracting host reads")
     try:
-        completed = subprocess.run(
-            argv(stem, nr_fasta, table, threads=threads),
-            capture_output=True, text=True, check=False,
-        )
+        completed = tools.execute(argv(stem, nr_fasta, table, threads=threads), stop=stop)
     except OSError as error:
         raise RuntimeError("blastn could not be run: %s" % error) from error
     if completed.returncode != 0:

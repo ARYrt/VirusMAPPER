@@ -1,0 +1,307 @@
+// Drives the window's page in a real browser and reads back what a person would
+// see. Run by tests/test_gui.py; by hand:
+//
+//     virusmapper gui --mode serve            (prints the address)
+//     node tests/page/check_page.js ADDRESS [SCREENSHOT_FOLDER]
+//
+// Needs Playwright with Chromium. Exits non-zero on the first wrong thing.
+const { chromium } = require("playwright");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const assert = require("assert");
+
+const [address, shots] = process.argv.slice(2);
+
+(async () => {
+  const browser = await chromium.launch(process.env.VM_CHROMIUM ? { executablePath: process.env.VM_CHROMIUM } : {});
+  const page = await browser.newPage({ viewport: { width: 1200, height: 820 }, deviceScaleFactor: 2 });
+  const problems = [];
+  page.on("pageerror", (error) => problems.push("page error: " + error.message));
+  page.on("console", (message) => { if (message.type() === "error") problems.push("console: " + message.text()); });
+  page.on("request", (request) => { if (!request.url().startsWith("http://127.0.0.1:") && !request.url().startsWith("data:")) problems.push("left this computer: " + request.url()); });
+  const shot = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, name + ".png") }); };
+  const notice = async (where) => {
+    const visible = await page.locator("#notice").isVisible();
+    assert(visible && /EPPO PM 7\/151/.test(await page.locator("#notice").innerText()), "the notice is not visible on " + where);
+    const box = await page.locator("#notice").boundingBox();
+    assert(box.y >= 0 && box.y + box.height <= 821, "the notice is off the screen on " + where);
+  };
+  // Pulls the rocket this far up its panel, 0 to 1, and lets go.
+  const pull = async (distance, picture) => {
+    const pad = await page.locator("#start").boundingBox();
+    const x = pad.x + pad.width * 0.5, y = pad.y + pad.height * 0.85;
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x, y - pad.height * distance, { steps: 12 });
+    if (picture) await shot(picture);
+    const words = await page.locator("#launch-hint").innerText();
+    await page.mouse.up();
+    return words;
+  };
+  const started = async () => (await page.locator('.nav-item:has-text("Running")').count()) > 0;
+  const begin = {
+    divergent: async () => {
+      // Short of the mark, or a stray click, starts nothing.
+      assert.strictEqual(await pull(0.12), "Keep going");
+      await page.click("#start");
+      await page.waitForTimeout(1300);
+      assert(!await started(), "a short drag or a click started a run");
+      assert.strictEqual(await pull(0.55, "launch-armed"), "Let go to launch");
+      await page.waitForTimeout(350); await shot("launch-flying");
+      await page.waitForTimeout(1500); await shot("launch-cruise");
+    },
+    positive: async () => { await page.focus("#start"); await page.keyboard.press("Enter"); },
+    negative: async () => page.click("#start-click"),
+  };
+  const run = async (sample) => {
+    await page.click('.nav-item:has-text("New analysis")');
+    await page.click("#sample-demo_" + sample);
+    await page.waitForSelector("#start[aria-disabled=false]");
+    await notice("New analysis");
+    if (sample === "divergent") { await page.mouse.move(700, 640); await shot("window-new"); }
+    await begin[sample]();
+    await page.waitForSelector(".loader-stage svg");
+    await notice("Running");
+    if (sample === "divergent") { await page.waitForTimeout(900); await shot("window-running"); }
+    await page.waitForSelector(".headline", { timeout: 60000 });
+    await page.mouse.move(700, 60);
+    await page.waitForTimeout(400);
+    await notice("Result");
+    await page.keyboard.type("ary");
+    assert.strictEqual(await page.locator(".signature-rain").count(), 0, "the rain fell over a result");
+    await shot("window-result-" + sample);
+    // Green is for structure. On a finding it would read as healthy.
+    const green = await page.evaluate(() => {
+      const probe = document.createElement("i"); document.body.append(probe);
+      const shades = ["--unal", "--unal-text", "--unal-soft"].map((name) => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color; });
+      probe.remove();
+      return [...document.querySelectorAll(".headline, tbody *, .detail *:not(summary)")].filter((one) => { const look = getComputedStyle(one); return ["color", "backgroundColor", "fill", "stroke", "borderTopColor"].some((key) => shades.includes(look[key])); }).map((one) => one.outerHTML.slice(0, 80));
+    });
+    assert.deepStrictEqual(green, [], "green on a finding");
+    return page.locator("#content").innerText();
+  };
+
+  const locked = async () => (await page.getAttribute("#start", "aria-disabled")) === "true";
+  await page.goto(address);
+  await page.waitForSelector("#start");
+  // The welcome comes once, and its switches put the gestures away.
+  await page.waitForSelector("#welcome-next"); await page.waitForTimeout(250); await shot("welcome-1");
+  await page.click("#welcome-next"); await shot("welcome-2");
+  await page.click("#welcome-next"); await shot("welcome-3");
+  await page.click("#set-drag_rocket");
+  await page.waitForSelector(".launch.sober");
+  await page.click("#welcome-next"); await shot("welcome-4");
+  assert(/EPPO PM 7\/151/.test(await page.locator(".sheet").innerText()), "the welcome does not ask for confirmation");
+  await page.click("#welcome-skip");
+  assert(!await page.locator("#start").isVisible(), "the rocket was put away and is still there");
+  assert.strictEqual(await page.locator("#start-click").innerText(), "Start analysis");
+  await page.click("#start-click", { force: true }); await page.waitForSelector("#toast:has-text('First choose your reads')");
+  await shot("window-sober");
+  await page.click("#settings"); await page.click("#set-drag_rocket"); await page.keyboard.press("Escape");
+  await page.waitForSelector("#start");
+  await page.reload(); await page.waitForSelector("#start"); await page.waitForTimeout(400);
+  assert.strictEqual(await page.locator("#welcome-next").count(), 0, "the welcome came twice");
+
+  // A database is dragged from the side panel, or clicked.
+  await page.click('.nav-item:has-text("About")'); await page.click("#shelf-toggle");
+  const chosen = () => page.evaluate(() => app.form.database);
+  const forget = () => page.evaluate(() => { app.form.database = null; navigation(); });
+  const drag = async (letGo) => {
+    await forget();
+    const from = await page.locator(".shelf-item").first().boundingBox();
+    await page.mouse.move(from.x + 30, from.y + 12); await page.mouse.down();
+    await page.mouse.move(from.x + 130, from.y + 60, { steps: 5 }); await page.mouse.move(...letGo, { steps: 8 });
+    await shot("window-carry"); await page.mouse.up(); await page.waitForTimeout(60);
+    return chosen();
+  };
+  assert(await drag([700, 400]), "a dragged database was not taken");
+  assert.strictEqual(await drag([100, 700]), null, "a database let go elsewhere was taken");
+  await page.locator(".shelf-item").first().click(); assert(await chosen(), "a click did not take the database");
+  await forget(); await page.click("#shelf-toggle");
+  assert(!page.url().includes("t="), "the token stayed in the address");
+  assert(await locked(), "a run could start with nothing chosen");
+  assert(await page.locator("#start-click").isHidden(), "the other way to start is offered with nothing chosen");
+  assert(/sample|reads/i.test(await page.locator("#launch-reason").innerText()), "the start control does not say what is missing");
+  // A press on the rocket too early says what is missing, from any view.
+  for (const from of ["New analysis", "About"]) {
+    await page.click('.nav-item:has-text("' + from + '")');
+    await page.locator("#start").click({ force: true });
+    await page.waitForSelector("#reads-card.wanted");
+    assert(/First choose your reads, or press demo_/.test(await page.locator("#toast").innerText()), "the locked rocket does not say what is missing");
+    assert.strictEqual(await page.evaluate(() => document.activeElement.id), "choose-r1");
+  }
+  await shot("window-locked");
+  const [about0, start0, engine0] = await Promise.all(['.nav-item:has-text("About")', "#start", "#engine"].map((one) => page.locator(one).boundingBox()));
+  assert(about0.y < start0.y && start0.y < engine0.y, "the start control is not between About and BLAST+");
+
+  const divergent = await run("divergent");
+  const row = await page.locator("#rows tr").first().innerText();
+  for (const needle of ["Weak signal", "86.2%", "Below species level", "genus Potyvirus"]) assert(row.includes(needle), "the divergent row lacks " + needle + ": " + row);
+  assert.strictEqual(await page.locator("#rows tr b").first().innerText(), "Something in the genus Potyvirus");
+  assert(/NOT of Potato virus Y/.test(divergent), "the species caveat is missing");
+  assert(/Read-distribution score/.test(divergent) && /not a probability of infection/.test(divergent), "the score is not explained");
+
+  const positive = await run("positive");
+  assert(/We detected something matching 2 references/.test(positive), positive);
+  assert.strictEqual(await page.locator("#rows tr").count(), 2);
+  assert(!/\bnull\b|undefined|NaN/.test(positive), "a missing value reached the page");
+
+  const negative = await run("negative");
+  assert(/not evidence that the sample is free of viruses/.test(negative), "an empty result reads as a clean sample");
+
+  await page.click('.nav-item:has-text("History")');
+  await page.waitForSelector(".history .row");
+  const history = await page.locator(".history").innerText();
+  for (const needle of ["1 weak signal", "86.2% identity", "Below species level", "2 signals detected", "No alignment"]) assert(history.includes(needle), "History lacks " + needle);
+  // Files: make, rename, bin, undo, and nothing goes for good by accident.
+  await page.click('.nav-item:has-text("Files")'); await page.click('.room:has-text("My files")');
+  const make = async (button, name) => { await page.click(button); await page.fill("#file-name", name); await page.click("#file-name-go"); await page.waitForSelector(`.file:has-text("${name}")`); };
+  await make("#files-new", "Finca 7"); await make("#files-new", "Finca 8");
+  await page.check('.file:has-text("Finca 7") input'); await make("#files-rename", "Finca 9");
+  await page.locator('.file:has-text("Finca 9")').dragTo(page.locator('.file:has-text("Finca 8")'));
+  await page.waitForSelector(".undo:has-text('Finca 9 moved to Finca 8')"); assert.strictEqual(await page.locator(".file").count(), 1);
+  await page.click("#files-undo"); await page.waitForSelector('.file:has-text("Finca 9")');
+  await page.check('.file:has-text("Finca 9") input'); await shot("window-files");
+  await page.click("#files-discard"); await page.waitForSelector(".undo:has-text('bin')");
+  await page.click("#files-bin"); await page.click("#bin-empty");
+  await page.fill("#bin-word", "delete"); assert(await page.locator("#bin-empty-go").isDisabled(), "the bin empties too easily");
+  await page.waitForTimeout(250); await shot("window-bin"); await page.keyboard.press("Escape");
+  await page.click("text=Put back"); await page.waitForSelector("text=The bin is empty.");
+  await page.click('.nav-item:has-text("History")'); await page.waitForSelector(".history .row");
+  // A bug report: nothing to send until something is said, and no path in it.
+  await page.click("#bug");
+  assert(await page.locator("#bug-email").isDisabled(), "an empty report was offered");
+  await page.fill("#bug-happened", "The search stopped"); await page.click(".sheet summary");
+  const bug = await page.locator("#bug-preview").innerText();
+  assert(/The search stopped/.test(bug) && /VirusMAPPER \d/.test(bug) && /BLAST\+/.test(bug) && !/\/tmp|\/home/.test(bug), bug);
+  await page.waitForTimeout(250); await shot("window-bug");
+  await page.click("#bug-email"); await page.waitForSelector("#toast:has-text('open')");
+  await page.keyboard.press("Escape");
+  // The filters: by result, by words in any order, and all cleared at once.
+  const rows = () => page.locator(".history .row").count();
+  const all = await rows();
+  await page.selectOption("#history-outcome", "weak");
+  assert.strictEqual(await rows(), 1, "the weak filter"); assert(/^1 of /.test(await page.locator("#history-count").innerText()));
+  await page.click("#history-clear"); assert.strictEqual(await rows(), all, "clearing the filters");
+  await page.fill("#history-words", "demo NEGATIVE"); assert.strictEqual(await rows(), 1, "the search");
+  await page.fill("#history-words", "no such run"); await page.waitForSelector("text=No run matches");
+  await page.click("#history-clear");
+  await page.selectOption("#history-kind", "TEST"); assert.strictEqual(await rows(), all, "the demo runs are tests"); await page.click("#history-clear");
+  assert(await page.locator("#together").isDisabled(), "a joint report was offered over nothing");
+  const ticks = page.locator(".run input[type=checkbox]");
+  await ticks.nth(1).check(); await ticks.nth(2).check();
+  await notice("History"); await shot("window-history");
+  assert.strictEqual(await page.locator("#together").innerText(), "One report of 2");
+  await page.click("#together");
+  await page.waitForSelector("#open-consolidated", { timeout: 30000 });
+  await page.waitForTimeout(250); await shot("window-consolidated");
+  await page.click("#open-consolidated");
+  await page.keyboard.press("Escape");
+  await page.locator(".history .row").first().click();
+  await page.click("#open-pdf");
+
+  await page.click('.nav-item:has-text("Databases")');
+  assert(/Not a screening database/.test((await page.locator("#content").innerText()).replace(/\s+/g, " ")), "the demo database is not labelled");
+  await notice("Databases"); await shot("window-databases");
+  await page.click('button:has-text("Build new")');
+  // The steps are out of the way until asked for, then stay beside the form.
+  assert.strictEqual(await page.locator(".sheet ol").count(), 0, "the steps lengthen the form");
+  const form = await page.locator(".sheet .inside").evaluate((node) => node.scrollHeight - node.clientHeight);
+  await page.fill('.sheet input[type="text"] >> nth=0', "first");
+  await page.click("#ncbi-link");
+  await page.click("#ncbi-open");
+  assert(await page.locator("#ncbi-steps ol li").count() > 4, "the steps for a first database are missing");
+  assert(/check that the filters on the page/.test(await page.locator("#ncbi-steps").innerText()), "the links do not ask to check the filters");
+  const box = () => page.locator("#ncbi-steps").boundingBox();
+  const before = await box(); const grip = await page.locator("#ncbi-steps .grip").boundingBox();
+  await page.waitForTimeout(250); await shot("window-build");
+  await page.mouse.move(grip.x + 60, grip.y + 10); await page.mouse.down(); await page.mouse.move(grip.x - 90, grip.y + 90, { steps: 5 }); await page.mouse.up();
+  const after = await box();
+  assert(Math.abs(after.x - before.x + 150) < 2 && Math.abs(after.y - before.y - 80) < 2, "the steps did not move with the pointer");
+  await page.mouse.move(after.x + 60, after.y + 20); await page.mouse.down(); await page.mouse.move(5000, 5000); await page.mouse.up();
+  const kept = await box(); const view = page.viewportSize();
+  assert(kept.x + kept.width <= view.width + 1 && kept.y < view.height - 40, "the steps can be lost off the window");
+  await page.locator("#ncbi-steps .grip").focus(); for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowUp");
+  await page.fill('.sheet input[type="text"] >> nth=1', "still open");
+  assert(/\S/.test(await page.inputValue('.sheet input[type="text"] >> nth=2')), "the search was not written into the form");
+  // They stay while a file is chosen, and so does what was typed.
+  await page.click('button:has-text("Choose files")');
+  await page.waitForSelector(".picker");
+  assert(await page.locator("#ncbi-steps").isVisible(), "choosing a file closed the steps");
+  await page.click('.sheet footer button:has-text("Cancel")');
+  assert.strictEqual(await page.inputValue('.sheet input[type="text"] >> nth=1'), "still open");
+  await page.locator("#ncbi-steps .grip").focus(); await page.keyboard.press("Escape");
+  assert(await page.locator("#ncbi-steps").count() === 0 && await page.locator(".sheet").isVisible(), "Escape in the steps closed the form");
+  assert(form < 200, "the form is long again: " + form);
+  // Sequences first, then a template with their accessions, then back in as the table.
+  const choose = async (folder, name) => {
+    await page.waitForSelector(".places button"); await page.fill(".sheet input[type=text]", folder); await page.keyboard.press("Enter");
+    if (name) await page.click(".picker button:has-text('" + name + "')");
+    else await page.waitForFunction((wanted) => document.querySelector(".places") && document.querySelector(".sheet input").value === wanted && !document.querySelector(".sheet footer .primary").disabled, folder);
+    await page.click(".sheet footer .primary");
+  };
+  const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vm-template-")));
+  await page.click('button:has-text("Choose files")'); await choose(path.resolve("testdata", "catalogue"), "sequences.fasta");
+  await page.click("#make-template"); await choose(folder);
+  await page.waitForSelector('#toast:has-text("metadata_template.csv is ready, with 5 rows")');
+  await page.waitForTimeout(300); await shot("window-build-form");
+  await page.click('button:has-text("Choose table")'); await choose(folder, "metadata_template.csv");
+  await page.waitForSelector('.sheet :text("Chosen: metadata_template.csv")');
+  await page.click("#ncbi-link");
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  assert.strictEqual(await page.locator("#ncbi-steps, .sheet").count(), 0);
+
+  await page.click('.nav-item:has-text("About")');
+  const about = await page.locator("#content").innerText();
+  for (const name of ["Claude and Ary Rivillas", "Pablo Gutierrez", "Mauricio Marin", "Yuliana Gallo", "Daniel Tejada", "Andrea Restrepo", "Susana Giraldo", "COL0001119", "1101-805-62787"]) assert(about.includes(name), "About lacks " + name);
+  assert(await page.locator("img.workflow").evaluate((image) => image.decode().then(() => image.naturalWidth > 0, () => false)), "the workflow diagram did not load");
+  await notice("About"); await shot("window-about");
+  await page.click(".signature");
+  assert(/complement reads TYR/.test(await page.locator(".signature-words").innerText()), "the author's mark says nothing");
+  await page.keyboard.type("ary"); await page.waitForTimeout(3200); await notice("About, under the rain"); await shot("window-rain");
+  const [rain, foot] = await Promise.all([".signature-rain", "#notice"].map((one) => page.locator(one).boundingBox()));
+  assert(rain.y + rain.height <= foot.y + 1, "the rain falls over the notice");
+  await page.waitForSelector(".signature-rain", { state: "detached" });
+  if (shots) { await page.locator("img.workflow").scrollIntoViewIfNeeded(); await shot("window-workflow"); }
+
+  for (const text of [divergent, positive, negative, history]) assert(!/infected|diagnosed|virus-free|healthy/i.test(text), "wording: " + text);
+
+  await page.click('.nav-item:has-text("New analysis")');
+  await page.click("summary:has-text('Options')");
+  // Every threshold explains itself.
+  const words = page.locator(".thresholds .explains"); assert.strictEqual(await words.count(), await page.locator(".thresholds input").count());
+  for (let i = 0; i < await words.count(); i++) { await words.nth(i).click(); assert((await page.locator("#explain p").innerText()).length > 60); }
+  await page.click('.explains[aria-label^="What is Read-distribution"]');
+  assert(/not a probability of infection/.test(await page.locator("#explain").innerText()));
+  await shot("window-thresholds");
+  await page.fill("input[value='90']", "80");
+  await page.keyboard.press("Tab");
+  assert(await locked(), "a changed threshold did not ask for confirmation");
+  await page.check(".callout input");
+  assert(!await locked());
+
+  await page.click("#storage"); await page.waitForSelector(".storage-total");
+  assert(/Databases and their search indexes/.test(await page.locator(".sheet").innerText()));
+  await page.waitForTimeout(250); await shot("window-storage"); await page.click('.sheet footer button:has-text("Close")');
+
+  // The worker in the loader moves like a person: nothing jumps between two frames.
+  for (const scene of ["leaf", "vortex", "pipette", "reader", "store"]) {
+    const fastest = await page.evaluate((scene) => {
+      const host = document.createElement("div"); document.body.append(host);
+      const api = VMLoader.mount(host, { reducedMotion: false, scene, _debug: 1 }); const worker = api._; worker.stop();
+      let before = null, top = 0;
+      for (let i = 0; i < 1200; i++) {
+        worker.update(1 / 60);
+        const now = worker.pan ? null : [[worker.headX, worker.headY], ...worker.hand.map((h) => [h.x, h.y]), ...worker.hand.map((h) => [h.e[0].v, h.e[1].v])];
+        if (now && before) now.forEach((p, k) => { top = Math.max(top, Math.hypot(p[0] - before[k][0], p[1] - before[k][1]) * 60); });
+        before = now;
+      }
+      api.destroy(); host.remove(); return top;
+    }, scene);
+    assert(fastest < 900, scene + ": something jumps, at " + Math.round(fastest) + " a second");
+  }
+
+  assert.deepStrictEqual(problems, []);
+  await browser.close();
+  console.log("the page shows what it should");
+})().catch((error) => { console.error(error.message); process.exit(1); });

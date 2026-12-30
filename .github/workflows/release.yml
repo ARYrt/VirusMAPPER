@@ -58,6 +58,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install pyinstaller
           python -m pip install -e .
+          # A native window where the system already has a web view. On Linux
+          # that would mean carrying GTK or Qt, so the window opens in a browser.
+          if [ "${{ runner.os }}" != "Linux" ]; then python -m pip install -e ".[gui]"; fi
+        shell: bash
 
       - name: Vendor BLAST+
         run: |
@@ -98,6 +102,15 @@ jobs:
 
           test -d testdata/catalogue
           test -f docs/arguments.md
+          # The window's page is inside the bundle and answers.
+          isolated "$BIN" gui --mode serve --port 8791 2> "${RUNNER_TEMP}/gui.log" &
+          WINDOW=$!
+          for _ in $(seq 1 30); do
+            curl --silent --fail --output "${RUNNER_TEMP}/page.html" http://127.0.0.1:8791/ && break
+            sleep 1
+          done
+          kill "$WINDOW"
+          grep -q VirusMAPPER "${RUNNER_TEMP}/page.html"
           isolated "$BIN" --version
           # Exits non-zero unless blastn and makeblastdb start and can index
           # and search a sequence.

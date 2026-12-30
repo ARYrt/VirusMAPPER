@@ -10,6 +10,11 @@ sent anywhere. No internet connection is needed after the download.
 > positive rate or limit of detection is stated for it, because none has been
 > measured.
 
+> **Only want the window?** No release has been published yet, so the short way
+> is the one in the [README](../README.md#start-here): download the ZIP and
+> type `sh start.sh` in the unpacked folder. This page is the
+> longer way, for the packaged download and the command line.
+
 About fifteen minutes, most of it reading. Read section 1 before you start,
 because macOS will block the program and the message it shows is misleading.
 
@@ -304,9 +309,9 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 Open a new terminal. Then `virusmapper` works from anywhere. Do not move the
 executable out of its folder on its own — it needs the files beside it.
 
-For the desktop window, `./virusmapper gui`. It needs `tkinter`, which is in
-the bundle. The command line is the real interface and the window is a
-convenience; anything the window can do, `run` can do.
+For the desktop window, `./virusmapper gui`, or double-click
+`virusmapper-window` in Finder. The command line is the real interface and the
+window is a convenience; anything the window can do, `run` can do.
 
 There is no `.app` and no Dock icon. An `.app` that is neither signed nor
 notarized is *worse* on macOS than a command line tool: Finder refuses it more
@@ -320,20 +325,65 @@ to work around.
 ./virusmapper gui
 ```
 
-The window is a front end over the same engine. It shows the database it will
-search before you run anything, with a **Choose...** button to pick another
-catalogue folder, and it starts on the demo catalogue so that it works straight
-away. That demo catalogue is five genomes and the window says so. Choose your
-own before using it on real material; see [own-database.md](own-database.md).
+The window is a front end over the same engine. It names the database it will
+search before you run anything, with its class and size, and lets you choose or
+build another. It starts on the demo catalogue so that it works straight away.
+That demo catalogue is five genomes and the window says so. Choose your own
+before using it on real material; see [own-database.md](own-database.md).
 
-When a run finishes, the window opens the same text report the command line
-prints, word for word: the notice at the top, the table with `CALL`, `IDENT`
-and `CONF` on one row, the line under any record below the species
-demarcation, the QC flags, and the constraints at the foot. Coverage figures
-appear if `matplotlib` is installed and are skipped if it is not.
+The first start shows a short **welcome**. It has a switch for each of the two
+actions that are done by dragging, the rocket and the databases. With a switch
+off, a plain button or a click does the job. **Settings**, at the foot of the
+side panel, has the same switches and shows the welcome again.
+
+1. **New analysis.** Choose the read files, or take one of the bundled samples,
+   and choose a database.
+   The arrow beside **Databases** opens the list of databases: drag one onto the
+   page, or click it.
+   Then pull the rocket in the side panel up and let go: it lifts off and the
+   analysis starts. Your files stay on this computer. A short pull starts
+   nothing. *Start without dragging*, or Enter with the rocket selected, does
+   the same. If something is missing, the rocket is grey: press it and the
+   window shows what to choose.
+2. **While it runs**, a laboratory worker prepares, extracts, loads and reads
+   samples, following the steps of the run: collapse, search, score, write. A
+   tube in the rack fills for each tenth of the work. *Stop* ends the search.
+3. **The result** shows the call, the closest reference, the identity and the
+   flags in the same row, always. Choose a row for its depth along the genome
+   and what each flag means. *Below species level* means the reads are evidence
+   for the genus, not for the species named.
+4. **History** keeps every run, including runs made from the command line in
+   the same results folder. Search it, or filter it by result, database, date
+   and kind. Tick two or more and press *One report of…* for a
+   single PDF and table over all of them. *Open PDF report* on a result opens
+   that run's own.
+5. **Databases** adds or builds a catalogue. For a first one, *Build new* has
+   ready-made NCBI searches, with the steps in a small panel you can move and
+   leave open. *Get a template* writes a table for the facts that FASTA files
+   do not carry.
+6. **Disk space**, at the foot of the side panel, shows what the program, its
+   results and its databases take. `virusmapper storage` prints the same.
+7. **Files** has VirusMAPPER's own folders and no others: results, databases, and
+   **My files** for what you want to keep beside them. Make folders, rename,
+   and drag things into a folder or press **Move…**. A result and a database
+   move whole. Nothing is written over, and **Undo** takes back the last move.
+   What you remove goes to the **Bin**, where **Put back** returns it to its
+   place. Files are deleted only when you empty the bin and type DELETE.
+8. **Report a bug**, at the foot of the side panel, writes the report for you to
+   send. It leaves file names and folders out.
+9. **About** shows how a run works, as a diagram, and has the credits.
+
+The notice at the foot of the window never goes away: every record needs an
+independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the
+text report the command line prints, word for word.
+
+The window runs on this computer only. Your reads and results never leave it,
+and no installation is needed: it uses the web view, Edge or Chrome the computer already has, and
+otherwise your default browser. `virusmapper gui --mode browser` asks for the
+browser directly.
 
 The command line is the real interface and the window is a convenience;
-anything the window can do, `run` can do.
+anything the window can do, the command line can do.
 
 ## Installing from source instead
 
@@ -384,9 +434,9 @@ indexes the other cannot read. If you index a catalogue with one and later
 switch to the other, a run stops with a message saying so, and
 `virusmapper db index --force` on that catalogue rebuilds it.
 
-The window needs `tkinter`, which the python.org installer includes and the
-Xcode Python does not. Coverage figures need `matplotlib`:
-`python -m pip install -e ".[report]"`.
+The window needs nothing more: it opens in Chrome or Edge if one is installed,
+and in your default browser if not. For a native window with the macOS file
+dialogs, add `python -m pip install -e ".[gui]"`.
 
 ## If something goes wrong
 

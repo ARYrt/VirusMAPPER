@@ -207,6 +207,21 @@ class ReadmeTests(DocTestCase):
         self.assertMentions(head.lower(), "not a diagnostic", "the top of the README")
         self.assertMentions(head, "EPPO PM 7/151", "the top of the README")
 
+    def test_the_first_part_is_for_somebody_who_uses_the_window(self):
+        """Three systems, a first result, and the start files it tells them to use."""
+
+        first = self.text.split("\n# In detail", 1)[0]
+        for needle in ("### Windows", "### Linux", "### macOS", "### Your first result",
+                       "demo_positive", "site/media/first-run.gif", "sh start.sh",
+                       "**Start VirusMAPPER**"):
+            self.assertMentions(first, needle, "the first part of the README")
+        self.assertOmits(first, "--r1", "the first part of the README")
+        for name in ("start.sh", "Start VirusMAPPER.bat", "packaging/start.py"):
+            self.assertTrue(os.path.isfile(os.path.join(REPO, name)), name)
+        with open(os.path.join(REPO, "Start VirusMAPPER.bat"), "rb") as handle:
+            script = handle.read()
+        self.assertEqual(script.count(b"\n"), script.count(b"\r\n"))
+
     def test_it_excludes_performance_claims_explicitly(self):
         for term in ("sensitivity", "false positive rate", "limit of detection"):
             self.assertMentions(self.flat.lower(), term, "the README")
@@ -340,10 +355,18 @@ class ReadmeImageTests(DocTestCase):
             self.assertNotIn("](images/%s" % name, self.readme)
             self.assertNotIn("](/images/%s" % name, self.readme)
 
-    def test_every_picture_is_one_the_script_generates(self):
+    def test_every_picture_comes_from_a_script(self):
+        # Terminal pictures are text and are read below. Pictures of the window
+        # are photographs of a run: scripts/capture_window.py takes them on each
+        # system. The project page shows the same files.
         for image in self.images:
-            self.assertTrue(image.startswith("images/") and image.endswith(".svg"), image)
-            self.assertIn("<svg", read(os.path.join(REPO, image))[:300], image)
+            self.assertTrue(image.startswith(("images/", "site/media/")), image)
+            if image.startswith("site/media/"):
+                self.assertTrue(image.endswith((".png", ".gif")), image)
+                self.assertLess(os.path.getsize(os.path.join(REPO, image)), 5_000_000, image)
+            else:
+                self.assertTrue(image.endswith(".svg"), image)
+                self.assertIn("<svg", read(os.path.join(REPO, image))[:300], image)
 
     def test_the_licence_caution_says_what_the_package_and_the_readme_say(self):
         """One sentence, in three places: the constant, the picture, the alt text."""
@@ -363,9 +386,9 @@ class ReadmeImageTests(DocTestCase):
         alt = "![Caution. %s %s](images/licence-caution.svg)" % (
             virusmapper.LICENCE_STATUS, virusmapper.LICENCE_NOTICE)
         self.assertMentions(self.readme, alt, "the README")
-        # Near the top, beside the licence status, and before the status table.
+        # At the top, before the steps that tell a beginner to download it.
         self.assertLess(self.readme.index(alt), self.readme.index("| **Licence** |"))
-        self.assertLess(self.readme.index("## Status"), self.readme.index(alt))
+        self.assertLess(self.readme.index(alt), self.readme.index("## Start here"))
         # It carries its own dark background, so it reads on a light page too.
         self.assertMentions(committed, 'fill="#1e2533"', "the caution picture")
         self.assertOmits(committed.lower(), "#ffffff", "the caution picture")

@@ -42,7 +42,7 @@ class PresetTests(unittest.TestCase):
 
         for entry in ncbi_links.PRESETS:
             self.assertIs(entry["tested"], False, entry["id"])
-        self.assertIn("Not opened by the authors", ncbi_links.UNTESTED)
+        self.assertIn("check that the filters on the page", ncbi_links.UNTESTED)
 
     def test_every_link_goes_to_ncbi_over_https_and_nowhere_else(self):
         for entry in ncbi_links.PRESETS:

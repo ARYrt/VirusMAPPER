@@ -28,9 +28,8 @@ NCBI_VIRUS = "NCBI Virus"
 NUCLEOTIDE = "NCBI Nucleotide"
 
 UNTESTED = (
-    "Not opened by the authors: written from NCBI's documentation on a computer that "
-    "could not reach ncbi.nlm.nih.gov. Check that the filters on the page say what the "
-    "title here says before you download."
+    "Written from NCBI's documentation. Before you download, check that the filters "
+    "on the page match the title here."
 )
 
 _VIRUS_BASE = "https://www.ncbi.nlm.nih.gov/labs/virus/vssi/#/virus"

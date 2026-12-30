@@ -114,8 +114,8 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   NCBI's own pages (virus sequences whose stated host is Solanaceae, potato, or
   any green plant; every virus reference sequence) and numbered steps from that
   page to `db build`. **None of the links has been opened by the people who
-  wrote them**: the place they were written could not reach NCBI, each link
-  says so, and the steps say what to set by hand. `db build` now reads the
+  wrote them**: they come from NCBI's documentation, each link asks to check
+  the filters on the page, and the steps say what to set by hand. `db build` now reads the
   title line NCBI Virus writes (`accession |title`).
 - **Corrected.** `docs/own-database.md` and the README's example put
   `"Solanaceae"[Host]` in a Nucleotide query. `[Host]` is not in NCBI's list of
@@ -245,6 +245,77 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   **withdrawn altogether**; see "Change of approach" below.
 - Added `CONTRIBUTING.md`: co-maintenance as a rule, with what a change must
   update and what is not accepted.
+
+### The window
+
+- **A new optional window**, `virusmapper gui`, in place of the Tk one: a local
+  page, dark throughout, shown in a native window, Edge, Chrome or
+  the default browser (ADR-030). No dependency is added to the install.
+- **The call, the identity and the flags are in the same row, always**, and the
+  notice asking for an independent assay is on every view.
+- **The database is chosen, added or built from the window**, and its class and
+  size are shown before a run. The old window had one fixed database.
+- **Progress is real.** The engine reports its stages, a run can be stopped, and
+  the animation follows them.
+- **A run starts by pulling a rocket up and letting go.** It fills the side
+  panel, its thrust is a rain of bases, and it flies until the run ends. A short
+  pull or a stray
+  click starts nothing, the keyboard and a plain button do the same, and with
+  something missing a press on the rocket leads to the part that needs an answer.
+- **The form to build a database is one short window.** The NCBI steps open in a
+  small panel that can be moved, resized and left open while the form is filled
+  in. Masking is no longer offered there, because it does not change the search
+  yet: the index is built without it.
+- **Disk space** is shown in the side panel and by `virusmapper storage`:
+  results, databases, BLAST+, the program, and how much of it is sequence files.
+  Only VirusMAPPER's own folders are counted.
+- **More of the university's green, as a guide for the eye**: section marks, table
+  heads, labels, step numbers and finished steps. It is never on a name, a call or
+  a figure of a result, where it would read as healthy, and a test checks that.
+- **Files**, a small file manager for VirusMAPPER's own folders. It makes, renames
+  and moves; a result or a database moves whole, nothing is written over, and
+  removing means a bin that is emptied only by typing DELETE. Results sorted into
+  folders stay in History.
+- **A database can be dragged onto the analysis** from a list under Databases in
+  the side panel, or clicked.
+- **A welcome on the first start**, with a switch for each action done by dragging.
+  Settings has the same switches.
+- **Report a bug**, in the side panel and as `virusmapper bug`: two questions, and
+  the version, system and last error filled in. It opens an email or a GitHub
+  issue for the person to send. Nothing is sent by the program, and file names
+  and folders are taken out.
+- **History can be searched and filtered** by result, database, date and kind. It
+  shows every run, by month; before, runs past the newest 60 were not listed.
+- Page titles are centred over their page.
+- About names Claude Code among the software used to build this version.
+- **Every threshold has an info icon** with an explanation in plain words, and
+  databases are drawn as databases.
+- **The laboratory worker moves calmly.** Arms, body and feet no longer jump
+  between two positions, and a test measures it.
+- **A template for the metadata table**, in the window and as `virusmapper db
+  template`, with a row for each sequence. A table may now be separated by
+  tabs, commas or semicolons, as Excel saves it.
+- *Open folder* puts the folder in front of the window on all three systems.
+- **Start files for people who do not use a terminal**: `Start VirusMAPPER.bat`
+  on Windows and `start.sh` on Linux and macOS. They install nothing, fetch
+  BLAST+ from NCBI once if the computer has none, and open the window. The
+  README now begins with them, and the reference follows as a second part.
+- The university's institutional green, #94B43B, as an accent. No call is ever
+  shown in green, which would read as "healthy".
+- A new icon, a plant whose bloom is a virus particle, in green. Drawn for this
+  tool; it uses no emblem of the university.
+- The author's mark in About, a double helix in a rain of bases.
+- About shows how a run works, as a diagram of this tool's own steps.
+- In History, tick several results and make one report of them. Each result has
+  *Open PDF report*.
+- Building a first database starts from a ready-made NCBI search, opened in your
+  own browser, with the steps to follow there. The program fetches nothing.
+- The run history, with the calls, identity range and flags of each run.
+- The credits, the group and the funding of the thesis version, in About.
+- `gui` takes `--mode` and `--port`. The portable download carries
+  `virusmapper-window`, which opens the window with a double-click.
+- Removed the matplotlib coverage figures and the `report` extra with them. The
+  window draws depth itself; the per-position files are unchanged.
 
 ### Databases
 

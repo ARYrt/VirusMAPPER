@@ -77,18 +77,18 @@ that pins it. If a change cannot be tested, say why in the change itself.
 ## Before you push
 
 ```sh
-python -m pip install -e ".[report]" pytest ruff
+python -m pip install -e ".[dev]"
 
 ruff check .
 python -m pytest -q
 ```
 
-The window's tests need tkinter and a display. Without them those tests are
-skipped, and say so. On a Linux machine with no screen:
+The window's tests need no display. One of them drives the page in a real
+browser, needs Node with Playwright, and is skipped, saying so, without it:
 
 ```sh
-sudo apt-get install python3-tk xvfb
-xvfb-run -a python -m pytest -q
+npm install --no-save playwright && npx playwright install chromium
+VIRUSMAPPER_PAGE_TEST=1 python -m pytest -q tests/test_gui.py
 ```
 
 The end-to-end tests need `blastn` and `makeblastdb` on `PATH`

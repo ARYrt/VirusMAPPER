@@ -113,6 +113,7 @@ on one row so that you can.
 ```bash
 virusmapper db links [NAME]               # ready-made NCBI searches, with numbered steps
 virusmapper db build FILE... --out DIR    # make a catalogue from GenBank or FASTA files
+virusmapper db template [FILE...] --out CSV  # a metadata table to fill in
 virusmapper db import SOURCE --out DIR    # adopt a legacy table or a BLAST database
 virusmapper db index PATH                 # build the BLAST index
 virusmapper db info PATH                  # what is in a catalogue, and what class it is
@@ -128,13 +129,19 @@ The whole path, from downloading sequences to running against them, is in
 | --- | --- |
 | `--out` | directory to write the catalogue into. Required |
 | `--name` | the id recorded on every run. Defaults to the directory name |
-| `--metadata` | a tab-separated table stating what the sequence files do not: `accession`, `name`, `family`, `genus`, `topology`, `host`, `country`, `segment`. Needed for FASTA, optional for GenBank |
+| `--metadata` | a table, separated by tabs, commas or semicolons, stating what the sequence files do not: `accession`, `name`, `family`, `genus`, `topology`, `host`, `country`, `segment`. Needed for FASTA, optional for GenBank |
 | `--description` | what the catalogue is for, in your own words. Recorded in the catalogue and printed on every report |
 | `--query` | how the sequences were chosen, for example the NCBI query. Recorded so the catalogue can be rebuilt |
 | `--ictv-msl` | the ICTV release you checked the taxonomy against, if you did |
 | `--include-unverified` | keep records NCBI marked `UNVERIFIED`. Excluded by default |
 | `--mask` | soft-mask with DustMasker and WindowMasker, as PVDP does. Off by default |
 | `--no-index` | skip `makeblastdb`; run `db index` yourself later |
+
+### `db template`
+
+`virusmapper db template FILE... --out metadata.csv` writes a metadata table to
+fill in, with a row for each record in the files and its accession in place.
+Without files it writes the columns and an example. It never replaces a file.
 
 ### `db import`
 
@@ -167,6 +174,8 @@ people who wrote them; the command says so every time.
 ## The other commands
 
 ```bash
+virusmapper bug                # a bug report to send, with the version filled in
+virusmapper storage            # disk space VirusMAPPER takes; --json for scripts
 virusmapper doctor             # check the installation; --db PATH also verifies a catalogue
 virusmapper report DIR         # re-print a finished run; --json for the raw result
 virusmapper report DIR --pdf   # write the run's PDF report again
@@ -250,7 +259,16 @@ answer about graphics cards, is [stress-test.md](stress-test.md).
 (the same seed gives byte-identical output) and `--pool`. It is what generated
 the bundled test files.
 
-`virusmapper gui` opens a desktop window over the same engine. It needs
-`tkinter`, which is in the bundle. The command line is the real interface and
-the window is a convenience; anything the window can do, `run` can do. The
+### `gui`
+
+`virusmapper gui` opens the optional window over the same engine. It is a page
+served to this computer only, on 127.0.0.1, and no reads or results leave the machine.
+
+| Option | What it does |
+| --- | --- |
+| `--mode` | `auto` (the default) uses the best window this computer has: a native one if `pywebview` is installed, then Edge or Chrome without its tabs, then the default browser. `window` refuses the browser tab. `browser` goes straight to it. `serve` opens nothing and prints the address |
+| `--port` | the port to use on 127.0.0.1. The default, `0`, takes any free one |
+
+The command line is the real interface and the window is a convenience;
+anything the window can do, the command line can do. The
 window shows the same constraints and the same wording as the text report.

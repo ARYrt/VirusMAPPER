@@ -1,0 +1,3 @@
+# The Windows start file must keep Windows line ends in a downloaded ZIP.
+*.bat text eol=crlf
+*.sh text eol=lf

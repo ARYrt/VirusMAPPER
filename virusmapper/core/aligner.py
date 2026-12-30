@@ -14,7 +14,6 @@ same information.
 """
 
 import os
-import subprocess
 
 from virusmapper.core import tools
 
@@ -45,13 +44,13 @@ class MagicBlast:
             argv += ["-num_threads", str(self.threads)]
         return argv
 
-    def run(self, query_fasta, out_sam, progress=None):
+    def run(self, query_fasta, out_sam, progress=None, stop=None):
         tools.require("magicblast")
         os.makedirs(os.path.dirname(os.path.abspath(out_sam)), exist_ok=True)
         argv = self.argv(query_fasta, out_sam)
         if progress is not None:
             progress("aligning with magicblast")
-        completed = subprocess.run(argv, capture_output=True, text=True, check=False)
+        completed = tools.execute(argv, stop=stop)
         if completed.returncode != 0:
             raise AlignerError(
                 "magicblast exited with status %d: %s"

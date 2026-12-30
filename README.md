@@ -1,5 +1,112 @@
 # VirusMAPPER
 
+**Find out which known plant viruses the reads from your sequencer match. On your own computer, offline.**
+
+![The command line reporting two matching references in one bundled sample and a weak, distant match in another, then the same engine in the window on Windows, Linux and macOS: a run being started, the laboratory animation, a weak result with its identity and flags, and the databases](site/media/teaser.gif)
+
+> **Screening, not a diagnostic.** VirusMAPPER says that reads match a
+> reference. It does not say that a plant is infected. Confirm every result with
+> an independent targeted assay, as EPPO PM 7/151 asks.
+> [What it can and cannot tell you](#scope-and-disclaimer).
+
+![Caution. Licence: intended MIT, not yet granted. Until the file lands: read the code, try it, and do not redistribute it.](images/licence-caution.svg)
+
+## Start here
+
+You need no commands and no account. Three steps: get it, open it, try the
+sample that comes with it. The first start downloads one free program, BLAST+,
+from NCBI. After that it works without internet.
+
+### Windows
+
+1. Install **Python** from [python.org/downloads](https://www.python.org/downloads/).
+   In its first window, tick **Add python.exe to PATH**.
+2. On this page press the green **Code** button, then **Download ZIP**.
+3. Right-click the ZIP and choose **Extract All**.
+4. Open the new folder and double-click **Start VirusMAPPER**.
+   If a blue box says *Windows protected your PC*, press **More info**, then
+   **Run anyway**. It appears because the file is not signed.
+
+### Linux
+
+1. Python is already there on Linux Mint and Ubuntu.
+2. On this page press the green **Code** button, then **Download ZIP**.
+3. Right-click the ZIP and choose **Extract Here**.
+4. Open the new folder, right-click an empty spot, choose **Open in Terminal**,
+   type this and press Enter:
+
+   ```sh
+   sh start.sh
+   ```
+
+### macOS
+
+1. Install **Python** from [python.org/downloads](https://www.python.org/downloads/).
+2. On this page press the green **Code** button, then **Download ZIP**. If it
+   does not unpack by itself, double-click it.
+3. Open **Terminal**. Type `cd`, a space, drag the new folder onto the
+   Terminal window and press Enter.
+4. Type this and press Enter:
+
+   ```sh
+   sh start.sh
+   ```
+
+| Windows | Linux | macOS |
+| --- | --- | --- |
+| ![A result in the window on Windows](site/media/interface-windows.png) | ![A result in the window on Linux](site/media/interface-linux.png) | ![A result in the window on macOS](site/media/interface-macos.png) |
+
+A small black window opens too. Leave it open while you work.
+
+### Your first result
+
+![Choosing the bundled sample, pulling the rocket up to start, and the result: two references matched](site/media/first-run.gif)
+
+1. Beside **Try it with**, press **demo_positive**. It is a made-up sample that
+   comes with the program.
+2. On the left, **pull the rocket up and let go**. That starts the analysis.
+   *Start without dragging* does the same. If the rocket is grey, press it: the
+   window shows what is still missing.
+3. In a few seconds you see two rows, **Potato virus Y** and **Potato virus X**.
+   That is the right answer for this sample.
+
+Then try **demo_divergent**. It gives a *Weak signal*: the reads resemble Potato
+virus Y but are too different to be called that species, and the window says so.
+
+**Read each row as a whole:** the call, the identity and the flags together.
+
+### Your own samples
+
+1. Press **Choose…** for *Reads 1* and *Reads 2* and pick your FASTQ files.
+   `.gz` files are fine.
+2. Under **Database**, press **Build new…**. The database that comes with the
+   program has five potato viruses and is only for trying it out. The window
+   shows how to get sequences from NCBI.
+3. Pull the rocket up. Results are kept under **History**. **Open PDF report** on a
+   result gives a file to share, and ticking several in History makes one report
+   of them all.
+
+Your reads never leave your computer.
+
+**Stuck?** See the page for [Windows](docs/walkthrough-windows.md),
+[Linux](docs/walkthrough-linux.md) or [macOS](docs/walkthrough-macos.md), or
+[Troubleshooting](#troubleshooting).
+
+---
+
+### Something went wrong?
+
+Press **Report a bug** at the foot of the side panel. Say what happened, and
+press **Write the email**: your mail program opens with the report ready, and you
+send it. No account is needed. Without a mail program, press **Copy** and paste
+it in a message. The program sends nothing itself, and it leaves file names and
+folders out. From the command line, `virusmapper bug` prints the same report.
+
+# In detail
+
+Everything below is reference: what the tool claims and does not, the command
+line, databases, and how the project is kept.
+
 Reference-guided screening of sequencing reads for plant viruses, for a computer
 on a laboratory bench. It takes Illumina FASTQ, searches it against a reference
 catalogue you control, and reports — per reference — how many reads aligned, how
@@ -9,33 +116,34 @@ sequence reconstructed from them.
 It runs offline. There is no account, no upload, and no service deciding what is
 in the database.
 
-> ### Scope and disclaimer
->
-> **VirusMAPPER is a screening and triage tool. It is not a diagnostic.**
->
-> - It reports that **reads align to a reference**. It does not report that a
->   plant is infected, and its outputs are worded so they cannot be read that way.
-> - **Every reported record requires confirmation by an independent targeted
->   assay**, as **EPPO PM 7/151** asks of any high-throughput sequencing result.
->   `confirmation_required` is true on every record and no option turns it off.
-> - **There has been no wet-lab validation.** No sensitivity, no specificity, no
->   false positive rate and no limit of detection (LoD) has been measured for
->   this tool, so none is stated anywhere in it, and a test fails the build if
->   one appears.
-> - `confidence` is a **read-distribution score**, not a probability of
->   infection. See [Interpreting results](#interpreting-results).
+## Scope and disclaimer
+
+**VirusMAPPER is a screening and triage tool. It is not a diagnostic.**
+
+- It reports that **reads align to a reference**. It does not report that a
+  plant is infected, and its outputs are worded so they cannot be read that way.
+- **Every reported record requires confirmation by an independent targeted
+  assay**, as **EPPO PM 7/151** asks of any high-throughput sequencing result.
+  `confirmation_required` is true on every record and no option turns it off.
+- **There has been no wet-lab validation.** No sensitivity, no specificity, no
+  false positive rate and no limit of detection (LoD) has been measured for
+  this tool, so none is stated anywhere in it, and a test fails the build if
+  one appears.
+- `confidence` is a **read-distribution score**, not a probability of
+  infection. See [Interpreting results](#interpreting-results).
 
 ![A run on the bundled positive sample, captured from the terminal](images/terminal-run-positive.svg)
 
-*A real run on the bundled `demo_positive` sample. The pictures in this README
-are regenerated from actual runs by `scripts/make_readme_images.py`; none is a
-mock-up.*
-
----
+*A real run on the bundled `demo_positive` sample. The terminal pictures are
+regenerated from actual runs by `scripts/make_readme_images.py`. The pictures of
+the window are photographs of it running on each system, taken by
+`scripts/capture_window.py`. None is a mock-up. In the animation at the top the
+terminal is redrawn from a run's real output and only part of the report is
+shown; the three windows are played at different speeds so that they end
+together; and the larger window after them is one run on Linux, cut for length,
+with simulated reads.*
 
 ## Status — read this first
-
-![Caution. Licence: intended MIT, not yet granted. Until the file lands: read the code, try it, and do not redistribute it.](images/licence-caution.svg)
 
 **Version `2.0.0.dev0`: a development version. No release has been published.**
 `master` has held this rework since 30 December 2026, and work continues on `dev`.
@@ -51,7 +159,7 @@ mock-up.*
 | **Where the laboratory's data goes** | **Nowhere. The laboratory's sequence data does not leave the laboratory's computers.** The tool is installed and run where the data is, and there is no hosted version for the laboratory outside the institution. An earlier proposal to run the laboratory's samples from a page on a personal website is withdrawn. |
 | **Laboratory-owned computing** | **A proposal, nothing built.** If the laboratory ever wants more computing than a bench computer has, [`LAB_CLOUD.md`](LAB_CLOUD.md) sets out what it would take on resources the university controls, and asks whether it is wanted at all. |
 | **Project page** | [aryrt.github.io/VirusMAPPER](https://aryrt.github.io/VirusMAPPER/) is built from `site/` on `dev`. It says at the top that this is a development version with no release, offers no download and runs nothing. |
-| **Desktop window** | Works, and is an optional extra. A redesigned interface is being built separately, so it is not pictured here. |
+| **Desktop window** | Works, and is an optional extra over the same engine. [What it looks like](#the-optional-window). |
 
 Honest summary of where the value is, and where it is overstated, plus what is
 worth adding next: [`ROADMAP.md`](ROADMAP.md).
@@ -128,10 +236,11 @@ python -m pip install -e .
 
 That gives you the `virusmapper` command. **It installs no third-party
 packages** — the engine, the command line and the window are standard library
-only. One optional extra adds coverage figures:
+only. One optional extra gives the window a native frame and file dialogs in
+place of a browser's:
 
 ```sh
-python -m pip install -e ".[report]"   # matplotlib
+python -m pip install -e ".[gui]"   # pywebview
 ```
 
 For BLAST+, either use your system's (`sudo apt-get install ncbi-blast+`,
@@ -208,6 +317,8 @@ uses a graphics card: BLAST+ runs on the processor.
 | `report` | re-print a finished run; `--pdf` writes its PDF report again |
 | `consolidate` | one PDF report and one table over several finished runs |
 | `doctor` | check the installation by actually running the tools |
+| `bug` | a bug report with the version and system filled in, to send yourself |
+| `storage` | how much disk space the program, its results and its databases take |
 | `db links` | links that open a ready-made search on NCBI's own pages, with numbered steps |
 | `db build` | build a catalogue from GenBank or FASTA files you supply |
 | `db import` | adopt an existing table or BLAST database as a catalogue |
@@ -307,7 +418,6 @@ output that gets separated from the rest still says what it is:
 | `*_results.json`, `run_manifest.json` | a `constraints` block: `tool_class: screening_triage`, `is_diagnostic: false`, `wet_lab_validation: false`, `confirmation_standard: EPPO PM 7/151` |
 | `*_summary.tsv` | three `#` comment lines, and `confirmation_required` and `below_species_demarcation` columns |
 | `*_consensus.fasta` | every header ends with a notice, because a consensus sequence is the output most likely to be pasted somewhere on its own |
-| coverage figures | the title names the closest reference, the call, the identity and the score together |
 
 One module, `virusmapper/core/constraints.py`, holds the wording, and every
 interface takes it from there.
@@ -499,8 +609,23 @@ masking, building a host database for `--host-db`, and keeping a catalogue
 current without breaking old results — is in
 **[`docs/own-database.md`](docs/own-database.md)**.
 
-The optional window uses the same catalogues: it shows the one it will search,
-with its class, before a run, and has a button to choose another.
+## The optional window
+
+`virusmapper gui` opens a window over the same engine. It shows the same calls,
+identity and flags together, and the same notice on every view. It names the
+database before a run, keeps a history, and can add or build a database. It runs
+on this computer only and adds nothing to the installation. A run starts by
+pulling a small rocket up its pad, or with a plain button beside it. A database
+is dragged from the side panel or clicked. Settings has a switch for each of the
+two. **Files** manages VirusMAPPER's own folders, with a bin, and never touches
+any other.
+
+![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](site/media/interface-running.gif)
+
+*The three pictures under [Start here](#start-here) show the bundled
+`demo_positive` sample on each system. The Windows one was
+taken on Windows Server 2025, and the macOS one on macOS 26, the versions
+GitHub's build machines run.*
 
 ## Supported input
 
@@ -517,7 +642,7 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 
 | Module | Responsibility |
 | --- | --- |
-| `virusmapper/cli.py` | `run`, `report`, `consolidate`, `doctor`, `db`, `benchmark`, `stress`, `simulate`, `gui` |
+| `virusmapper/cli.py` | `run`, `report`, `consolidate`, `doctor`, `db`, `benchmark`, `stress`, `simulate`, `storage`, `bug`, `gui` |
 | `virusmapper/core/stages.py` | The five stages of a run, named once |
 | `virusmapper/core/constraints.py` | What the tool may and may not claim; the one source of that wording |
 | `virusmapper/core/seqio.py` | FASTQ and FASTA input, IUPAC-safe, streaming |
@@ -533,7 +658,6 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 | `virusmapper/core/pileup.py` | Per-position counts and the consensus call |
 | `virusmapper/core/evidence.py` | Breadth, depth, RPM, evenness, dispersion, the read-distribution score |
 | `virusmapper/core/report.py` | FASTA, TSV, JSON, the text report and the status line |
-| `virusmapper/core/plots.py` | Coverage figures, when matplotlib is present |
 | `virusmapper/core/pdfcanvas.py` | A small PDF writer, standard library only |
 | `virusmapper/core/pdfreport.py` | The PDF report of a run, and the consolidated report over several |
 | `virusmapper/core/ncbi_links.py` | Ready-made NCBI searches and the steps printed with them |
@@ -543,7 +667,7 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 | `virusmapper/core/tools.py` | Finding the external binaries, and proving they run |
 | `virusmapper/core/paths.py` | Install, data and output locations |
 | `virusmapper/core/pipeline.py` | Stage order |
-| `virusmapper/ui.py`, `workflow.py`, `guiconfig.py` | The optional Tk window, its worker thread and its settings |
+| `virusmapper/gui/` | The optional window: a local page in `web/`, the server behind it, and the run history |
 | `virusmapper/simulate/` | Read simulator, for the bundled test files; `stress.py` writes the large synthetic set |
 
 Supporting directories: `packaging/` (the portable bundle and the BLAST+

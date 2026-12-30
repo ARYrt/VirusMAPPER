@@ -22,7 +22,7 @@ CLI is also the only interface that can be tested in CI and scripted by a lab.
 ---
 
 ## ADR-002 — Tk is kept for the optional UI
-**2026-12-30. Accepted.**
+**2026-12-30. Superseded by ADR-030.**
 
 Rather than React/FastAPI, Tauri or Electron.
 
@@ -609,6 +609,8 @@ pipeline still wait on the supervisors.
 which the file is added and this record is amended. For the laboratory's own computing, their
 answers in `LAB_CLOUD.md` section 8. Rule 1 is not expected to change.
 
+---
+
 ## ADR-025 — The rework goes to `master` on its author's decision; a release, the licence and anything from PVDP still wait
 **2026-12-30. Accepted. Directed by the thesis author. Amends ADR-015, and the gate stated in
 `PROPOSAL.md` and in every status line until today.**
@@ -660,6 +662,8 @@ the thesis version and carries a note instead.
 objection to the rework being on `master` at all would be met by moving `master` back to
 `thesis-v1.0`, which stays possible because that branch and this history are kept.
 
+---
+
 ## ADR-026 — A run's folder is named for the person who has to find it
 **2026-12-30. Accepted. Asked for by the thesis author; the fields were chosen here.**
 
@@ -687,6 +691,8 @@ a diagnosis in a file listing, which is what this tool does not give. Spaces or 
 in the name: readable on one system and broken on another.
 
 *What would change it.* A laboratory naming rule for samples that the fields should follow.
+
+---
 
 ## ADR-027 — The PDF reports are drawn by the program itself, from the standard library
 **2026-12-30. Accepted. The requirement is the thesis author's: every run has a PDF report in its
@@ -732,6 +738,8 @@ and checks each of these.
 
 *What would change it.* A need the writer cannot meet without becoming a library: text outside
 Latin scripts, or charts beyond the handful it has.
+
+---
 
 ## ADR-028 — No graphics card option; `--threads` shares the reads or the database, by size
 **2026-12-30. Accepted. The author asked whether a graphics card could be chosen for heavy work.
@@ -806,6 +814,8 @@ is the author's call.
 *Rejected.* Cutting the reads into pieces and starting several `blastn` processes: it works on
 any BLAST+ but adds code for what BLAST+ 2.12 already does.
 
+---
+
 ## ADR-029 — The speed table holds measured runs only, and a benchmark says nothing about detection
 **2026-12-30. Accepted. Asked for by the thesis author: the table of runs on different desktops
 was "what I had in hand back then", and should become a benchmark.**
@@ -840,3 +850,44 @@ with the load on shared machines; it runs when asked and when the benchmark itse
 *What would change it.* Real reads the laboratory is willing to time on. That would be a second
 workload, kept on the laboratory's computers like all its data (ADR-024), never a replacement
 for the seeded one.
+
+---
+
+## ADR-030 — The window is a local page in whatever window the computer already has
+**2026-12-30. Accepted. Supersedes ADR-002.**
+
+The optional window is HTML, CSS and JavaScript in `virusmapper/gui/web/`, served by the standard
+library's HTTP server on 127.0.0.1 and shown in the best window available: pywebview if it is
+installed, then Edge or Chrome in app mode, then a tab in the default browser.
+
+*Why.* ADR-002 named the condition that would change it, a visual standard Tk cannot meet, and the
+request for a Mac-like interface is that condition. A page meets it with no new dependency: the
+core install stays standard library only, the same files draw the same window on three systems, and
+the bundle grows by the size of the page. Electron would add a browser of its own to every
+download, Tauri a Rust toolchain to the build, and Qt a large library under a licence to track.
+
+*What guards it.* The server binds to 127.0.0.1 only, asks for a random token on every call, checks
+the Host header, and sends a policy that stops the page loading anything from elsewhere. The
+typeface is in the package, so the window works offline. The window calls the same
+`pipeline.run` as the command line, and `virusmapper/core/` still imports no UI.
+
+*One theme, dark.* Decided by the thesis author. The colours are in one file,
+`virusmapper/gui/web/palette.css`, which the project page copies.
+
+*What it costs.* The look depends on the browser engine present, and without pywebview file dialogs
+are the page's own. The coverage figures drawn with matplotlib are gone; the window draws depth
+from the run's own files, and the same numbers remain in the outputs.
+
+*The progress animation* is a separate file with a small contract, `web/loader/README.md`, so the
+character can be redrawn without touching the rest.
+
+*It manages files only in its own folders.* The Files view reaches the results, the databases and
+one folder for the person's own files. A path that leaves them, a link, a taken name and a change
+inside a result or a database are refused, and removing is a move to a bin (`gui/files.py`).
+
+*Playful actions can be put away.* Launching the rocket and dragging a database each have a plain
+way that is always there, and a switch in Settings, because the window is also used by people who
+want none of it.
+
+*What would change it.* A signed macOS app with a budget for a developer account, or a need for the
+window to be used from another computer, which this server refuses by design.

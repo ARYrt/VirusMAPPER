@@ -1,7 +1,7 @@
 """VirusMAPPER: reference-guided detection of plant viruses in sequencing reads.
 
 The command line in :mod:`virusmapper.cli` is the native interface; the desktop
-window in :mod:`virusmapper.ui` is an optional front end over the same engine.
+window in :mod:`virusmapper.gui` is an optional front end over the same engine.
 Both drive :func:`virusmapper.core.pipeline.run`, which imports no UI toolkit.
 
 ``python VirusMAPPER.py`` still opens the window, as the thesis version did.

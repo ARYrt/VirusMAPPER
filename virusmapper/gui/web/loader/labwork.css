@@ -1,0 +1,186 @@
+/* VirusMAPPER loader: colours only. All motion lives in labwork.js. Drawn for a dark page.
+   The host may set --cg-accent, --cg-accent-2, --cg-ink, --cg-ground, --cg-shadow
+   on any ancestor; everything below reads them with a fallback. */
+.cg-root {
+  --_a: var(--cg-accent, #2f6bff);
+  --_b: var(--cg-accent-2, #5ac8fa);
+  --_ink: var(--cg-ink, #2b3550);
+  --_ground: var(--cg-ground, #343c52);
+  --_shadow: var(--cg-shadow, rgba(0, 0, 0, .42));
+  --_coat: #f7f9fd;
+  --_coat-mid: #e3eaf5;
+  --_coat-shade: #bccae0;
+  --_coat-line: #8c9dbb;
+  --_lining: #8b9bb8;
+  --_trouser: #64769f;
+  --_trouser-2: #52638b;
+  --_shoe: #46547a;
+  --_sole: #a9b7d2;
+  --_metal: #e6ebf4;
+  --_metal-2: #9cabc3;
+  --_metal-line: #75859f;
+  --_wood: #4b5673;
+  --_wood-2: #3d4761;
+  --_wood-line: #66738f;
+  --_eq: #e4ebf7;
+  --_eq-2: #aebbd3;
+  --_eq-line: #7f90b0;
+  --_dark: #1b2438;
+  --_leaf: #5fb487;
+  --_leaf-2: #469a72;
+  --_leaf-line: #2f7a5a;
+  --_skin: #dfae8a;
+  --_skin-2: #c78f6b;
+  --_hair: #47516f;
+  --_hair-2: #626e90;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  line-height: 0;
+}
+.cg-svg { display: block; width: 100%; height: auto; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
+.cg-svg .cg-reads, .cg-svg .cg-text, .cg-svg .cg-keys, .cg-svg .cg-slots, .cg-svg .cg-vent { stroke-linecap: butt; }
+
+.cg-coat { stroke: var(--_coat-line); stroke-width: 1.1; }
+.cg-fold { fill: none; stroke: var(--_coat-shade); stroke-width: 1.7; }
+.cg-seam { fill: none; stroke: var(--_coat-line); stroke-width: 1; }
+.cg-lining { fill: var(--_lining); }
+.cg-sleeve-base { fill: var(--_coat-shade); stroke: var(--_coat-line); stroke-width: 1.1; }
+.cg-sleeve-top { fill: var(--_coat); }
+.cg-button { fill: var(--_coat-shade); stroke: var(--_coat-line); stroke-width: .8; }
+.cg-shirt { fill: var(--_b); }
+.cg-shirt-tint { fill: #fff; opacity: .22; }
+.cg-shirt-line { fill: none; stroke: var(--_a); stroke-width: 1; opacity: .55; }
+.cg-shirt-collar { fill: #e3f1fc; }
+.cg-belt { fill: none; stroke: var(--_shoe); stroke-width: 3.4; }
+.cg-lapel-shadow { fill: var(--_coat-shade); }
+.cg-leg { fill: var(--_trouser); }
+.cg-leg-far { fill: var(--_trouser-2); }
+.cg-shoe { fill: var(--_shoe); }
+.cg-sole { fill: none; stroke: var(--_sole); stroke-width: 2; }
+.cg-skin { fill: var(--_skin); }
+.cg-skin-2 { fill: var(--_skin-2); }
+.cg-skin-line { fill: none; stroke: var(--_skin-2); stroke-width: 1.1; }
+.cg-hair { fill: var(--_hair); }
+.cg-hair-line { fill: none; stroke: var(--_hair-2); stroke-width: 1.3; }
+.cg-eye { fill: #232b42; }
+.cg-brow { fill: none; stroke: var(--_hair); stroke-width: 1.7; }
+.cg-mouth { fill: none; stroke: #94563f; stroke-width: 1.5; }
+.cg-lens { fill: #e6f3ff; fill-opacity: .20; stroke: var(--_a); stroke-width: 1.35; }
+.cg-glint { fill: none; stroke: #fff; stroke-width: 1.5; opacity: .75; }
+.cg-temple { fill: none; stroke: var(--_a); stroke-width: 1.8; }
+
+.cg-shadow { fill: var(--_shadow); }
+.cg-ground { stroke: var(--_ground); stroke-width: 2; }
+.cg-wood { fill: var(--_wood); stroke: var(--_wood-line); stroke-width: 1.1; }
+.cg-wood-2 { fill: var(--_wood-2); stroke: var(--_wood-line); stroke-width: 1.1; }
+.cg-metal-line { fill: none; stroke: var(--_metal-line); stroke-width: 2.4; }
+.cg-wheel { fill: var(--_metal-line); }
+
+/* bench, wall and trolley */
+.cg-top { fill: #53628a; }
+.cg-top-hi { fill: none; stroke: #7e8fb8; stroke-width: 1.2; }
+.cg-edge { fill: #3f4c6e; }
+.cg-under { fill: #10172a; opacity: .4; }
+.cg-handle { fill: none; stroke: var(--_metal-line); stroke-width: 2.2; }
+.cg-spoke { fill: none; stroke: var(--_wood-2); stroke-width: 1.2; }
+.cg-wall { opacity: .82; }
+.cg-l0 { fill: #4a78dd; }
+.cg-l1 { fill: var(--_b); }
+.cg-l2 { fill: #7f8be0; }
+.cg-l3 { fill: #49b0c0; }
+.cg-label { fill: #eef3fc; opacity: .9; }
+.cg-mark { fill: none; stroke: #fff; stroke-width: 1.6; opacity: .8; }
+.cg-mark-thin { fill: none; stroke: #fff; stroke-width: 1.2; opacity: .7; }
+.cg-mark-dark { fill: none; stroke: #7486ad; stroke-width: 1.3; }
+.cg-sky { fill: #2c4a86; }
+.cg-moon { fill: #dfe9fb; opacity: .85; }
+.cg-hill-2 { fill: #2a5073; }
+.cg-hill { fill: #1f3d52; }
+.cg-lights { fill: none; stroke: #ffe2a6; stroke-width: 1.7; opacity: .8; }
+.cg-frame { fill: none; stroke: #7a8bb0; stroke-width: 3; }
+.cg-clock { fill: #dfe7f5; stroke: #7a8bb0; stroke-width: 2.6; }
+.cg-tick { fill: none; stroke: #7a8bb0; stroke-width: 1.5; }
+.cg-hand { fill: none; stroke: #2b3550; stroke-width: 2; }
+.cg-sheet { fill: #dbe4f4; }
+.cg-sketch { fill: none; stroke: #54719f; stroke-width: .8; }
+.cg-sketch2 { fill: none; stroke: #54719f; stroke-width: 1.8; }
+
+/* equipment */
+.cg-eq { fill: var(--_eq); stroke: var(--_eq-line); stroke-width: 1; }
+.cg-eq2 { fill: var(--_eq-2); stroke: var(--_eq-line); stroke-width: 1; }
+.cg-lid, .cg-lid2 { fill: #c9d6ec; stroke: var(--_eq-line); stroke-width: 1.1; }
+.cg-lid2 { fill: #a9cdf5; fill-opacity: .42; stroke: #a9c6ee; }
+.cg-window { fill: #24345c; }
+.cg-heat { fill: #7486ad; }
+.cg-dark { fill: var(--_dark); }
+.cg-metal2 { fill: var(--_metal-2); }
+.cg-metal3 { fill: #c3cee2; stroke: var(--_metal-line); stroke-width: 1; }
+.cg-metal-line2 { fill: none; stroke: var(--_metal-line); stroke-width: 2.2; }
+.cg-btn { fill: var(--_a); }
+.cg-led { fill: var(--_b); }
+.cg-glow { fill: var(--_b); }
+.cg-glow-line { fill: none; stroke: var(--_b); stroke-width: 1.7; }
+.cg-vent { fill: none; stroke: var(--_eq-line); stroke-width: 1.5; }
+.cg-bowl-in { fill: #26314d; stroke: var(--_eq-line); stroke-width: 1; }
+.cg-rotor { fill: #8494b4; }
+.cg-slots { fill: none; stroke: #26314d; stroke-width: 3.6; stroke-dasharray: 5 6.4; }
+.cg-blur { fill: none; stroke: #b9d6ff; stroke-width: 2; stroke-dasharray: 9 4 5 8; }
+.cg-holes { fill: none; stroke: #11192c; stroke-width: 2.6; stroke-dasharray: 0 6.4; }
+.cg-eq2 + .cg-bowl-in + .cg-holes { stroke: #8595b5; }
+.cg-strip { fill: var(--_b); }
+.cg-reads { fill: none; stroke-width: 2.6; }
+.cg-r0 { stroke: #6295ff; }
+.cg-r1 { stroke: #5ac8fa; }
+.cg-r2 { stroke: #8fa2ee; }
+.cg-beam { fill: #bfe4ff; }
+.cg-bezel { fill: #8b9bb8; }
+.cg-axis { fill: none; stroke: #8b9bb8; stroke-width: 1.3; }
+.cg-grid { fill: none; stroke: #35425f; stroke-width: .9; }
+.cg-curve { fill: none; stroke: var(--_b); stroke-width: 2.1; }
+.cg-text { fill: none; stroke: #8fb2f5; stroke-width: 2.6; }
+.cg-caret { fill: none; stroke: #edf2fc; stroke-width: 1.8; }
+.cg-keys { fill: none; stroke: #56678f; stroke-width: 2.5; stroke-dasharray: 3.4 1.36; }
+.cg-shade { fill: #7a8bb0; }
+.cg-bulb { fill: #f2f7ff; }
+
+/* glass, tubes, plates */
+.cg-glass { fill: #d5e6ff; fill-opacity: .26; stroke: #a9c0e4; stroke-width: 1; }
+.cg-glass-line { fill: none; stroke: #c4d6f2; stroke-width: 1.2; }
+.cg-liquid { fill: var(--_b); fill-opacity: .88; }
+.cg-cap { fill: #7fa6f3; }
+.cg-column { fill: #eef3fc; fill-opacity: .75; }
+.cg-rack { fill: #3f6cd0; }
+.cg-rack-2 { fill: #2c4c99; }
+.cg-rack-line { fill: none; stroke: #fff; stroke-opacity: .3; stroke-width: 1.4; }
+.cg-tip { fill: #e3efff; fill-opacity: .75; stroke: #a9c0e4; stroke-width: .5; }
+.cg-tiplines { fill: none; stroke: #cfe0fb; stroke-width: 1.8; opacity: .7; }
+.cg-tipdots { fill: none; stroke: #d5e6ff; stroke-width: 3; stroke-dasharray: 0 6; }
+.cg-tubeline { fill: none; stroke: #c4d6f2; stroke-width: 1.8; }
+.cg-plate { fill: #cfe0f8; fill-opacity: .8; stroke: #8fa8d2; stroke-width: 1; }
+.cg-plate2 { fill: #a7bfe4; stroke: #8fa8d2; stroke-width: 1; }
+.cg-well, .cg-well-on { fill: none; stroke: #6f86b3; stroke-width: 3.6; stroke-dasharray: 0 6.36; }
+.cg-well-on { stroke: #2f8fe0; }
+.cg-drop { fill: var(--_b); }
+
+/* leaves, mortar, cold, paper */
+.cg-leaf { fill: var(--_leaf); stroke: var(--_leaf-line); stroke-width: .8; }
+.cg-leaf-2 { fill: var(--_leaf-2); stroke: var(--_leaf-line); stroke-width: .8; }
+.cg-stem { fill: none; stroke: var(--_leaf-2); stroke-width: 1.8; }
+.cg-petal { fill: #d9d3f7; }
+.cg-yolk { fill: #f3cf7a; }
+.cg-pot { fill: #7386b4; }
+.cg-pot2 { fill: #8c9ec9; }
+.cg-bowl { fill: #e9eef8; stroke: var(--_eq-line); stroke-width: 1; }
+.cg-mash { fill: var(--_leaf-2); }
+.cg-glint2 { fill: none; stroke: #fff; stroke-width: 2; opacity: .7; }
+.cg-lipfog { fill: #eaf4ff; opacity: .5; }
+.cg-pour { fill: none; stroke: #e2f1ff; }
+.cg-tong { fill: #dfe7f4; stroke: #6f82a8; stroke-width: 1; }
+.cg-cover { fill: #3a62bd; }
+.cg-page { fill: #f1f5fc; stroke: #a9b9d4; stroke-width: .7; }
+.cg-fold2 { fill: none; stroke: #b9c6de; stroke-width: 1; }
+.cg-ink { fill: none; stroke: #4c68a4; stroke-width: 1.2; }
+.cg-box-in { fill: #1d2a4c; }
+.cg-grid2 { fill: none; stroke: #6d84b6; stroke-width: 1; }
+.cg-hi { fill: #fff; opacity: .2; }

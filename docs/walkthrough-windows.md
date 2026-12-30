@@ -10,6 +10,11 @@ sent anywhere. No internet connection is needed after the download.
 > positive rate or limit of detection is stated for it, because none has been
 > measured.
 
+> **Only want the window?** No release has been published yet, so the short way
+> is the one in the [README](../README.md#start-here): download the ZIP and
+> double-click **Start VirusMAPPER** in the unpacked folder. This page is the
+> longer way, for the packaged download and the command line.
+
 About fifteen minutes, most of it reading. Read section 1 before you start,
 because Windows will interrupt you and it helps to know why.
 
@@ -83,8 +88,8 @@ cd "$env:USERPROFILE\VirusMAPPER\virusmapper-<version>-windows-x64"
 ```
 
 Everything after this is typed into that window. A double-click does not run
-this program usefully — it is a command line tool, and it will tell you so and
-close.
+`virusmapper.exe` usefully — it is a command line tool, and it will tell you so
+and close. `virusmapper-window.exe` is the one to double-click; see section 9.
 
 ## 3. Check that it works
 
@@ -296,18 +301,10 @@ Close and reopen the terminal. Then `virusmapper doctor` works from anywhere.
 Do not move `virusmapper.exe` out of its folder on its own — it needs the files
 beside it.
 
-**A Start menu shortcut for the window.** Right-click `virusmapper.exe`, *Send
-to → Desktop (create shortcut)*, then open the shortcut's **Properties** and
-add ` gui` to the end of the Target box, after the closing quote:
-
-```
-"C:\Users\<you>\VirusMAPPER\...\virusmapper.exe" gui
-```
-
-That opens the desktop window instead of closing immediately. Move the
-shortcut into
+**An icon for the window.** `virusmapper-window.exe`, in the same folder, opens
+the window with a double-click and no terminal. Right-click it, *Send to →
+Desktop (create shortcut)*. Move the shortcut into
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs` to get it in the Start menu.
-You can set an icon in the same Properties dialog.
 
 The command line is the real interface and the window is a convenience;
 anything the window can do, `run` can do.
@@ -318,20 +315,65 @@ anything the window can do, `run` can do.
 .\virusmapper.exe gui
 ```
 
-The window is a front end over the same engine. It shows the database it will
-search before you run anything, with a **Choose...** button to pick another
-catalogue folder, and it starts on the demo catalogue so that it works straight
-away. That demo catalogue is five genomes and the window says so. Choose your
-own before using it on real material; see [own-database.md](own-database.md).
+The window is a front end over the same engine. It names the database it will
+search before you run anything, with its class and size, and lets you choose or
+build another. It starts on the demo catalogue so that it works straight away.
+That demo catalogue is five genomes and the window says so. Choose your own
+before using it on real material; see [own-database.md](own-database.md).
 
-When a run finishes, the window opens the same text report the command line
-prints, word for word: the notice at the top, the table with `CALL`, `IDENT`
-and `CONF` on one row, the line under any record below the species
-demarcation, the QC flags, and the constraints at the foot. Coverage figures
-appear if `matplotlib` is installed and are skipped if it is not.
+The first start shows a short **welcome**. It has a switch for each of the two
+actions that are done by dragging, the rocket and the databases. With a switch
+off, a plain button or a click does the job. **Settings**, at the foot of the
+side panel, has the same switches and shows the welcome again.
+
+1. **New analysis.** Choose the read files, or take one of the bundled samples,
+   and choose a database.
+   The arrow beside **Databases** opens the list of databases: drag one onto the
+   page, or click it.
+   Then pull the rocket in the side panel up and let go: it lifts off and the
+   analysis starts. Your files stay on this computer. A short pull starts
+   nothing. *Start without dragging*, or Enter with the rocket selected, does
+   the same. If something is missing, the rocket is grey: press it and the
+   window shows what to choose.
+2. **While it runs**, a laboratory worker prepares, extracts, loads and reads
+   samples, following the steps of the run: collapse, search, score, write. A
+   tube in the rack fills for each tenth of the work. *Stop* ends the search.
+3. **The result** shows the call, the closest reference, the identity and the
+   flags in the same row, always. Choose a row for its depth along the genome
+   and what each flag means. *Below species level* means the reads are evidence
+   for the genus, not for the species named.
+4. **History** keeps every run, including runs made from the command line in
+   the same results folder. Search it, or filter it by result, database, date
+   and kind. Tick two or more and press *One report of…* for a
+   single PDF and table over all of them. *Open PDF report* on a result opens
+   that run's own.
+5. **Databases** adds or builds a catalogue. For a first one, *Build new* has
+   ready-made NCBI searches, with the steps in a small panel you can move and
+   leave open. *Get a template* writes a table for the facts that FASTA files
+   do not carry.
+6. **Disk space**, at the foot of the side panel, shows what the program, its
+   results and its databases take. `virusmapper storage` prints the same.
+7. **Files** has VirusMAPPER's own folders and no others: results, databases, and
+   **My files** for what you want to keep beside them. Make folders, rename,
+   and drag things into a folder or press **Move…**. A result and a database
+   move whole. Nothing is written over, and **Undo** takes back the last move.
+   What you remove goes to the **Bin**, where **Put back** returns it to its
+   place. Files are deleted only when you empty the bin and type DELETE.
+8. **Report a bug**, at the foot of the side panel, writes the report for you to
+   send. It leaves file names and folders out.
+9. **About** shows how a run works, as a diagram, and has the credits.
+
+The notice at the foot of the window never goes away: every record needs an
+independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the
+text report the command line prints, word for word.
+
+The window runs on this computer only. Your reads and results never leave it,
+and no installation is needed: it uses the web view, Edge or Chrome the computer already has, and
+otherwise your default browser. `virusmapper gui --mode browser` asks for the
+browser directly.
 
 The command line is the real interface and the window is a convenience;
-anything the window can do, `run` can do.
+anything the window can do, the command line can do.
 
 ## Installing from source instead
 
@@ -387,9 +429,9 @@ and `testdata\` is at the top of the checkout. The `$env:Path` line lasts
 until you close the terminal; section 8 shows how to make a `PATH` change
 permanent, using these two folders instead of the download's.
 
-The window needs `tkinter`, which the python.org installer includes. Coverage
-figures need `matplotlib`:
-`.\.venv\Scripts\python -m pip install -e ".[report]"`.
+The window needs nothing more: it opens in Edge, which Windows has. For a native
+window with the Windows file dialogs, add
+`.\.venv\Scripts\python -m pip install -e ".[gui]"`.
 
 ## If something goes wrong
 
@@ -402,7 +444,7 @@ figures need `matplotlib`:
 | `[FAIL] blastn` in `doctor`, or `blastn exited with status 3221225781` | `blastn.exe` is there but its `.dll` files are not beside it. In the download they are in `_internal\blast`; from source, run `fetch_blast.py` again |
 | a message about an index it cannot read | `db index --force` on that catalogue |
 | very long paths failing | move the folder closer to `C:\`, or enable long paths |
-| the window closes instantly | you double-clicked it. Use a terminal, or add ` gui` |
+| the window closes instantly | you double-clicked it. Use a terminal, or double-click `virusmapper-window.exe` |
 
 ## What this tool does not tell you
 
