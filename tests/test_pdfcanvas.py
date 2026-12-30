@@ -1118,6 +1118,27 @@ class Drawing(unittest.TestCase):
         self.assertNotIn(b"/Annots", sample(compress=False).to_bytes().split(b"/Type /Page")[-1])
 
 
+def poppler(name):
+    """The path of a poppler tool, or None when it is absent or is another program.
+
+    A file called ``pdftotext`` is not always poppler's. Xpdf ships tools with
+    the same names, different options and a different text layout, and one of
+    them is on the PATH of GitHub's Windows machines. These tests are a second
+    opinion from poppler specifically, so anything else is treated as absent.
+    """
+
+    path = shutil.which(name)
+    if not path:
+        return None
+    try:
+        done = subprocess.run([path, "-v"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    banner = (done.stdout + done.stderr).decode("utf-8", "replace").lower()
+    return path if "poppler" in banner else None
+
+
 def run(*command):
     """Run a poppler tool: (exit code, stdout, what it complained about).
 
@@ -1142,7 +1163,7 @@ class Poppler(unittest.TestCase):
     def saved(self, document, name="test.pdf"):
         return document.save(os.path.join(self.folder, name))
 
-    @unittest.skipUnless(shutil.which("pdfinfo"), "pdfinfo (poppler) is not installed")
+    @unittest.skipUnless(poppler("pdfinfo"), "pdfinfo from poppler is not installed")
     def test_pdfinfo_accepts_the_file(self):
         created = datetime.datetime(2026, 12, 30, 17, 0, 0, tzinfo=datetime.timezone.utc)
         for compress in (True, False):
@@ -1164,7 +1185,7 @@ class Poppler(unittest.TestCase):
             self.assertIn("2026", fields["CreationDate"])
             self.assertTrue(fields["Page size"].startswith("595.28 x 841.89 pts"), fields)
 
-    @unittest.skipUnless(shutil.which("pdfinfo"), "pdfinfo (poppler) is not installed")
+    @unittest.skipUnless(poppler("pdfinfo"), "pdfinfo from poppler is not installed")
     def test_pdfinfo_reads_each_page_size(self):
         code, out, errors = run("pdfinfo", "-f", "1", "-l", "3", self.saved(sample()))
         self.assertEqual((code, errors), (0, ""))
@@ -1172,7 +1193,7 @@ class Poppler(unittest.TestCase):
         self.assertEqual(sizes, [("595.28", "841.89"), ("595.28", "841.89"),
                                  ("841.89", "595.28")])
 
-    @unittest.skipUnless(shutil.which("pdffonts"), "pdffonts (poppler) is not installed")
+    @unittest.skipUnless(poppler("pdffonts"), "pdffonts from poppler is not installed")
     def test_pdffonts_sees_four_standard_fonts_not_embedded(self):
         code, out, errors = run("pdffonts", self.saved(sample()))
         self.assertEqual((code, errors), (0, ""))
@@ -1182,7 +1203,7 @@ class Poppler(unittest.TestCase):
         for row in rows:
             self.assertEqual(row[1:6], ["Type", "1", "WinAnsi", "no", "no"], row)
 
-    @unittest.skipUnless(shutil.which("pdftotext"), "pdftotext (poppler) is not installed")
+    @unittest.skipUnless(poppler("pdftotext"), "pdftotext from poppler is not installed")
     def test_pdftotext_reads_the_accents(self):
         document = Document("Accents")
         page = document.new_page()
@@ -1194,7 +1215,7 @@ class Poppler(unittest.TestCase):
         self.assertEqual([line for line in out.decode("utf-8").splitlines() if line.strip()],
                          lines)
 
-    @unittest.skipUnless(shutil.which("pdftotext"), "pdftotext (poppler) is not installed")
+    @unittest.skipUnless(poppler("pdftotext"), "pdftotext from poppler is not installed")
     def test_poppler_agrees_on_where_aligned_text_ends(self):
         # poppler measures with its own copy of the font metrics, so this fails
         # if a width in this module's tables is wrong.
@@ -1258,7 +1279,7 @@ class Poppler(unittest.TestCase):
             self.assertAlmostEqual(got, wanted, delta=6, msg="%r is not %r at %r"
                                    % (pixel, expected, where))
 
-    @unittest.skipUnless(shutil.which("pdftoppm"), "pdftoppm (poppler) is not installed")
+    @unittest.skipUnless(poppler("pdftoppm"), "pdftoppm from poppler is not installed")
     def test_rendered_page_has_y_downward_and_wedges_clockwise(self):
         document = Document("Orientation")
         page = document.new_page(background="#000000", page_size=(400, 600))
@@ -1286,7 +1307,7 @@ class Poppler(unittest.TestCase):
         for (x, y), colour in expected:
             self.assert_colour(pixel(x, y), colour, (x, y))
 
-    @unittest.skipUnless(shutil.which("pdftoppm"), "pdftoppm (poppler) is not installed")
+    @unittest.skipUnless(poppler("pdftoppm"), "pdftoppm from poppler is not installed")
     def test_rendered_text_is_upright_and_alpha_blends(self):
         document = Document("Text and alpha")
         page = document.new_page(background="#ffffff", page_size=(400, 600))
