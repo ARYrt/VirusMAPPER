@@ -137,6 +137,10 @@ from a bundle because it imported a library the bundle excluded.
   three walkthroughs. Search engines are asked not to index it while the
   project is in review. `tests/test_site.py` holds it to all of that, and the
   workflow does not deploy a page that fails.
+- **One theme, and it is dark.** No light variant, and the page does not follow
+  the visitor's system setting. Its colours are the dark palette of the
+  program's own window, and the README's terminal captures use the same family.
+  The contrast of every pairing of text and background is measured by a test.
 - `site/media/` is where the interface's teaser and screenshots go; the page
   shows them as soon as the files exist (`site/README.md`).
 - `_config.yml` is removed from this branch, since nothing renders the README
