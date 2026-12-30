@@ -5,6 +5,39 @@
 The rework. The thesis version is tagged `v1.0-thesis` and `master` still holds
 it unchanged.
 
+### Change of approach — local only, inside the institution
+
+Decided by the thesis author on 30 December 2026 (ADR-024).
+
+- **The laboratory's sequence data does not leave the laboratory's computers.** A fixed rule,
+  no longer a question put to anyone. It is stated in the README, the
+  proposal, the roadmap, the contributing rules and on the project page.
+- **The hosted service offered to the laboratory is withdrawn.** The page on
+  a personal website that would have run the laboratory's samples, and the
+  trial budget for it, are dropped as a plan for the laboratory, not left as
+  an option awaiting approval. Nothing of it
+  was ever built. `HOSTED_SERVICE.md` is now a short notice saying so.
+- **`LAB_CLOUD.md` replaces it**: a proposal, for the two supervisors, for
+  computing the laboratory itself would own, on resources the university
+  controls and under its official accounts, with the laboratory deciding who
+  may submit. Nothing built. It asks what the university offers and what its
+  rules for data say, because neither is known to this project, and it puts
+  three cheaper answers first, one of them a workstation in the room.
+- Two corrections carried into it. A one-day storage rule does not delete after
+  24 hours: it acts at the first midnight UTC after an object is a day old, so
+  the honest promise is **within two days**, and each job now deletes the
+  reads it was given when it ends. And there is **one** monthly limit, 25
+  dollars as a first figure, where the withdrawn text gave two.
+- **The project's own code is intended to be MIT; no licence file yet.** The
+  thesis source has declared MIT since 2020 and names the research group at
+  the university as copyright holder. Whose name the licence file should
+  carry is now a question for the supervisors, in `PROPOSAL.md` and
+  `PVDP_REVIEW_QUESTIONS.md` §1b, with what each source declares laid out as
+  evidence. Until the file lands no licence is formally granted.
+- The README gains **Licence and provenance**: which parts are the project's
+  own, which are reimplemented from the published PVDP paper, and that nothing
+  is taken from the pipeline.
+
 ### What the tool may claim
 
 Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
@@ -33,9 +66,8 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   built for the thesis, by the thesis author's account exercised then against
   real laboratory NGS outputs, curation provenance undocumented, not an audited
   reference catalogue.
-- **Nothing goes live at actuallysmart.dev/virusmapper until both teachers
-  approve.** Written as a precondition at the top of `HOSTED_SERVICE.md`, as a
-  decision asked of them in `PROPOSAL.md`, and in the README status.
+- A hosted page was first gated on both teachers' approval and then
+  **withdrawn altogether**; see "Change of approach" below.
 - Added `CONTRIBUTING.md`: co-maintenance as a rule, with what a change must
   update and what is not accepted.
 
@@ -43,7 +75,7 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
 
 - **A new optional window**, `virusmapper gui`, in place of the Tk one: a local
   page, dark throughout, shown in a native window, Edge, Chrome or
-  the default browser (ADR-024). No dependency is added to the install.
+  the default browser (ADR-025). No dependency is added to the install.
 - **The call, the identity and the flags are in the same row, always**, and the
   notice asking for an independent assay is on every view.
 - **The database is chosen, added or built from the window**, and its class and
@@ -143,6 +175,30 @@ broken the download: the test files and documentation were placed where the
 walkthrough's commands could not find them, and the window could not start
 from a bundle because it imported a library the bundle excluded.
 
+### The gate in front of `master`
+
+- **`master` is now locked from GitHub's side, not only by the workflow.** Three
+  rulesets, kept as files in `.github/rulesets/` and entered in the repository's
+  settings: `master` cannot be deleted or force-pushed and accepts only a commit
+  that passed all six CI jobs; nothing may update it except a deploy key; `dev`
+  and `qa` cannot be deleted or rewritten. `docs/release-gate.md` is the account.
+- **Fixed — the promotion workflow could not be started.** It runs only by
+  hand, and GitHub starts a workflow by hand only when its file is on the
+  default branch or it has run before. `master` does not hold it, so asking
+  GitHub to start it was answered "Not Found". A change to the file now runs it
+  once, promoting nothing, which is enough for it to be started from `qa`.
+- **Fixed — the promotion would have been refused by any rule strict enough to
+  matter.** It pushed with the built-in Actions token, which a personal
+  repository cannot exempt from a ruleset. It now pushes with a deploy key held
+  as a secret of the `release` environment, so the key is released only after
+  the reviewer approves, and the Actions token has no write permission at all.
+- The promotion must be started from `qa`, promotes the commit it was started
+  on and not whatever `qa` has become since, and says before anyone is asked to
+  approve if `master` cannot be fast-forwarded.
+- `tests/test_release_gate.py` keeps the CI jobs, the ruleset files, the
+  workflow and the document in agreement. **None of the path has run end to end
+  yet**: the first promotion is its first real test, and the document says so.
+
 ### Project page
 
 - **The GitHub Pages site is rebuilt.** It used to be the thesis version's
@@ -155,6 +211,10 @@ from a bundle because it imported a library the bundle excluded.
   three walkthroughs. Search engines are asked not to index it while the
   project is in review. `tests/test_site.py` holds it to all of that, and the
   workflow does not deploy a page that fails.
+- **One theme, and it is dark.** No light variant, and the page does not follow
+  the visitor's system setting. Its colours are the dark palette of the
+  program's own window, and the README's terminal captures use the same family.
+  The contrast of every pairing of text and background is measured by a test.
 - `site/media/` is where the interface's teaser and screenshots go; the page
   shows them as soon as the files exist (`site/README.md`).
 - `_config.yml` is removed from this branch, since nothing renders the README
@@ -358,8 +418,12 @@ from a bundle because it imported a library the bundle excluded.
 
 ### Not done, deliberately
 
-- No `LICENSE` file, and no PVDP code or database is included. The detection
-  statistics are reimplemented from the published paper with citation. See
-  `PVDP_REVIEW_QUESTIONS.md`.
+- No `LICENSE` file yet, and no PVDP code or database is included. The
+  project's own code is intended to be MIT; the file waits on the laboratory
+  confirming the name on its copyright line. The detection statistics are
+  reimplemented from the published paper with citation. See the README's
+  "Licence and provenance" and `PVDP_REVIEW_QUESTIONS.md`.
+- No hosted version for the laboratory. The laboratory's sequence data does
+  not leave the laboratory's computers.
 - No language-model or reinforcement-learning feature. See `DECISIONS.md`
   ADR-007.

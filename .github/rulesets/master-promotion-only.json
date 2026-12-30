@@ -1,0 +1,17 @@
+{
+  "name": "master: promotion only",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [
+    {"actor_id": null, "actor_type": "DeployKey", "bypass_mode": "always"}
+  ],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/master"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {"type": "update", "parameters": {"update_allows_fetch_and_merge": false}}
+  ]
+}

@@ -10,8 +10,16 @@ Nothing reaches `master` without the approval of the group's two supervisors.
 Work happens on `dev`; `qa` is where the bundles are built and tried; the
 promotion to `master` is a workflow that asks for a human approval.
 
-**No licence has been granted yet.** Until one is, contributions are by
-arrangement with the author, and nothing here may be redistributed.
+**No licence has been granted yet.** The project's own code is intended to be
+open source under the MIT licence; the licence file waits on the laboratory
+confirming whose name goes on its copyright line. Until it lands,
+contributions are by arrangement with the author, and nothing here may be
+redistributed.
+
+**The laboratory's sequence data does not leave the laboratory's computers.**
+The installed tool uploads nothing, contacts nothing during a run and needs no
+service to work, and no change that would alter that is accepted, whatever it
+would add.
 
 ---
 

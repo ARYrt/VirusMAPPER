@@ -1,11 +1,21 @@
 name: Promote qa to master
 
 # master is the official release branch and nothing reaches it without an
-# explicit human approval. The `release` environment carries the required
-# reviewer: configure it under Settings, Environments, release, "Required
-# reviewers", and add the approver there. Without that configuration this
-# workflow runs unguarded, so the check below refuses to proceed if the
-# environment is missing its reviewer.
+# explicit human approval. Two things in GitHub hold that, and this workflow is
+# written to agree with both. docs/release-gate.md is the full account.
+#
+# 1. The `release` environment carries the required reviewer. Configure it under
+#    Settings, Environments, release: "Required reviewers", and restrict its
+#    deployment branches to `qa`. Without a reviewer the gate would approve
+#    instantly, so the check below refuses to proceed.
+#
+# 2. Two rulesets on master (.github/rulesets/). One, which nobody bypasses,
+#    forbids deletion and force pushes and accepts only a commit that has passed
+#    every CI job. The other restricts updates to deploy keys. The key's private
+#    half is a secret of the `release` environment, so it is handed to the job
+#    below only after the reviewer approves. The built-in Actions token cannot
+#    be exempted from a ruleset on a personal repository, which is why the push
+#    is not made with it and why this workflow asks for no write permission.
 #
 # Approval for this repository is the principal author's, relayed by the
 # maintainer. See PROPOSAL.md.
@@ -14,15 +24,35 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type "promote" to confirm'
+        description: 'Type "promote" to confirm. Start this from the qa branch.'
         required: true
+  # GitHub lets a workflow be started by hand only when its file is on the
+  # default branch or the workflow has already run once. master does not hold
+  # this file until the first promotion, so a change to the file runs it once,
+  # promoting nothing: every job that touches master is for a hand-started run.
+  push:
+    branches: [dev, qa]
+    paths:
+      - .github/workflows/promote-to-master.yml
 
+# Read only. Nothing here can write to the repository with the Actions token.
 permissions:
-  contents: write
+  contents: read
+  actions: read
+  checks: read
 
 jobs:
+  registered:
+    name: Nothing promoted (keeps the workflow startable)
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::notice::This run promotes nothing. It exists so that GitHub lists the workflow before master holds its file. To promote, start it by hand from the qa branch; see docs/release-gate.md."
+
   check:
     name: Check qa is green and ahead
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.head.outputs.sha }}
@@ -33,6 +63,15 @@ jobs:
           echo "::error::input 'confirm' must be exactly: promote"
           exit 1
 
+      # The commit promoted is the one this run was started on, and the
+      # workflow that runs is that commit's own. Started from anywhere else it
+      # would promote qa under another branch's version of this file.
+      - name: Refuse a run that was not started from qa
+        if: github.ref != 'refs/heads/qa'
+        run: |
+          echo "::error::start this from the qa branch (Run workflow, Branch: qa). This run was started on ${GITHUB_REF}."
+          exit 1
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -41,14 +80,23 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin qa master
-          SHA="$(git rev-parse origin/qa)"
+          SHA="${GITHUB_SHA}"
+          if [ "$(git rev-parse origin/qa)" != "${SHA}" ]; then
+            echo "::error::qa has moved since this run was started. Start it again so that the commit checked is the commit promoted."
+            exit 1
+          fi
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
-          if git merge-base --is-ancestor origin/qa origin/master; then
+          if git merge-base --is-ancestor "${SHA}" origin/master; then
             echo "::error::qa has nothing master does not already have"
             exit 1
           fi
+          # Said before anyone is asked to approve, not after.
+          if ! git merge-base --is-ancestor origin/master "${SHA}"; then
+            echo "::error::master has commits qa does not, so it cannot be fast-forwarded. qa needs rebasing on master first; that is a deliberate stop."
+            exit 1
+          fi
           echo "promoting qa at ${SHA}"
-          git log --oneline origin/master..origin/qa
+          git log --oneline "origin/master..${SHA}"
 
       # A `release` environment with no required reviewer approves instantly,
       # which would make the gate below decorative. Fail closed.
@@ -62,17 +110,20 @@ jobs:
           echo "protection rules: ${RULES:-none}"
           case "${RULES}" in
             *required_reviewers*) ;;
-            "") echo "::error::no 'release' environment. Create it under Settings, Environments, and add a required reviewer."; exit 1 ;;
+            "") echo "::error::no 'release' environment. Create it under Settings, Environments, and add a required reviewer. See docs/release-gate.md."; exit 1 ;;
             *) echo "::error::the 'release' environment has no required reviewer, so it would approve instantly. Add one under Settings, Environments, release."; exit 1 ;;
           esac
 
+      # The same six jobs the ruleset on master requires, so a commit this
+      # step accepts is one GitHub will accept, and the refusal is read here
+      # and not as a rejected push after the approval.
       - name: Require CI to have passed on this commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           SHA="${{ steps.head.outputs.sha }}"
-          STATE="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs" \
+          STATE="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs?per_page=100" \
             --jq '[.check_runs[] | select(.name | startswith("ubuntu") or startswith("windows") or startswith("macos")) | .conclusion] | unique | join(",")')"
           echo "check conclusions: ${STATE:-none}"
           case "${STATE}" in
@@ -85,20 +136,34 @@ jobs:
     name: Fast-forward master
     needs: check
     runs-on: ubuntu-latest
-    # The approval gate. Nothing below runs until a required reviewer approves.
+    # The approval gate. Nothing below runs, and the key below is not released,
+    # until a required reviewer approves.
     environment: release
     steps:
+      - name: Require the promotion key
+        env:
+          PROMOTE_DEPLOY_KEY: ${{ secrets.PROMOTE_DEPLOY_KEY }}
+        run: |
+          if [ -z "${PROMOTE_DEPLOY_KEY}" ]; then
+            echo "::error::the 'release' environment has no PROMOTE_DEPLOY_KEY secret, so nothing here is allowed to update master. docs/release-gate.md has the one-time setup."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
+          ref: master
           fetch-depth: 0
+          ssh-key: ${{ secrets.PROMOTE_DEPLOY_KEY }}
 
-      - name: Fast-forward master to qa
+      - name: Fast-forward master to the approved commit
         run: |
           set -euo pipefail
-          git fetch origin qa master
-          git checkout master
+          # The commit that was checked and approved, not whatever qa has
+          # become while the approval was waiting.
+          SHA="${{ needs.check.outputs.sha }}"
+          git fetch origin qa
           # --ff-only, so a promotion can never rewrite or merge-commit master.
           # If this refuses, qa needs rebasing on master first; that is a
           # deliberate stop, not a failure to work around.
-          git merge --ff-only "${{ needs.check.outputs.sha }}"
+          git merge --ff-only "${SHA}"
           git push origin master

@@ -46,6 +46,15 @@ should be captures of the real program, as the terminal pictures are.
 
 ## Rules for this page
 
+- **One theme, and it is dark.** There is no light variant and the page does
+  not follow the visitor's system setting. The colours at the top of
+  `style.css` are the colours of the program's own window
+  (`virusmapper/gui/web/palette.css`), so the two look like one product; change
+  them together, and a test compares them. The terminal captures use the same
+  family (`scripts/make_readme_images.py`). Pictures added to `media/` should
+  be taken in the dark interface. The tests measure the contrast of every
+  pairing of text and background.
+
 - **No download link and no link to a release** until a release exists.
 - **No performance figure.** The same detector that guards the documents reads
   the built page.

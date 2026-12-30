@@ -22,7 +22,7 @@ CLI is also the only interface that can be tested in CI and scripted by a lab.
 ---
 
 ## ADR-002 — Tk is kept for the optional UI
-**2026-12-30. Superseded by ADR-024.**
+**2026-12-30. Superseded by ADR-025.**
 
 Rather than React/FastAPI, Tauri or Electron.
 
@@ -148,7 +148,8 @@ material, that validation is reported alongside this, not in place of it.
 ---
 
 ## ADR-009 — No LICENSE file is added, and no PVDP code is reused, pending author approval
-**2026-12-30. Accepted.**
+**2026-12-30. Accepted. Amended by ADR-024: the intended licence is now stated, and the file waits
+only for the name on its copyright line.**
 
 *Why.* The project owner chose to keep the repositories private with no redistribution until legal
 sign-off, and nothing reaches the release branch without the principal author's approval. Neither
@@ -299,6 +300,31 @@ around.
 *What would change it.* Nothing. The required reviewer has to be configured in repository settings
 for the gate to exist at all, which is the one part of this that is not in the repository.
 
+*Amended 2026-12-30: the branch is locked from GitHub's side as well, and the workflow was changed
+to agree with the lock.* The workflow was the only thing standing in front of `master`; a direct
+push by anyone or anything with write access went around it. Three rulesets now hold the line
+(`.github/rulesets/`, entered under Settings, Rulesets). On `master`, one that nobody bypasses
+forbids deletion and force pushes and accepts only a commit that has passed all six CI jobs, and a
+second restricts updates to a deploy key. They are two because a bypass covers every rule of the
+ruleset it is on, and the promotion must be let past the update restriction and nothing else.
+`dev` and `qa` get the lighter rule: no deletion, no force push.
+
+Writing the rules to match the workflow found two faults in the workflow. It pushed with the
+built-in Actions token, which a personal repository cannot exempt from a ruleset, so any rule
+strict enough to matter would have refused the promotion itself. And it could not be started at
+all: GitHub runs a workflow by hand only when its file is on the default branch or it has run
+before, and `master` does not hold it until the first promotion. Asking GitHub to start it was
+answered "Not Found". So the push is now made with the deploy key, held as a secret of the
+`release` environment and therefore released only after the reviewer approves, the Actions token
+has no write permission, and a change to the workflow file runs it once, promoting nothing, so
+that it can be started from `qa`.
+
+Rejected: requiring a pull request into `master`, the usual way to protect a branch. Merging a pull
+request always writes a new commit, so `master` would never be the commit that was tested, which
+is the property the fast-forward exists to keep. Rejected: letting the administrator role bypass,
+which is one click and would leave the maintainer's own mistaken push as open as it is today.
+`docs/release-gate.md` has the values, the one-time setup and every refusal.
+
 ---
 
 ## ADR-016 — PVDP's unapplied thresholds are applied, and that is called an improvement
@@ -327,7 +353,8 @@ the unapplied thresholds stay unapplied for comparability.
 ---
 
 ## ADR-017 — A hosted service is proposed, not built, and stays secondary
-**2026-12-30. Proposed.**
+**2026-12-30. Proposed. Withdrawn the same day; superseded by ADR-024.** Kept as written, because
+the reasoning it records is what was reversed.
 
 *Why.* Running the tool from a page on actuallysmart.dev would let somebody try it without
 installing anything, on infrastructure — the site, the AWS account, Cloudflare — that already
@@ -458,7 +485,8 @@ them cheaper, not to drop them.
 ---
 
 ## ADR-021 — Nothing goes live on the hosted page until both teachers approve
-**2026-12-30. Accepted. Directed by the thesis author.**
+**2026-12-30. Accepted. Directed by the thesis author. Superseded by ADR-024:** there is no hosted
+page to gate. Kept as written.
 
 No VirusMAPPER function is switched on at `actuallysmart.dev/virusmapper` until Pablo Gutiérrez and
 Mauricio Marín have both approved it. This is a precondition of `HOSTED_SERVICE.md`, not a step
@@ -530,7 +558,60 @@ one change, with the tests changed in the same change.
 
 ---
 
-## ADR-024 — The window is a local page in whatever window the computer already has
+## ADR-024 — The laboratory's sequence data stays in the laboratory; the hosted service offered to it is withdrawn; the licence intended is MIT
+**2026-12-30. Accepted. Directed by the thesis author. Supersedes ADR-017 and ADR-021, and amends
+ADR-009.**
+
+Three decisions, taken together because they are one change of approach: keep it simple, and keep
+it inside the institution.
+
+**1. The laboratory's sequence data does not leave the laboratory's computers.** This is a fixed
+rule and no longer a question. It concerns the laboratory's data and what is offered to the
+laboratory. ADR-017 had left it to the two supervisors, as "whether sequence data may leave lab
+computers at all", and built a proposal that could be closed if the answer was no. The thesis
+author has answered it himself: it is never going to happen.
+
+**2. The hosted service offered to the laboratory is withdrawn, not gated.** The page proposed at
+`actuallysmart.dev/virusmapper` to run the laboratory's samples from the author's own cloud
+account, and the 200 dollar trial for it, are dropped as a plan for the laboratory. ADR-021 made
+them wait on both supervisors; under rule 1 there is nothing left to wait for, because no design
+on a personal account can meet it for the laboratory's data. Leaving
+the proposal in place as an option that might be approved would have kept the supervisors being
+asked to bless something the author no longer wants. `HOSTED_SERVICE.md` is now a short notice
+saying so.
+
+*What is offered instead* is `LAB_CLOUD.md`: computing for heavy jobs that the laboratory itself
+would own, on resources the university controls and under its official accounts, so that hosting
+and data stay inside the institution and nobody's personal account carries the group's work. It
+keeps the one part of the withdrawn design worth keeping, a job that exists only while it runs.
+It is a proposal for the supervisors and nothing in it is built. What the university offers, what
+agreements it has and what its rules for data say are unknown to this project and are the
+university's to state, so the annex asks and does not assume. It also puts three cheaper answers
+first, the last of which is a workstation in the room.
+
+**3. The project's own code is intended to be open source under the MIT licence.** This is what the
+thesis version's source has declared since 2020 (`__license__ = "MIT"`), so it is a statement of an
+existing intention and not a new one. **No `LICENSE` file is added yet**, for one reason: the name
+on its copyright line. The thesis source gives `__author__ = "Ary Rivillas"` and
+`__copyright__ = "Copyright 2020, Biotecnologia Microbiana Research Group, Universidad Nacional de
+Colombia - Sede Medellín"`; PVDP's `LICENSE.txt`, in the group's own copies, names the Universidad
+Nacional de Colombia sede Medellín and the Universidad CES. Whether the copyright in the thesis
+code sits with the author, the university, or both is a question the author cannot settle alone,
+and a wrong name on a licence is worse than a short wait. It is put to the supervisors in
+`PROPOSAL.md` and `PVDP_REVIEW_QUESTIONS.md`. Until the file lands no licence is formally granted.
+
+Unchanged: nothing taken from PVDP is included, and none will be without its authors' approval
+(ADR-009). The statistics reimplemented from the published paper are this project's own code, and
+the README now says which parts are which. `master`, releases and anything derived from the
+pipeline still wait on the supervisors.
+
+*What would change it.* For the licence, the supervisors' answer on the copyright line, after
+which the file is added and this record is amended. For the laboratory's own computing, their
+answers in `LAB_CLOUD.md` section 8. Rule 1 is not expected to change.
+
+---
+
+## ADR-025 — The window is a local page in whatever window the computer already has
 **2026-12-30. Accepted. Supersedes ADR-002.**
 
 The optional window is HTML, CSS and JavaScript in `virusmapper/gui/web/`, served by the standard

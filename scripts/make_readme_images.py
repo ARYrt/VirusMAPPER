@@ -41,14 +41,16 @@ LINE_HEIGHT = 19
 PADDING = 18
 TITLE_BAR = 34
 
-BACKGROUND = "#0d1117"
-TITLE_BACKGROUND = "#161b22"
-BORDER = "#30363d"
-TEXT = "#e6edf3"
-DIM = "#8b949e"
-PROMPT = "#3fb950"
-WARN = "#d29922"
-HEAD = "#79c0ff"
+# One dark palette, the same family as the program's window and the project
+# page, so a capture looks like part of the same product wherever it is shown.
+BACKGROUND = "#0f131c"
+TITLE_BACKGROUND = "#1e2533"
+BORDER = "#313b50"
+TEXT = "#edf2fc"
+DIM = "#909db5"
+PROMPT = "#5ac8fa"
+WARN = "#ffcd76"
+HEAD = "#9dbeff"
 
 FONT = ("ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, "
         "'Liberation Mono', 'DejaVu Sans Mono', monospace")

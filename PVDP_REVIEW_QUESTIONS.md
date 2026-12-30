@@ -122,6 +122,38 @@ are content with this particular use. Hence:
    project alone.
 4. Is the Google Drive copy the canonical source, or is there a newer version somewhere else?
 
+### 1b. VirusMAPPER's own code — whose name goes on its copyright line
+
+*For Pablo Gutiérrez and Mauricio Marín both. Added 2026-12-30.* This one is not about PVDP. It is
+about the thesis code and the rework of it, none of which is taken from the pipeline.
+
+VirusMAPPER's own code is intended to be open source under the MIT licence, and it runs only on the
+laboratory's computers. The intention is not new: the thesis version's source file has carried it
+since 2020. A licence file has to name a copyright holder, and that is the part nobody here can
+settle alone. What the sources themselves declare:
+
+| Source | What it declares |
+| --- | --- |
+| `VirusMAPPER.py`, thesis version, on `master` | `__author__ = "Ary Rivillas"` |
+| | `__copyright__ = "Copyright 2020, Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín"` |
+| | `__credits__`: Pablo Gutierrez, Mauricio Marin, Yuliana Gallo, Daniel Tejada, Andrea Restrepo, Susana Giraldo |
+| | `__license__ = "MIT"`, `__maintainer__ = "Ary Rivillas"` |
+| PVDP's `LICENSE.txt`, in the group's Drive copies | MIT, "Copyright (c) 2020 Universidad Nacional de Colombia sede Medellín" and "Universidad CES" |
+
+So the thesis source names the research group at the university, not the author, as the holder, and
+the pipeline's licence names the two universities.
+
+4a. **Who holds the copyright in the thesis code: Ary, the university, or both?** The work was done
+    as a thesis inside a funded project of the group, which is why the answer may not be simply
+    "the author".
+4b. **How should the copyright line of the licence file read?** For example as the thesis source
+    has it, or as PVDP's has it, or with the author named beside the institution.
+4c. **Does the funding in question 2 above, or any university rule on work produced in a thesis,
+    place a condition on publishing it under MIT?**
+
+**No `LICENSE` file is added to VirusMAPPER until this is answered.** A wrong name on a licence is
+worse than a short wait, and until the file is added no licence is formally granted.
+
 ## 2. What exactly is reused
 
 5. Would you prefer the whole pipeline embedded, or only the detection logic reimplemented with

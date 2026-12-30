@@ -1,7 +1,5 @@
 # VirusMAPPER
 
-![The command line finding two matching references in a bundled sample, then the same run in the window on Windows, Linux and macOS](site/media/teaser.gif)
-
 Reference-guided screening of sequencing reads for plant viruses, for a computer
 on a laboratory bench. It takes Illumina FASTQ, searches it against a reference
 catalogue you control, and reports — per reference — how many reads aligned, how
@@ -46,10 +44,11 @@ and the three windows are played at different speeds so that they end together.*
 | | |
 | --- | --- |
 | **Under review** | By Pablo Gutiérrez and Mauricio Marín. Nothing reaches `master` without their approval. [`PROPOSAL.md`](PROPOSAL.md) is the document to read. |
-| **Licence** | **None yet.** `LICENSE.txt` exists in the group's own PVDP copies and is MIT, copyright the Universidad Nacional de Colombia sede Medellín and the Universidad CES. No `LICENSE` file is added here until Pablo confirms, so **nothing here is licensed for redistribution yet**. |
+| **Licence** | **Intended: MIT, for the project's own code. Not yet granted.** The thesis version's source has declared `__license__ = "MIT"` since 2020. Whose name goes on the copyright line is being confirmed by the laboratory, and **until a `LICENSE` file lands no licence is formally granted**: read and try the code, do not redistribute it. Nothing taken from PVDP is included. See [Licence and provenance](#licence-and-provenance). |
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
 | **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
-| **Hosted page** | **Not built, and not to be switched on without approval.** A page at actuallysmart.dev/virusmapper is proposed in [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md). Nothing goes live there until Pablo and Mauricio have approved it. |
+| **Where the laboratory's data goes** | **Nowhere. The laboratory's sequence data does not leave the laboratory's computers.** The tool is installed and run where the data is, and there is no hosted version for the laboratory outside the institution. An earlier proposal to run the laboratory's samples from a page on a personal website is withdrawn. |
+| **Laboratory-owned computing** | **A proposal, nothing built.** If the laboratory ever wants more computing than a bench computer has, [`LAB_CLOUD.md`](LAB_CLOUD.md) sets out what it would take on resources the university controls, and asks whether it is wanted at all. |
 | **Project page** | [aryrt.github.io/VirusMAPPER](https://aryrt.github.io/VirusMAPPER/) is built from `site/` on this branch. It says at the top that the project is in review, offers no download and runs nothing. |
 | **Desktop window** | Works, and is an optional extra over the same engine. [What it looks like](#the-optional-window). |
 | **`master`** | Still holds the thesis version, unchanged. |
@@ -438,15 +437,6 @@ identity and flags together, and the same notice on every view. It names the
 database before a run, keeps a history, and can add or build a database. It runs
 on this computer only and adds nothing to the installation.
 
-![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](site/media/interface-running.gif)
-
-| Windows | Linux | macOS |
-| --- | --- | --- |
-| ![A result in the window on Windows](site/media/interface-windows.png) | ![A result in the window on Linux](site/media/interface-linux.png) | ![A result in the window on macOS](site/media/interface-macos.png) |
-
-*The bundled `demo_positive` sample on each system. The Windows picture was
-taken on Windows Server 2025, the version GitHub's build machines run.*
-
 ## Supported input
 
 Single or paired-end Illumina reads in FASTQ, plain or `.fastq.gz`. Four lines
@@ -519,6 +509,14 @@ merge is `--ff-only`, so a promotion can never rewrite `master`. The workflow
 refuses to run if the environment has no reviewer configured, so the gate cannot
 quietly become a no-op.
 
+The same line is held from GitHub's side by **rulesets** in the repository's
+settings: `master` cannot be deleted or force-pushed, accepts only a commit
+that passed every CI job, and can be updated by nothing except the promotion,
+whose key is released only after the reviewer approves. Settings are not files,
+so **[`docs/release-gate.md`](docs/release-gate.md)** gives the values, the
+one-time setup, what each refusal means, and how to see what is actually in
+force.
+
 ## Maintenance and contributions
 
 **This tool is co-maintained, and that is a design requirement, not a hope.** It
@@ -562,6 +560,32 @@ measurement behind it; wording about results that does not come from
 The full rules, and how to run the checks before pushing, are in
 **[`CONTRIBUTING.md`](CONTRIBUTING.md)**.
 
+## Licence and provenance
+
+**The project's own code is intended to be open source under the MIT licence.**
+That is what the thesis version's source has declared since 2020. **No licence
+is formally granted yet**, because the repository has no `LICENSE` file, and it
+has none because one thing is still open: whose name goes on the copyright
+line. The thesis source names Ary Rivillas as author and the Biotecnología
+Microbiana research group of the Universidad Nacional de Colombia, Sede
+Medellín, as copyright holder. Whether the copyright sits with the author, the
+university or both is for the laboratory to confirm, and a wrong name on a
+licence is worse than a short wait. Until the file lands: read the code, try
+it, and do not redistribute it.
+
+**Which parts are which.**
+
+| Part | Where | What it is |
+| --- | --- | --- |
+| **The project's own code** | everything in `virusmapper/`, `tests/`, `scripts/`, `packaging/`, `site/` and `docs/`, and the documents beside this one | Written for the thesis and for this rework. `virusmapper/simulate/` and the catalogue builder (`core/genbank.py`, `core/build.py`) come from two earlier tools by the same author. This is what the MIT intention covers. |
+| **Reimplemented from the published PVDP paper** | the read-distribution statistics in `core/evidence.py`; the read collapse rule in `core/dedup.py`; the search settings in `core/blast.py`; the masking settings in `core/build.py` | The project's own code, written from the method as published (Gutiérrez et al. 2021), with the paper cited in the source. Nothing was copied. The pipeline's scripts were later read, in the group's own copies, only to settle numeric constants the paper prints ambiguously or rounded; the constants are facts about the method, and the code around them is not the pipeline's. Host subtraction in `core/hostfilter.py` follows the pipeline's idea with thresholds of its own. |
+| **Taken from the PVDP pipeline** | nowhere | **Nothing.** No PVDP source file and no PVDP database is in this repository, and none will be without its authors' approval. The April 2020 database is described here and not distributed. |
+| **Other people's work the tool uses** | not in the repository | BLAST+ is NCBI's, in the public domain, and is fetched from NCBI when a bundle is built. The five genomes in `testdata/catalogue/`, and the two short fragments in `Databases/` left from the thesis version's demonstration, are public NCBI RefSeq records, named by accession. |
+
+What is asked of the group's two supervisors about the licence is in
+[`PROPOSAL.md`](PROPOSAL.md), and the detail in
+[`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
+
 ## Project documents
 
 | Document | What it is |
@@ -569,6 +593,7 @@ The full rules, and how to run the checks before pushing, are in
 | [`PROPOSAL.md`](PROPOSAL.md) | **Start here.** What was wrong, what was built, and what is being asked of the reviewers |
 | [`ROADMAP.md`](ROADMAP.md) | Where the value is and is not, and ranked future work |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to change this tool without breaking what keeps it maintainable |
+| [`docs/release-gate.md`](docs/release-gate.md) | How `master` is protected, and how approved work reaches it |
 | [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | The Phase 1 audit: defects, gaps, tool landscape, backlog |
 | [`DATA_CONTRACT.md`](DATA_CONTRACT.md) | Schemas, thresholds, flag vocabulary, the PVDP statistics |
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records, including why RL is not used |
@@ -576,7 +601,7 @@ The full rules, and how to run the checks before pushing, are in
 | [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) | The open questions for PVDP's principal author |
 | [`NCBI_CLIENT.md`](NCBI_CLIENT.md) | The designed, not yet built, NCBI fetch client |
 | [`PACKAGING.md`](PACKAGING.md) | The Phase 2 packaging plan, now largely superseded by `packaging/` |
-| [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md) | A proposal for an optional hosted page. **Nothing built, and nothing goes live without the teachers' approval** |
+| [`LAB_CLOUD.md`](LAB_CLOUD.md) | A proposal for computing the laboratory itself would own, for heavy jobs. **Nothing built.** It replaces a withdrawn proposal for a hosted page |
 
 ## Historical notes
 

@@ -1,41 +1,32 @@
-/* VirusMAPPER project page. No framework, no web fonts, no third-party request. */
+/* VirusMAPPER project page. One dark theme. No framework, no web fonts, no
+   third-party request. */
 
 :root {
-  color-scheme: light dark;
-  --bg: #f5f8fd;
-  --surface: #ffffff;
-  --text: #0e1a2b;
-  --muted: #4d5d78;
-  --accent: #1f5fd6;
-  --accent-strong: #1748a8;
-  --accent-soft: #e7efff;
-  --border: #d9e2f1;
-  --code-bg: #0f1a2e;
+  /* One theme, and it is dark. These are the colours of the program's own
+     window (virusmapper/gui/web/palette.css), so the page and the program read
+     as one product; tests/test_site.py compares the two. There is no light
+     variant on purpose: do not add a colour-scheme media query. */
+  color-scheme: dark;
+  --bg: #151a25;
+  --surface: #1e2533;
+  --raised: #262e3f;
+  --text: #edf2fc;
+  --muted: #acb8ce;
+  --accent: #6295ff;
+  --accent-deep: #3a6fea;
+  --accent-deeper: #2459ea;
+  --link: #9dbeff;
+  --accent-soft: #24345c;
+  --on-accent: #ffffff;
+  --border: #313b50;
+  --border-soft: #283143;
+  --code-bg: #0f131c;
   --code-text: #dbe6ff;
-  --warn-bg: #fff6dd;
-  --warn-border: #e2bd55;
-  --warn-text: #4a3a06;
+  --warn-bg: #40331a;
+  --warn-border: #c98f2b;
+  --warn-text: #ffcd76;
   --radius: 14px;
-  --shadow: 0 1px 2px rgba(15, 30, 60, 0.06), 0 8px 24px rgba(15, 30, 60, 0.06);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0a111e;
-    --surface: #111b2f;
-    --text: #e7eef9;
-    --muted: #9fb0cb;
-    --accent: #77a8ff;
-    --accent-strong: #a3c4ff;
-    --accent-soft: #16264a;
-    --border: #22324f;
-    --code-bg: #070d18;
-    --code-text: #dbe6ff;
-    --warn-bg: #2b2408;
-    --warn-border: #7d6516;
-    --warn-text: #f3e3a8;
-    --shadow: none;
-  }
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 22px rgba(0, 0, 0, 0.2);
 }
 
 * { box-sizing: border-box; }
@@ -46,14 +37,15 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui,
+    Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 .wrap { max-width: 1120px; margin-inline: auto; padding-inline: 1.5rem; }
 
-a { color: var(--accent); text-underline-offset: 0.18em; }
-a:hover { color: var(--accent-strong); }
+a { color: var(--link); text-underline-offset: 0.18em; }
+a:hover { color: var(--text); }
 
 h1, h2, h3 { line-height: 1.2; letter-spacing: -0.015em; text-wrap: balance; }
 h1 { font-size: clamp(2rem, 4vw, 2.75rem); margin: 0.5rem 0 1rem; }
@@ -64,10 +56,11 @@ p { margin: 0 0 1rem; }
 code, pre {
   font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
-code { font-size: 0.9em; background: var(--accent-soft); padding: 0.1em 0.35em; border-radius: 5px; }
+code { font-size: 0.9em; background: var(--raised); padding: 0.1em 0.35em; border-radius: 5px; }
 pre {
   background: var(--code-bg);
   color: var(--code-text);
+  border: 1px solid var(--border-soft);
   padding: 1.1rem 1.25rem;
   border-radius: var(--radius);
   overflow-x: auto;
@@ -101,7 +94,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
 .mark {
   display: inline-grid; place-items: center;
   width: 2rem; height: 2rem; border-radius: 9px;
-  background: var(--accent); color: #fff; font-size: 0.78rem; letter-spacing: 0.02em;
+  background: linear-gradient(180deg, var(--accent-deep), var(--accent-deeper)); color: var(--on-accent);
+  font-size: 0.78rem; letter-spacing: 0.02em;
 }
 nav { display: flex; gap: 1.2rem; overflow-x: auto; white-space: nowrap; font-size: 0.93rem; }
 nav a { color: var(--muted); text-decoration: none; }
@@ -111,7 +105,7 @@ section { padding-block: 3.2rem; }
 section + section { border-top: 1px solid var(--border); }
 
 .hero { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 2.5rem; align-items: center; padding-block: 3.5rem 3rem; }
-.eyebrow { color: var(--accent); font-weight: 600; font-size: 0.9rem; margin: 0; }
+.eyebrow { color: var(--link); font-weight: 600; font-size: 0.9rem; margin: 0; }
 .lead { font-size: 1.12rem; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.5rem; }
 .button {
@@ -119,13 +113,12 @@ section + section { border-top: 1px solid var(--border); }
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
   text-decoration: none; font-weight: 600; font-size: 0.95rem;
 }
-.button:hover { border-color: var(--accent); color: var(--accent); }
-.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
-@media (prefers-color-scheme: dark) {
-  .button.primary, .mark { color: #071225; }
-  .button.primary:hover { color: #071225; }
+.button:hover { border-color: var(--accent); color: var(--text); }
+.button.primary {
+  background: linear-gradient(180deg, var(--accent-deep), var(--accent-deeper));
+  border-color: var(--accent-deeper); color: var(--on-accent);
 }
+.button.primary:hover { filter: brightness(1.1); color: var(--on-accent); }
 
 figure { margin: 0; }
 figure a { display: block; }
@@ -178,9 +171,10 @@ figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 0.6rem; }
   padding: 0.5rem 1.05rem; border-radius: 999px; border: 1px solid var(--border);
   background: var(--surface); cursor: pointer; font-weight: 600; font-size: 0.95rem;
 }
-.tabs input:checked + label { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tabs input:checked + label {
+  background: var(--accent-deep); border-color: var(--accent-deep); color: var(--on-accent);
+}
 .tabs input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (prefers-color-scheme: dark) { .tabs input:checked + label { color: #071225; } }
 .panel { display: none; flex-basis: 100%; min-width: 0; margin-top: 0.9rem; }
 #os-windows:checked ~ .panel[data-os="windows"],
 #os-linux:checked ~ .panel[data-os="linux"],

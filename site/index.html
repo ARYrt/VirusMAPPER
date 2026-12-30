@@ -6,7 +6,9 @@
 <title>VirusMAPPER — plant virus screening for the lab's own computer</title>
 <meta name="description" content="VirusMAPPER screens Illumina reads for plant viruses against a reference catalogue you control, offline. In review on its development branch; not released.">
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5fd6'/%3E%3Cpath d='M7 10l5 13h1.6L16 16.5 18.4 23H20l5-13h-2.6l-3.2 9-2.4-6.6h-1.6L12.8 19 9.6 10z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#151a25">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233a6fea'/%3E%3Cpath d='M7 10l5 13h1.6L16 16.5 18.4 23H20l5-13h-2.6l-3.2 9-2.4-6.6h-1.6L12.8 19 9.6 10z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -148,7 +150,8 @@
   <p class="note"><strong>There is no download yet.</strong> Portable bundles for
   Windows, Linux and macOS, each carrying everything the tool needs, are built by
   the repository and will be published when the project is approved and released.
-  Until then it installs from source in a few commands. No licence has been
+  Until then it installs from source in a few commands. The project's own code
+  is intended to be open source under the MIT licence, but no licence has been
   granted yet, so reading and trying the code is fine and redistributing it is
   not.</p>
 
@@ -278,7 +281,7 @@ virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results</code></pre
   <h2>The optional window</h2>
   <p>The command line is the native interface. A desktop window over the same
   engine is available for people who prefer one, and it shows the same report.</p>
-  <!-- gallery:interface media/interface-windows.png=Windows 11 | media/interface-linux.png=Linux | media/interface-macos.png=macOS -->
+  <!-- gallery:interface media/interface-windows.png=Windows | media/interface-linux.png=Linux | media/interface-macos.png=macOS -->
   <p class="placeholder">The window is being redesigned. Pictures of it will be added here when it is ready.</p>
   <!-- /gallery:interface -->
 </section>
@@ -294,11 +297,16 @@ virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results</code></pre
       <dt>Release</dt>
       <dd>None. The repository's main branch still holds the original thesis version, unchanged.</dd>
       <dt>Licence</dt>
-      <dd>None yet. Nothing here is licensed for redistribution until that is settled.</dd>
+      <dd>Intended: MIT, for the project's own code. Not yet granted. The name on the
+      copyright line is being confirmed by the laboratory, and nothing here is
+      licensed for redistribution until the licence file is added.</dd>
       <dt>Validation</dt>
       <dd>None in the laboratory. Everything verified so far is simulated data or arithmetic.</dd>
       <dt>Online version</dt>
-      <dd>There is none. This page runs nothing and accepts no data.</dd>
+      <dd>None is offered. This page runs nothing and accepts no data. The
+      laboratory's sequence data does not leave the laboratory's computers: the
+      tool is installed and run where the data is, and there is no hosted
+      version for the laboratory outside the institution.</dd>
     </dl>
   </div>
   <p class="links">

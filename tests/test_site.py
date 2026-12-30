@@ -69,7 +69,12 @@ class StatusTests(BuiltSite):
 
     def test_it_says_there_is_no_online_version_and_no_licence(self):
         self.assertIn("This page runs nothing and accepts no data", self.text)
-        self.assertIn("Nothing here is licensed for redistribution", self.text)
+        self.assertIn("None is offered", self.text)
+        self.assertIn("laboratory's sequence data does not leave the laboratory's computers",
+                      self.text)
+        self.assertIn("no hosted version for the laboratory outside the institution", self.text)
+        self.assertIn("Intended: MIT, for the project's own code. Not yet granted", self.text)
+        self.assertIn("nothing here is licensed for redistribution", self.text)
 
     def test_it_does_not_mention_the_hosted_proposal_as_if_it_existed(self):
         self.assertNotIn("actuallysmart", self.page)
@@ -180,6 +185,106 @@ class ContentTests(BuiltSite):
     def test_every_picture_has_alternative_text(self):
         for tag in re.findall(r"<img\b[^>]*>", self.page):
             self.assertRegex(tag, r'alt="[^"]{20,}"', tag)
+
+
+def luminance(colour):
+    """WCAG relative luminance of ``#rrggbb``."""
+
+    channels = []
+    for index in (1, 3, 5):
+        value = int(colour[index:index + 2], 16) / 255.0
+        channels.append(value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+def contrast(foreground, background):
+    lighter, darker = sorted((luminance(foreground), luminance(background)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+class ThemeTests(BuiltSite):
+    """One theme, and it is dark. Decided by the thesis author, 30 December 2026.
+
+    There is no light variant to fall back to, so the one palette has to be
+    readable by itself: every pairing of text and background the page uses is
+    measured here.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        with open(os.path.join(cls.out, "style.css"), encoding="utf-8") as handle:
+            cls.css = handle.read()
+        cls.colours = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6});", cls.css))
+
+    def test_there_is_one_theme_and_it_does_not_follow_the_system(self):
+        self.assertNotIn("prefers-color-scheme", self.css)
+        self.assertNotIn("prefers-color-scheme", self.page)
+        self.assertEqual(len(re.findall(r"(?m)^:root\s*\{", self.css)), 1)
+
+    def test_the_browser_is_told_the_page_is_dark(self):
+        self.assertIn("color-scheme: dark;", self.css)
+        self.assertIn('<meta name="color-scheme" content="dark">', self.page)
+
+    def test_every_surface_is_dark(self):
+        for name in ("bg", "surface", "raised", "code-bg", "accent-soft", "warn-bg"):
+            self.assertLess(luminance(self.colours[name]), 0.06, name)
+
+    def test_no_white_or_near_white_background_is_declared(self):
+        for declaration in re.findall(r"background(?:-color)?:\s*([^;]+);", self.css):
+            for colour in re.findall(r"#[0-9a-fA-F]{6}\b", declaration):
+                self.assertLess(luminance(colour), 0.25, declaration)
+            self.assertNotRegex(declaration, r"(?i)\b(white|#fff)\b", declaration)
+
+    def test_text_is_readable_on_every_surface_it_sits_on(self):
+        pairs = [
+            ("text", "bg", 7.0), ("text", "surface", 7.0), ("text", "accent-soft", 7.0),
+            ("text", "raised", 7.0),
+            ("muted", "bg", 4.5), ("muted", "surface", 4.5),
+            ("link", "bg", 4.5), ("link", "surface", 4.5), ("link", "accent-soft", 4.5),
+            ("code-text", "code-bg", 7.0),
+            ("warn-text", "warn-bg", 4.5),
+            ("on-accent", "accent-deep", 4.5), ("on-accent", "accent-deeper", 4.5),
+        ]
+        for foreground, background, floor in pairs:
+            ratio = contrast(self.colours[foreground], self.colours[background])
+            self.assertGreaterEqual(
+                ratio, floor,
+                "%s on %s is %.2f:1, below %.1f:1" % (foreground, background, ratio, floor))
+
+    def test_the_page_and_the_window_share_one_palette(self):
+        """The program's window keeps its colours in one file. Where the page
+        uses the same colour for the same job, the two must not drift apart."""
+
+        palette = os.path.join(REPO, "virusmapper", "gui", "web", "palette.css")
+        if not os.path.isfile(palette):
+            self.skipTest("the window's palette file is not on this branch yet")
+        with open(palette, encoding="utf-8") as handle:
+            window = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6});", handle.read()))
+        shared = {"bg": "window", "surface": "card", "raised": "field", "text": "ink",
+                  "muted": "ink-2", "border": "line", "border-soft": "line-soft",
+                  "accent": "accent", "accent-deep": "accent-deep", "link": "accent-text",
+                  "accent-soft": "accent-soft", "warn-text": "weak", "warn-bg": "weak-soft",
+                  "warn-border": "weak-line"}
+        for page_name, window_name in shared.items():
+            self.assertEqual(self.colours[page_name].lower(), window[window_name].lower(),
+                             "--%s on the page and --%s in the window differ"
+                             % (page_name, window_name))
+
+    def test_the_pictures_are_dark_too(self):
+        import make_readme_images as captures
+
+        self.assertLess(luminance(captures.BACKGROUND), 0.06)
+        self.assertLess(luminance(captures.TITLE_BACKGROUND), 0.06)
+        self.assertGreaterEqual(contrast(captures.TEXT, captures.BACKGROUND), 7.0)
+        for name in ("DIM", "PROMPT", "WARN", "HEAD"):
+            colour = getattr(captures, name)
+            self.assertGreaterEqual(contrast(colour, captures.BACKGROUND), 4.5, name)
+        for name in os.listdir(os.path.join(self.out, "images")):
+            with open(os.path.join(self.out, "images", name), encoding="utf-8") as handle:
+                svg = handle.read()
+            self.assertIn('fill="%s"' % captures.BACKGROUND, svg, name)
+            self.assertNotRegex(svg, r'(?i)fill="(#fff(fff)?|white)"', name)
 
 
 class SlotTests(unittest.TestCase):

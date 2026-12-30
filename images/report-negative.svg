@@ -1,31 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 507" width="1010" height="507" role="img" aria-label="The report for the bundled negative control">
 <title>The report for the bundled negative control</title>
-<rect x="0.5" y="0.5" width="1009" height="506" rx="8" fill="#0d1117" stroke="#30363d"/>
-<path d="M0.5 34 V8.5 a8 8 0 0 1 8 -8 H1001 a8 8 0 0 1 8 8 V34 Z" fill="#161b22" stroke="#30363d"/>
+<rect x="0.5" y="0.5" width="1009" height="506" rx="8" fill="#0f131c" stroke="#313b50"/>
+<path d="M0.5 34 V8.5 a8 8 0 0 1 8 -8 H1001 a8 8 0 0 1 8 8 V34 Z" fill="#1e2533" stroke="#313b50"/>
 <circle cx="20" cy="17" r="5.5" fill="#ff5f57"/>
 <circle cx="38" cy="17" r="5.5" fill="#febc2e"/>
 <circle cx="56" cy="17" r="5.5" fill="#28c840"/>
-<text x="505" y="22" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12" fill="#8b949e">The report for the bundled negative control</text>
+<text x="505" y="22" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12" fill="#909db5">The report for the bundled negative control</text>
 <g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="14">
-<text x="18" y="66" fill="#3fb950" font-weight="600" textLength="974.4" lengthAdjust="spacing">$ virusmapper run --r1 testdata/reads/demo_negative_R1.fastq.gz --r2 testdata/reads/demo_negative_R2.fastq.gz --db t</text>
-<text x="18" y="85" fill="#3fb950" font-weight="600" textLength="260.4" lengthAdjust="spacing">estdata/catalogue --out results</text>
-<text x="18" y="104" fill="#e6edf3" textLength="151.2" lengthAdjust="spacing">  collapsing reads</text>
-<text x="18" y="123" fill="#e6edf3" textLength="243.6" lengthAdjust="spacing">  searching with dc-megablast</text>
-<text x="18" y="142" fill="#e6edf3" textLength="168.0" lengthAdjust="spacing">  building consensus</text>
-<text x="18" y="161" fill="#d29922" textLength="621.6" lengthAdjust="spacing">! VirusMAPPER is a screening and triage tool, not a diagnostic. It reports</text>
-<text x="18" y="180" fill="#d29922" textLength="655.2" lengthAdjust="spacing">! sequence similarity between reads and a reference catalogue. High-throughput</text>
-<text x="18" y="199" fill="#d29922" textLength="672.0" lengthAdjust="spacing">! sequencing does not establish causality. Confirm every reported record with an</text>
-<text x="18" y="218" fill="#d29922" textLength="378.0" lengthAdjust="spacing">! independent targeted assay (EPPO PM 7/151).</text>
-<text x="18" y="256" fill="#e6edf3" textLength="235.2" lengthAdjust="spacing">VirusMAPPER run f0fc79f87c50</text>
-<text x="18" y="275" fill="#e6edf3" textLength="201.6" lengthAdjust="spacing">sample: demo_negative_R1</text>
-<text x="18" y="294" fill="#e6edf3" textLength="445.2" lengthAdjust="spacing">catalogue: virusmapper-demo 1 (5 references searched)</text>
-<text x="18" y="313" fill="#e6edf3" textLength="176.4" lengthAdjust="spacing">catalogue class: demo</text>
-<text x="18" y="332" fill="#d29922" textLength="663.6" lengthAdjust="spacing">  ! The five-genome demo catalogue shipped for the walkthrough. Not a screening</text>
-<text x="18" y="351" fill="#d29922" textLength="109.2" lengthAdjust="spacing">  ! database.</text>
-<text x="18" y="370" fill="#e6edf3" textLength="310.8" lengthAdjust="spacing">reads: 1200 total, 1080 non-redundant</text>
-<text x="18" y="389" fill="#e6edf3" textLength="361.2" lengthAdjust="spacing">host subtraction: none (no --host-db given)</text>
-<text x="18" y="427" fill="#e6edf3" textLength="470.4" lengthAdjust="spacing">No reference in this catalogue had a retained alignment.</text>
-<text x="18" y="446" fill="#e6edf3" textLength="974.4" lengthAdjust="spacing">A virus absent from the catalogue above cannot be reported, so this is not evidence that the sample is free of virus</text>
-<text x="18" y="465" fill="#e6edf3" textLength="25.2" lengthAdjust="spacing">es.</text>
+<text x="18" y="66" fill="#5ac8fa" font-weight="600" textLength="974.4" lengthAdjust="spacing">$ virusmapper run --r1 testdata/reads/demo_negative_R1.fastq.gz --r2 testdata/reads/demo_negative_R2.fastq.gz --db t</text>
+<text x="18" y="85" fill="#5ac8fa" font-weight="600" textLength="260.4" lengthAdjust="spacing">estdata/catalogue --out results</text>
+<text x="18" y="104" fill="#edf2fc" textLength="151.2" lengthAdjust="spacing">  collapsing reads</text>
+<text x="18" y="123" fill="#edf2fc" textLength="243.6" lengthAdjust="spacing">  searching with dc-megablast</text>
+<text x="18" y="142" fill="#edf2fc" textLength="168.0" lengthAdjust="spacing">  building consensus</text>
+<text x="18" y="161" fill="#ffcd76" textLength="621.6" lengthAdjust="spacing">! VirusMAPPER is a screening and triage tool, not a diagnostic. It reports</text>
+<text x="18" y="180" fill="#ffcd76" textLength="655.2" lengthAdjust="spacing">! sequence similarity between reads and a reference catalogue. High-throughput</text>
+<text x="18" y="199" fill="#ffcd76" textLength="672.0" lengthAdjust="spacing">! sequencing does not establish causality. Confirm every reported record with an</text>
+<text x="18" y="218" fill="#ffcd76" textLength="378.0" lengthAdjust="spacing">! independent targeted assay (EPPO PM 7/151).</text>
+<text x="18" y="256" fill="#edf2fc" textLength="235.2" lengthAdjust="spacing">VirusMAPPER run 4a1fca0335eb</text>
+<text x="18" y="275" fill="#edf2fc" textLength="201.6" lengthAdjust="spacing">sample: demo_negative_R1</text>
+<text x="18" y="294" fill="#edf2fc" textLength="445.2" lengthAdjust="spacing">catalogue: virusmapper-demo 1 (5 references searched)</text>
+<text x="18" y="313" fill="#edf2fc" textLength="176.4" lengthAdjust="spacing">catalogue class: demo</text>
+<text x="18" y="332" fill="#ffcd76" textLength="663.6" lengthAdjust="spacing">  ! The five-genome demo catalogue shipped for the walkthrough. Not a screening</text>
+<text x="18" y="351" fill="#ffcd76" textLength="109.2" lengthAdjust="spacing">  ! database.</text>
+<text x="18" y="370" fill="#edf2fc" textLength="310.8" lengthAdjust="spacing">reads: 1200 total, 1080 non-redundant</text>
+<text x="18" y="389" fill="#edf2fc" textLength="361.2" lengthAdjust="spacing">host subtraction: none (no --host-db given)</text>
+<text x="18" y="427" fill="#edf2fc" textLength="470.4" lengthAdjust="spacing">No reference in this catalogue had a retained alignment.</text>
+<text x="18" y="446" fill="#edf2fc" textLength="974.4" lengthAdjust="spacing">A virus absent from the catalogue above cannot be reported, so this is not evidence that the sample is free of virus</text>
+<text x="18" y="465" fill="#edf2fc" textLength="25.2" lengthAdjust="spacing">es.</text>
 </g>
 </svg>

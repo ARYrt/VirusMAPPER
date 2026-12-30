@@ -236,14 +236,37 @@ class ReadmeTests(DocTestCase):
                      "docs/walkthrough-macos.md", "DECISIONS.md", "CONTRIBUTING.md"):
             self.assertMentions(self.text, link, "the README")
 
-    def test_the_status_names_both_gates(self):
-        """Nothing reaches master, and nothing goes live, without the teachers."""
+    def test_the_status_names_the_gate_and_the_data_rule(self):
+        """Nothing reaches master without the teachers, and data goes nowhere."""
 
         self.assertMentions(self.flat, "Nothing reaches `master` without their approval",
                             "the README status")
-        self.assertMentions(self.flat, "actuallysmart.dev/virusmapper", "the README status")
-        self.assertMentions(self.flat, "until Pablo and Mauricio have approved it",
-                            "the README status")
+        self.assertMentions(
+            self.flat, "The laboratory's sequence data does not leave the laboratory's computers",
+            "the README status")
+        self.assertMentions(
+            self.flat, "there is no hosted version for the laboratory outside the institution",
+            "the README status")
+        self.assertOmits(self.text, "actuallysmart", "the README")
+
+    def test_the_licence_status_is_an_intention_and_not_a_grant(self):
+        """MIT is intended, the holder is unconfirmed, and nothing is granted yet."""
+
+        status = self.flat.split("| **Licence** |", 1)[1].split("| **Validation** |", 1)[0]
+        for needle in ("Intended: MIT", "Not yet granted", "copyright line",
+                       "no licence is formally granted", "do not redistribute"):
+            self.assertMentions(status, needle, "the README licence status")
+
+    def test_the_readme_says_which_parts_are_which(self):
+        self.assertTrue(re.search(r"(?m)^## Licence and provenance", self.text),
+                        "the README has no Licence and provenance section")
+        section = self.text.split("## Licence and provenance", 1)[1].split("\n## ", 1)[0]
+        flat = " ".join(section.split())
+        for needle in ("The project's own code", "Reimplemented from the published PVDP paper",
+                       "Taken from the PVDP pipeline", "**Nothing.**", "core/evidence.py",
+                       "intended to be open source under the MIT licence",
+                       "No licence is formally granted yet", "for the laboratory to confirm"):
+            self.assertMentions(flat, needle, "the README's Licence and provenance section")
 
     def test_every_local_link_resolves(self):
         for target in re.findall(r"\]\((?!http)([^)#]+)", self.text):
@@ -343,20 +366,70 @@ class DecisionRecordTests(DocTestCase):
         for needle in ("screening and triage", "thesis test database", "co-maintenance"):
             self.assertMentions(flat.lower(), needle, "DECISIONS.md")
 
-    def test_the_hosted_page_is_gated_on_both_teachers_in_every_document(self):
-        """The gate is written where each reader will meet it, and says the same thing."""
+    def test_sequence_data_stays_in_the_laboratory_in_every_document(self):
+        """The rule is written where each reader will meet it, and says the same thing."""
 
-        hosted = read(os.path.join(REPO, "HOSTED_SERVICE.md"))
-        head = " ".join(hosted.split("\n")[:25])
-        self.assertMentions(head, "Precondition", "the top of HOSTED_SERVICE.md")
-        self.assertMentions(head, "actuallysmart.dev/virusmapper", "the top of HOSTED_SERVICE.md")
-        for name in ("Pablo", "Mauricio"):
-            self.assertMentions(head, name, "the top of HOSTED_SERVICE.md")
-        proposal = " ".join(read(os.path.join(REPO, "PROPOSAL.md")).split())
-        self.assertMentions(proposal, "actuallysmart.dev/virusmapper", "PROPOSAL.md")
-        self.assertMentions(proposal, "until both of you have approved it", "PROPOSAL.md")
+        # The rule is about the laboratory's data, and is worded that way everywhere.
+        rule = "aboratory's sequence data does not leave the laboratory's computers"
+        for name in ("README.md", "PROPOSAL.md", "LAB_CLOUD.md", "ROADMAP.md", "CONTRIBUTING.md",
+                     "HOSTED_SERVICE.md", "DECISIONS.md"):
+            flat = " ".join(read(os.path.join(REPO, name)).split())
+            self.assertMentions(flat, rule, name)
+
+    def test_the_hosted_service_is_withdrawn_and_not_left_as_an_option(self):
+        withdrawn = read(os.path.join(REPO, "HOSTED_SERVICE.md"))
+        self.assertLess(len(withdrawn.split("\n")), 30, "HOSTED_SERVICE.md is a notice, not a plan")
+        for needle in ("Withdrawn", "Nothing in it was ever built", "LAB_CLOUD.md", "ADR-024"):
+            self.assertMentions(withdrawn, needle, "HOSTED_SERVICE.md")
+        # The address and the trial on a personal account are named only where
+        # the record says they were dropped.
+        for name in ("README.md", "PROPOSAL.md", "LAB_CLOUD.md", "ROADMAP.md", "CONTRIBUTING.md",
+                     "HOSTED_SERVICE.md"):
+            text = read(os.path.join(REPO, name))
+            self.assertOmits(text, "actuallysmart", name)
+            self.assertOmits(text, "200 dollar", name)
+            self.assertOmits(text, "$200", name)
         decisions = " ".join(read(DECISIONS).split())
-        self.assertMentions(decisions, "Nothing goes live on the hosted page", "DECISIONS.md")
+        record = decisions.split("## ADR-024", 1)[1]
+        for needle in ("Supersedes ADR-017 and ADR-021", "withdrawn, not gated",
+                       "actuallysmart.dev/virusmapper", "LAB_CLOUD.md"):
+            self.assertMentions(record, needle, "ADR-024")
+
+    def test_the_laboratory_owned_proposal_asks_and_does_not_assume(self):
+        proposal = read(os.path.join(REPO, "LAB_CLOUD.md"))
+        head = " ".join(proposal.split("\n")[:12])
+        for needle in ("Pablo Gutiérrez and Mauricio Marín", "Nothing in it is", "built"):
+            self.assertMentions(head, needle, "the top of LAB_CLOUD.md")
+        flat = " ".join(proposal.split())
+        for needle in ("an account the university owns", "No personal account",
+                       "There is no public page", "The laboratory decides who may submit",
+                       "What we do not know, and is the university's to say",
+                       "has not been measured", "within two days", "$25 a month",
+                       "What is asked of you"):
+            self.assertMentions(flat, needle, "LAB_CLOUD.md")
+        # One limit, stated once, and no promise of a deletion time it cannot keep.
+        self.assertEqual(len(re.findall(r"\$\d+ a month", flat)), 1)
+        self.assertOmits(flat, "after 24 hours", "LAB_CLOUD.md")
+        main = " ".join(read(os.path.join(REPO, "PROPOSAL.md")).split())
+        self.assertMentions(main, "LAB_CLOUD.md", "PROPOSAL.md")
+        self.assertMentions(main, "Nothing in it is built", "PROPOSAL.md")
+
+    def test_no_licence_file_names_a_holder_before_the_laboratory_confirms_one(self):
+        """Decided 30 December 2026: the copyright line is a question for the supervisors.
+
+        When they answer: add the file, rewrite the README's licence status and
+        ADR-024, and replace this test with one that checks the file.
+        """
+
+        for name in ("LICENSE", "LICENSE.txt", "LICENSE.md", "LICENCE", "COPYING"):
+            self.assertFalse(os.path.exists(os.path.join(REPO, name)),
+                             "%s was added before the copyright holder was confirmed" % name)
+        for name in ("PROPOSAL.md", "PVDP_REVIEW_QUESTIONS.md"):
+            flat = " ".join(read(os.path.join(REPO, name)).split())
+            for needle in ("copyright line", '__author__ = "Ary Rivillas"',
+                           "Biotecnologia Microbiana Research Group", "Universidad CES",
+                           "or with both" if name == "PROPOSAL.md" else "or both"):
+                self.assertMentions(flat, needle, name)
 
     def test_contributing_states_the_co_maintenance_rule(self):
         text = read(os.path.join(REPO, "CONTRIBUTING.md"))
