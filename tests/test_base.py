@@ -933,7 +933,7 @@ ASSIGNED = re.compile(
     r"(?i)\b(?:api[_-]?key|secret|token|passw(?:or)?d|pwd)\b[\"']?\s*[:=]\s*"
     r"[\"']([^\"'\s]{8,})[\"']")
 
-#: A password inside an address: ``https://name:password@host``.
+#: A password inside an address: ``https://name:<password>@host``.
 IN_AN_ADDRESS = re.compile(r"\b[a-z][a-z0-9+.\-]*://[^/\s:@\"']+:([^/\s:@\"']+)@")
 
 #: The forms of a secret that the search knows. Each is one kind and one pattern.
