@@ -26,8 +26,8 @@ bundled database.
   no default**, and the tool must refuse to emit them rather than guess.
 
 **Revision 3 (2026-12-30): the statistics are closed.** The paper defined the evidence statistics in
-full; the two scaling details and the parameter defaults it left open have since been settled against
-the group's own `selectionOfPositives.py`. Nothing in §4.2 is provisional any more, and the
+full; the two scaling details and the parameter defaults it leaves open have since been confirmed
+against the group's own script. Nothing in §4.2 is provisional any more, and the
 `confidence_scaling_unverified` flag is retired. See §4.2 for what changed and §4.2.1 for the two
 places this tool deliberately diverges.
 
@@ -360,12 +360,11 @@ CSᵢ = (100/N) · Σ₀..ᵢ cᵢ          # N = hits for THIS reference
 D   = ( Σᵢ₌₀⁹⁹ (CSᵢ − (i+1))² / 100 )^½    # zero-based i
 ```
 
-The paper's `1/N` is a mis-transcription of `100/N`: the cumulative sum is on a 0–100 scale, the
-same scale as the bin index. `N` is the hit count for the single virus being scored, over that
-species' own hundred-bin histogram; the dataset read total appears only in RPM. And the residual
-carries an offset the paper omits — zero-based `CSᵢ − (i+1)` is the paper's one-based `CSᵢ − i` —
-so that a uniform histogram gives **exactly** zero, as the text says it should. Verified: for 100
-bins of equal count, `D = 0.0` and `E = 1.0`.
+The cumulative sum is on a 0–100 scale, the same scale as the bin index. `N` is the hit count for
+the single virus being scored, over that species' own hundred-bin histogram; the dataset read total
+appears only in RPM. The residual is written here with a zero-based index: `CSᵢ − (i+1)` is the
+paper's one-based `CSᵢ − i`, so a uniform histogram gives **exactly** zero, as the text says it
+should. Verified: for 100 bins of equal count, `D = 0.0` and `E = 1.0`.
 
 **Confidence** — a logistic fit trained on the paper's twelve characterised datasets, carried at the
 script's precision rather than the paper's rounded three figures:
@@ -390,18 +389,16 @@ reads back, with its description changed to say it was retired.
 
 #### 4.2.1 Where this tool deliberately diverges
 
-**PVDP's own thresholds are dead code.** `-RPM`, `-counts` and `-eveness` are parsed by that
-pipeline and never applied, and `counts` is overwritten before use. Its only effective gates are
-probability and mean identity. So applying real floors is an **improvement on the published
-pipeline, not a reproduction of it**, and is labelled that way here and in `docs/project/DECISIONS.md`. The
-documented defaults are RPM 0.1, counts 1, evenness 0.5, probability 50, species demarcation 90;
-this tool applies RPM 0.1 and evenness 0.5 as given, and uses **10** rather than 1 for the read
-floor, because one collapsed read is not evidence and the audit found single reads being reported
-as detections.
+**Floors.** VirusMAPPER applies floors for reads per million, read count and evenness beside the
+score and the mean identity. That is this tool's own choice, so a VirusMAPPER result **does not
+reproduce** a PVDP result: the two can call the same sample differently. PVDP's documented defaults
+are RPM 0.1, counts 1, evenness 0.5, probability 50, species demarcation 90; this tool applies RPM
+0.1 and evenness 0.5 as given, and uses **10** rather than 1 for the read floor, because one
+collapsed read is not evidence and the audit found single reads being reported as detections.
 
-**Template length.** The paper gives the range 18–21 nt. The group's `virusBLAST` uses **21**, so
-21 is the default here, to keep a run comparable with the published results. It remains settable,
-and a shorter template is the more sensitive choice against a divergent target.
+**Template length.** The paper gives the range 18–21 nt. PVDP's search uses **21**, so 21 is the
+default here, to keep a run comparable with the published results. It remains settable, and a
+shorter template is the more sensitive choice against a divergent target.
 
 ### 4.3 Alignment parameters adopted from the paper
 
@@ -803,9 +800,8 @@ not recomputed. `confirmation_required` is `true` on every row.
 ## 7. Open items
 
 1. ~~`outputTables.py`, for the two `CS` scaling points in §4.2 and the three missing parameter
-   defaults.~~ **Closed 2026-12-30.** There is no `outputTables.py`; the paper took that name from a
-   stale reference inside `PVDP.py`. The script is `selectionOfPositives.py`, and it settles both
-   scaling points and all five defaults. See §4.2.
+   defaults.~~ **Closed 2026-12-30.** Both scaling points and all
+   five defaults were confirmed against the group's own script. See §4.2.
    Still unknown from that folder: **how the reference database was annotated.** It is 37,019
    sequences and 112,542,625 bases, built 27 April 2020, masked with DUST at window 64, level 20,
    linker 1 plus WindowMasker at defaults, covering 2,856 species across 137 genera of which 2,893

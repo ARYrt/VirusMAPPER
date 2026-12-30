@@ -30,7 +30,7 @@
 <text x="18" y="503" fill="#edf2fc" textLength="260.4" lengthAdjust="spacing">Total reads:              4,800</text>
 <text x="18" y="522" fill="#edf2fc" textLength="260.4" lengthAdjust="spacing">Non-redundant sequences:  4,097</text>
 <text x="18" y="541" fill="#edf2fc" textLength="260.4" lengthAdjust="spacing">Redundancy:               14.6%</text>
-<text x="18" y="579" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 1: 0.048 seconds</text>
+<text x="18" y="579" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 1: 0.047 seconds</text>
 <text x="18" y="617" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
 <text x="18" y="636" fill="#edf2fc" textLength="210.0" lengthAdjust="spacing"> Step 2 of 5: Host filter</text>
 <text x="18" y="655" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
@@ -43,17 +43,17 @@
 <text x="18" y="826" fill="#edf2fc" textLength="520.8" lengthAdjust="spacing">Running 4,097 non-redundant sequences against virusmapper-demo</text>
 <text x="18" y="845" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">This is usually the longest step.</text>
 <text x="18" y="883" fill="#edf2fc" textLength="260.4" lengthAdjust="spacing">Alignments kept:          4,097</text>
-<text x="18" y="921" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 3: 0.559 seconds</text>
+<text x="18" y="921" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 3: 0.597 seconds</text>
 <text x="18" y="959" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
 <text x="18" y="978" fill="#edf2fc" textLength="176.4" lengthAdjust="spacing"> Step 4 of 5: Scoring</text>
 <text x="18" y="997" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
 <text x="18" y="1016" fill="#edf2fc" textLength="226.8" lengthAdjust="spacing">References scored:        2</text>
-<text x="18" y="1054" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 4: 0.127 seconds</text>
+<text x="18" y="1054" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 4: 0.125 seconds</text>
 <text x="18" y="1092" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
 <text x="18" y="1111" fill="#edf2fc" textLength="218.4" lengthAdjust="spacing"> Step 5 of 5: Report files</text>
 <text x="18" y="1130" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
 <text x="18" y="1149" fill="#edf2fc" textLength="226.8" lengthAdjust="spacing">Files written:            7</text>
-<text x="18" y="1187" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 5: 0.022 seconds</text>
+<text x="18" y="1187" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 5: 0.020 seconds</text>
 <text x="18" y="1225" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
 <text x="18" y="1244" fill="#edf2fc" textLength="201.6" lengthAdjust="spacing">                 Results</text>
 <text x="18" y="1263" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
@@ -61,7 +61,7 @@
 <text x="18" y="1301" fill="#edf2fc" textLength="655.2" lengthAdjust="spacing">! sequence similarity between reads and a reference catalogue. High-throughput</text>
 <text x="18" y="1320" fill="#edf2fc" textLength="672.0" lengthAdjust="spacing">! sequencing does not establish causality. Confirm every reported record with an</text>
 <text x="18" y="1339" fill="#edf2fc" textLength="378.0" lengthAdjust="spacing">! independent targeted assay (EPPO PM 7/151).</text>
-<text x="18" y="1377" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">VirusMAPPER 2.0, run a98fec523c96</text>
+<text x="18" y="1377" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">VirusMAPPER 2.0, run 605e96c99c23</text>
 <text x="18" y="1396" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">Sample:                   demo_positive_R1</text>
 <text x="18" y="1415" fill="#edf2fc" textLength="571.2" lengthAdjust="spacing">Catalogue:                virusmapper-demo 1 (5 references searched)</text>
 <text x="18" y="1434" fill="#edf2fc" textLength="252.0" lengthAdjust="spacing">Catalogue class:          demo</text>

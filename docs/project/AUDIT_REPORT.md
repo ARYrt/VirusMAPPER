@@ -270,7 +270,7 @@ Taking PVDP's *design* rather than its code is both feasible and the right call.
 4. **The subset / top / threshold arguments**, which make a large library tractable on a laptop. Cost: low.
 5. **The HTML report.** Cost: low *if* reimplemented in Python (Jinja2 + a plot library) rather than carried over as R/RMarkdown. Requiring RStudio in a one-click installer is not compatible with "as simple as possible".
 
-Two cautions. First, PVDP's **"Probability: 100.0"** is undefined in the README, and I have not seen its derivation. It must not be reproduced in a VirusMAPPER report until its definition is read from the paper or the source and documented, with its assumptions stated — printing an unexplained figure of one hundred under the heading "Probability", where a reader will take it for the chance that the plant is infected, is precisely the kind of unverified claim the mission brief forbids. Second, PVDP's database is dated **April 2020** (`0420v4`), the same vintage as VirusMAPPER's, so folding PVDP in does not solve the staleness problem.
+Two cautions. First, the derivation of PVDP's **"Probability"** value had not been read when this audit was written. It must not be reproduced in a VirusMAPPER report until its definition is read from the paper or the source and documented, with its assumptions stated — printing an unexplained figure of one hundred under the heading "Probability", where a reader will take it for the chance that the plant is infected, is precisely the kind of unverified claim the mission brief forbids. Second, PVDP's database is dated **April 2020** (`0420v4`), the same vintage as VirusMAPPER's, so folding PVDP in does not solve the staleness problem.
 
 ### 4.4 Licensing blocker
 

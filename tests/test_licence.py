@@ -35,7 +35,7 @@ ARTICLE_AUTHORS = ("Gutiérrez", "Rivillas", "Tejada", "Giraldo", "Restrepo", "O
 
 #: Pages a reader meets. The change log and the decision records are history
 #: and keep the words they had on the day.
-READER_PAGES = ("README.md", "PVDP_REVIEW_QUESTIONS.md",
+READER_PAGES = ("README.md",
                 "docs/project/CONTRIBUTING.md",
                 "docs/project/ROADMAP.md", "NOTICE", "docs/walkthrough-windows.md",
                 "docs/walkthrough-linux.md", "docs/walkthrough-macos.md", "site/index.html",
@@ -126,7 +126,8 @@ class NoticeTests(Case):
         for needle in ("thesis-v1.0", "ARYrt/Reads-Simulator", "ARYrt/Genbank-Info-Extractor",
                        ARTICLE_DOI, PIPELINE,
                        "No source file of the pipeline and no database of the pipeline is included",
-                       "only to settle numeric constants",
+                       "-4.43302, 14.64103 and -0.08278",
+                       "Credit for the method and for these constants",
                        "Copyright (c) 2020 Universidad Nacional de Colombia sede Medellín",
                        "Universidad CES", "public domain", "NCBI RefSeq",
                        "SIL Open Font License 1.1"):
@@ -221,7 +222,7 @@ class ReadmeTests(Case):
 
     def test_it_cites_the_article_and_links_the_pipeline_as_referenced(self):
         for needle in (ARTICLE_DOI, "](%s)" % PIPELINE, "It is referenced here.",
-                       "**No PVDP source code is used in this repository**",
+                       "**No PVDP source file is included in this repository**",
                        "no PVDP database is included"):
             self.has(self.section, needle, "the README's last section")
         self.lacks(self.section, "under its MIT licence", "the README's last section")

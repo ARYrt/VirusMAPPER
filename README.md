@@ -193,7 +193,7 @@ with simulated reads.*
 | --- | --- |
 | **On `master`** | Since 30 December 2026. This version is one author's rework of the thesis tool, and **no laboratory has reviewed or endorsed it.** The thesis version is kept unchanged at commit `206cb4d`, on the branch [`thesis-v1.0`](https://github.com/ARYrt/VirusMAPPER/tree/thesis-v1.0). |
 | **Release** | **None.** No installer has been published for download and no version has been tagged. |
-| **Licence** | **MIT.** The [`LICENSE`](LICENSE) file was added on 30 December 2026. Its copyright lines repeat what the thesis version's source has declared since 2020 and add the author for this version. Nothing taken from PVDP is included. See [Licence and provenance](#licence-and-provenance) and [`NOTICE`](NOTICE). |
+| **Licence** | **MIT.** The [`LICENSE`](LICENSE) file was added on 30 December 2026. Its copyright lines repeat what the thesis version's source has declared since 2020 and add the author for this version. No PVDP source file or database is included. See [Licence and provenance](#licence-and-provenance) and [`NOTICE`](NOTICE). |
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
 | **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
 | **Where your data goes** | **Nowhere.** The program runs on your own computer and uploads nothing. There is no online version. |
@@ -846,8 +846,8 @@ the code comes from, and
 | Part | Where | What it is |
 | --- | --- | --- |
 | **The project's own code** | everything in `virusmapper/`, `tests/`, `scripts/`, `packaging/`, `site/` and `docs/`, and the documents beside this one | Written for the thesis and for this rework. `virusmapper/simulate/` and the catalogue builder (`core/genbank.py`, `core/build.py`) come from two earlier tools by the same author. This is what the MIT licence covers. |
-| **Reimplemented from the published PVDP paper** | the read-distribution statistics in `core/evidence.py`; the read collapse rule in `core/dedup.py`; the search settings in `core/blast.py`; the masking settings in `core/build.py` | The project's own code, written from the method as published (Gutiérrez et al. 2021), with the paper cited in the source. Nothing was copied. The pipeline's scripts were later read, in the group's own copies, only to settle numeric constants the paper prints ambiguously or rounded; the constants are facts about the method, and the code around them is not the pipeline's. Host subtraction in `core/hostfilter.py` follows the pipeline's idea with thresholds of its own. |
-| **Taken from the PVDP pipeline** | nowhere | **Nothing.** No PVDP source file and no PVDP database is in this repository, and none will be without its authors' approval. The April 2020 database is described here and not distributed. |
+| **Reimplemented from the published PVDP paper** | the read-distribution statistics in `core/evidence.py`; the read collapse rule in `core/dedup.py`; the search settings in `core/blast.py`; the masking settings in `core/build.py` | The project's own code, written from the method as published (Gutiérrez et al. 2021), with the paper cited in the source. The code is not the pipeline's. Its numeric constants are credited in the next row. Host subtraction in `core/hostfilter.py` follows the pipeline's idea with thresholds of its own. |
+| **Taken from the PVDP pipeline** | three coefficients and one default, in `core/evidence.py` and `core/blast.py` | **Numeric constants only.** The full-precision coefficients of the logistic score and the template length of 21 come from PVDP's own scripts, which are under the MIT licence; [`NOTICE`](NOTICE) carries their copyright notice. No PVDP source file and no PVDP database is in this repository, and none will be without its authors' approval. The April 2020 database is described here and not distributed. |
 | **Other people's work the tool uses** | not in the repository | BLAST+ is NCBI's, in the public domain, and is fetched from NCBI when a bundle is built. The five genomes in `testdata/catalogue/`, and the two short fragments in `tests/thesis_demo/` left from the thesis version's demonstration, are public NCBI RefSeq records, named by accession. |
 
 ## Project documents
@@ -865,7 +865,6 @@ the code comes from, and
 | [`docs/benchmark.md`](docs/benchmark.md) | The repeatable speed measurement behind the table in Historical notes |
 | [`docs/project/DECISIONS.md`](docs/project/DECISIONS.md) | Architecture decision records, including why RL is not used |
 | [`docs/project/CHANGELOG.md`](docs/project/CHANGELOG.md) | Everything that changed, and why |
-| [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) | The open questions for PVDP's principal author |
 | [`docs/project/NCBI_CLIENT.md`](docs/project/NCBI_CLIENT.md) | The designed, not yet built, NCBI fetch client |
 | [`docs/project/PACKAGING.md`](docs/project/PACKAGING.md) | The Phase 2 packaging plan, now largely superseded by `packaging/` |
 
@@ -979,9 +978,10 @@ and that article is cited in the source files that follow it.
 
 **The pipeline's repository.**
 [ARYrt/Plant-Virus-Detection-Pipeline](https://github.com/ARYrt/Plant-Virus-Detection-Pipeline)
-is the repository of the pipeline the article describes. It is referenced
-here. **No PVDP source code is used in this repository**, and no PVDP database
-is included.
+is the repository of the pipeline the article describes. It is referenced here.
+**No PVDP source file is included in this repository**, and no PVDP database is
+included. Three coefficients and one default value come from its scripts and are
+credited in [`NOTICE`](NOTICE).
 
 **What the MIT licence covers.** The licence in [`LICENSE`](LICENSE) applies to
 the source code in this repository. It does not replace or change the rights
@@ -1025,4 +1025,5 @@ which is what produced the original `Databases/database_viral.tsv`. Both are the
 same author's work.
 
 The evidence statistics are reimplemented from the published PVDP method with
-the paper cited; **no PVDP source code is used in this repository.**
+the paper cited; **its numeric constants are credited to PVDP in
+[`NOTICE`](NOTICE).**

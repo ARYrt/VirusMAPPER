@@ -4,9 +4,9 @@ This is the search PVDP calibrated and the paper recommends: dc-megablast with
 ``template_type coding/optimal`` and a template length of 18-21 nt, which still
 recovers ten percent of simulated reads at 68.9 percent identity against 84.1
 percent for plain megablast (Gutierrez et al. 2021, section 3.2). It is
-reimplemented here from the paper; no PVDP source was used.
+reimplemented here from the paper; the code is not PVDP's.
 
-The paper gives the length as a range. The group's own `virusBLAST` uses 21,
+The paper gives the length as a range. PVDP's own search uses 21,
 so 21 is the default here, to keep a run comparable with the published
 results. It is settable, and a shorter template is the more sensitive choice
 for a divergent target.

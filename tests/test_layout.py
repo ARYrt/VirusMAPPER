@@ -29,8 +29,6 @@ DEVELOPER = {
     ".github", ".gitattributes", ".gitignore", "CITATION.cff",
     "benchmarks", "scripts", "site", "tests",
 }
-#: On its way out of the repository. Delete a name here when its file goes.
-LEAVING = {"PVDP_REVIEW_QUESTIONS.md"}
 
 LINK = re.compile(
     r"\]\(<?([^)\s>]+)|\b(?:src|href)=\"([^\"]+)|^\[[^\]\n]+\]:[ \t]*(\S+)", re.M)
@@ -53,7 +51,7 @@ def tops(paths):
 class TopLevelTests(unittest.TestCase):
     def test_the_top_of_the_repository_holds_only_what_is_listed(self):
         tracked = tops(git("ls-files").decode("utf-8").split("\n"))
-        self.assertEqual(tracked - LEAVING, DOWNLOAD | DEVELOPER,
+        self.assertEqual(tracked, DOWNLOAD | DEVELOPER,
                          "a new name at the top of the repository: put it in a folder, "
                          "or decide that it belongs in the list")
 
