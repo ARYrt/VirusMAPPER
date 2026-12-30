@@ -1,5 +1,5 @@
 # Only for deploying the Worker with wrangler. Pasting worker.js into the
-# dashboard does the same; RUNBOOK.md has both.
+# dashboard, as RUNBOOK.md describes, does the same. Set both values below first.
 name = "virusmapper-beta"
 main = "worker.js"
 compatibility_date = "2026-12-01"
@@ -10,7 +10,7 @@ workers_dev = false
 preview_urls = false
 
 [[routes]]
-pattern = "virusmapper-beta.actuallysmart.dev"
+pattern = "virusmapper-beta.example.org"
 custom_domain = true
 
 [vars]
