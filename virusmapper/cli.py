@@ -199,6 +199,11 @@ def build_parser():
                       help="dark, as on screen (default), or light for printing; the "
                            "light one is written beside the dark one as "
                            "SAMPLE_report_light.pdf")
+    show.add_argument("--full", action="store_true",
+                      help="for a run that reports more than 20 references: give every "
+                           "reference its own row instead of one row per name group. With "
+                           "--pdf it is written beside the run's report as "
+                           "SAMPLE_report_full.pdf")
 
     cons = subparsers.add_parser(
         "consolidate", help="one PDF report and one table over several finished runs",
@@ -596,9 +601,15 @@ def command_report(args):
         from virusmapper.core import pdfreport
 
         run = pdfreport.load_run(args.run_directory)
-        target = pdfreport.run_pdf_path(run, paper=args.paper)
-        written = pdfreport.write_run_pdf(args.run_directory, path=target, paper=args.paper)
+        target = pdfreport.run_pdf_path(run, paper=args.paper, full=args.full)
+        written = pdfreport.write_run_pdf(args.run_directory, path=target, paper=args.paper,
+                                          full=args.full)
         sys.stdout.write("PDF report written to %s\n" % written)
+        if pdfreport.is_summarised(run) and not args.full:
+            sys.stdout.write(
+                "This run reports %d references, so the pages show one row per name group. "
+                "Every reference is in the summary table beside it; add --full for a PDF "
+                "with a row for each.\n" % len(run["payload"].get("viruses", [])))
         return 0
 
     path = os.path.join(args.run_directory, "run_manifest.json")
@@ -616,7 +627,7 @@ def command_report(args):
         json.dump(payload, sys.stdout, indent=2)
         sys.stdout.write("\n")
     else:
-        sys.stdout.write(report.render_text_report(payload) + "\n")
+        sys.stdout.write(report.render_text_report(payload, full=args.full) + "\n")
         if os.path.isfile(path):
             sys.stdout.write("\nManifest: %s\n" % path)
     return 0

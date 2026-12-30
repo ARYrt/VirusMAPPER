@@ -145,6 +145,8 @@ class ReportTests(unittest.TestCase):
                 manifest = self.manifest_of(sample)
                 self.assertEqual(manifest["report_pdf"]["written"], True)
                 self.assertEqual(manifest["report_pdf"]["name"], sample + "_R1_report.pdf")
+                # A handful of references: every one has its own row.
+                self.assertIs(manifest["report_pdf"]["summarised"], False)
                 kinds = [output["kind"] for output in manifest["outputs"]]
                 self.assertIn("report_pdf", kinds)
                 self.assertEqual(self.runs[sample].payload["outputs"]["report_pdf"],

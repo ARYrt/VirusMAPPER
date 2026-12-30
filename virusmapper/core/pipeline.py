@@ -286,6 +286,9 @@ def _write_pdf_report(workspace, outputs, manifest, progress):
             "written": True,
             "name": os.path.basename(path),
             "seconds": round(time.time() - started, 3),
+            # True when the run reports so many references that the pages show
+            # one row per name group; every reference is still in the tables.
+            "summarised": pdfreport.is_summarised(pdfreport.load_run(workspace)),
         }
         outputs["report_pdf"] = path
     manifest.write(workspace)

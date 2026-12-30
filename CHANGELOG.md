@@ -37,6 +37,27 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   `virusmapper report RUN --pdf` writes it again, and `--paper light` writes a
   copy on white for printing. A run whose results are complete never fails
   because the PDF could not be written; the manifest records what happened.
+- **A long list of references is shown by name group.** The author ran the
+  demo sample against a catalogue of 36,521 references and got a report of 56
+  pages whose figure was one blot of marks. The cause is
+  not the report: a read is counted for every reference it aligns to, up to 50,
+  so one virus with many isolates in the catalogue is reported once for each
+  of them. When a run reports more than 20 references, the PDF, the
+  consolidated PDF and the text report now show one mark and one row per
+  *name group*: the references whose names start the same, up to the word
+  virus or viroid and the letter or number after it. Each group is shown by
+  its leading reference, with that reference's own call, identity, score and
+  flags, and a line saying how many references the group has and what their
+  calls are. On a stand-in catalogue with 660 isolates of two viruses the run
+  report went from 18 pages to 3 and the text report from 469 lines to 65.
+  Nothing is dropped and no call is changed: every reference keeps its row in
+  `<sample>_summary.tsv`, `<sample>_results.json` and
+  `consolidated_table.tsv`, and `virusmapper report RUN --full` (with or
+  without `--pdf`) gives every reference its row. A name group is made from
+  the names in the catalogue. It is not a species assignment, and the report
+  says so where it uses one. The counting itself is unchanged, and is item 5
+  of `ROADMAP.md`. The two notes above the figure no longer print over each
+  other, and a name is no longer written across the demarcation line.
 - **`virusmapper consolidate RUN [RUN ...]`** writes one PDF, the companion
   table as TSV and a JSON record over several finished runs. It searches
   nothing again: every figure is copied from the runs' own results files, and
