@@ -7,15 +7,13 @@
   --_ink: var(--cg-ink, #2b3550);
   --_ground: var(--cg-ground, #343c52);
   --_shadow: var(--cg-shadow, rgba(0, 0, 0, .42));
-  --_coat: #f7f9fd;
-  --_coat-mid: #e3eaf5;
-  --_coat-shade: #bccae0;
-  --_coat-line: #8c9dbb;
-  --_lining: #8b9bb8;
-  --_trouser: #64769f;
-  --_trouser-2: #52638b;
-  --_shoe: #46547a;
-  --_sole: #a9b7d2;
+  --_shell: #f2f6fd;
+  --_shell-mid: #d9e3f4;
+  --_shell-shade: #a9bbd9;
+  --_shell-line: #7d90b3;
+  --_joint: #35425f;
+  --_joint-line: #56678f;
+  --_spark: #e58a63;
   --_metal: #e6ebf4;
   --_metal-2: #9cabc3;
   --_metal-line: #75859f;
@@ -29,10 +27,6 @@
   --_leaf: #5fb487;
   --_leaf-2: #469a72;
   --_leaf-line: #2f7a5a;
-  --_skin: #dfae8a;
-  --_skin-2: #c78f6b;
-  --_hair: #47516f;
-  --_hair-2: #626e90;
   display: block;
   width: 100%;
   max-width: 100%;
@@ -41,34 +35,32 @@
 .cg-svg { display: block; width: 100%; height: auto; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
 .cg-svg .cg-reads, .cg-svg .cg-text, .cg-svg .cg-keys, .cg-svg .cg-slots, .cg-svg .cg-vent { stroke-linecap: butt; }
 
-.cg-coat { stroke: var(--_coat-line); stroke-width: 1.1; }
-.cg-fold { fill: none; stroke: var(--_coat-shade); stroke-width: 1.7; }
-.cg-seam { fill: none; stroke: var(--_coat-line); stroke-width: 1; }
-.cg-lining { fill: var(--_lining); }
-.cg-sleeve-base { fill: var(--_coat-shade); stroke: var(--_coat-line); stroke-width: 1.1; }
-.cg-sleeve-top { fill: var(--_coat); }
-.cg-button { fill: var(--_coat-shade); stroke: var(--_coat-line); stroke-width: .8; }
-.cg-shirt { fill: var(--_b); }
-.cg-shirt-tint { fill: #fff; opacity: .22; }
-.cg-shirt-line { fill: none; stroke: var(--_a); stroke-width: 1; opacity: .55; }
-.cg-shirt-collar { fill: #e3f1fc; }
-.cg-belt { fill: none; stroke: var(--_shoe); stroke-width: 3.4; }
-.cg-lapel-shadow { fill: var(--_coat-shade); }
-.cg-leg { fill: var(--_trouser); }
-.cg-leg-far { fill: var(--_trouser-2); }
-.cg-shoe { fill: var(--_shoe); }
-.cg-sole { fill: none; stroke: var(--_sole); stroke-width: 2; }
-.cg-skin { fill: var(--_skin); }
-.cg-skin-2 { fill: var(--_skin-2); }
-.cg-skin-line { fill: none; stroke: var(--_skin-2); stroke-width: 1.1; }
-.cg-hair { fill: var(--_hair); }
-.cg-hair-line { fill: none; stroke: var(--_hair-2); stroke-width: 1.3; }
-.cg-eye { fill: #232b42; }
-.cg-brow { fill: none; stroke: var(--_hair); stroke-width: 1.7; }
-.cg-mouth { fill: none; stroke: #94563f; stroke-width: 1.5; }
-.cg-lens { fill: #e6f3ff; fill-opacity: .20; stroke: var(--_a); stroke-width: 1.35; }
-.cg-glint { fill: none; stroke: #fff; stroke-width: 1.5; opacity: .75; }
-.cg-temple { fill: none; stroke: var(--_a); stroke-width: 1.8; }
+/* the robot */
+.cg-shell { stroke: var(--_shell-line); stroke-width: 1.1; }
+.cg-shell-2 { fill: var(--_shell-mid); stroke: var(--_shell-line); stroke-width: 1.1; }
+.cg-joint { fill: var(--_joint); stroke: var(--_joint-line); stroke-width: 1; }
+.cg-rib { fill: none; stroke: var(--_joint-line); stroke-width: 1.2; }
+.cg-ring { fill: var(--_b); opacity: .9; }
+.cg-roller { fill: #1b2438; stroke: var(--_joint-line); stroke-width: 1.6; }
+.cg-column-line { fill: none; stroke: var(--_joint); stroke-width: 13; stroke-linecap: butt; }
+.cg-column-hi { fill: none; stroke: var(--_joint-line); stroke-width: 3; stroke-linecap: butt; opacity: .8; }
+.cg-neck { fill: none; stroke: var(--_joint); stroke-width: 9; }
+.cg-panel-line { fill: none; stroke: var(--_shell-shade); stroke-width: 1.2; }
+.cg-slot { fill: none; stroke: var(--_shell-shade); stroke-width: 2; }
+.cg-dial { fill: #1b2438; stroke: var(--_shell-line); stroke-width: 1.1; }
+.cg-spark { fill: none; stroke: var(--_spark); stroke-width: 1.7; }
+.cg-stem2 { fill: none; stroke: var(--_shell-line); stroke-width: 2; }
+.cg-bead { fill: var(--_spark); }
+.cg-screen { fill: #141c30; stroke: var(--_shell-line); stroke-width: 1; }
+.cg-shine { fill: none; stroke: #fff; stroke-width: 1.4; opacity: .35; }
+.cg-eye { fill: var(--_b); }
+.cg-mouth { fill: none; stroke: var(--_b); stroke-width: 1.5; }
+.cg-arm-edge, .cg-arm, .cg-arm-hi { fill: none; }
+.cg-arm-edge { stroke: var(--_shell-line); stroke-width: 11.4; }
+.cg-arm { stroke: var(--_shell-mid); stroke-width: 9.2; }
+.cg-arm-hi { stroke: var(--_shell); stroke-width: 4; }
+.cg-finger { fill: none; stroke: var(--_joint-line); stroke-width: 3.4; }
+.cg-pad { fill: #56678f; stroke: #7d90b3; stroke-width: .8; }
 
 .cg-shadow { fill: var(--_shadow); }
 .cg-ground { stroke: var(--_ground); stroke-width: 2; }

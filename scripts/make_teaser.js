@@ -100,8 +100,8 @@ function setup({ systems, tour, terminal, times }) {
     current.style.visibility = "visible";
   };
   const captions = [
-    [times.lab, "Drag, let go, take off", "For the samples a laboratory sends overseas to be sequenced. The analysis itself stays on this computer."],
-    [times.scenes, "While it runs, the lab works", "Fifteen scenes from a plant virus laboratory. A tube fills for each tenth of the work."],
+    [times.lab, "Pull, let go, take off", "Pull the rocket up to start. A plain button does the same, and the analysis stays on this computer."],
+    [times.scenes, "While it runs, a robot does the lab work", "Fifteen jobs from a plant virus laboratory. A tube fills for each tenth of the work."],
     [times.result, "Call, identity and flags together", "A weak signal is called weak, and says what it is not."],
     [times.databases, "Your own database", "It says what it holds before every run. Your reads stay on this computer."],
   ];
@@ -130,8 +130,10 @@ function setup({ systems, tour, terminal, times }) {
     const printed = events.filter(([at]) => clock - 1.9 >= at).map(([, s]) => s).join("");
     if (printed) printed.replace(/\n$/, "").split("\n").forEach((line) => text.append(paint(line)));
     // Scrolled so that the run's header is the first line.
-    const start = [...text.children].findIndex((n) => n.textContent.startsWith("VirusMAPPER run"));
-    text.style.top = (start > 0 ? 12 - text.children[start].offsetTop : 12) + "px";
+    const start = [...text.children].findIndex((n) => n.textContent.startsWith("VirusMAPPER 2.0, run"));
+    // Until it is there, the newest line stays in sight, as in a terminal.
+    const room = node("screen").clientHeight - 24;
+    text.style.top = (start > 0 ? 12 - text.children[start].offsetTop : 12 - Math.max(0, text.offsetHeight - room)) + "px";
     const shrink = ease((t - times.four) / 0.7);
     node("term").style.transform = `translate(${mix(0, -16, shrink)}px,${mix(0, -80, shrink)}px) scale(${mix(1, 0.625, shrink)})`;
     node("hook").style.opacity = 1 - clamp((t - times.four + 0.1) / 0.3);

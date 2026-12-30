@@ -40,7 +40,7 @@ def complaints(path):
 
     with open(path, "r", encoding="utf-8") as handle:
         tree = ast.parse(handle.read())
-    name = os.path.relpath(path, REPO)
+    name = path[len(REPO) + 1:] if path.startswith(REPO + os.sep) else path
     found = []
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):

@@ -233,7 +233,8 @@ class Application:
         return {}
 
     def api_open_pdf(self, query):
-        desktop.open_file(runs.pdf(self._run_directory(query)))
+        desktop.open_file(runs.pdf(self._run_directory(query),
+                                   "light" if query.get("print") else "dark"))
         return {}
 
     def api_consolidate(self, query):
@@ -244,7 +245,7 @@ class Application:
         return self.runner.snapshot()
 
     def api_consolidated_open(self, query):
-        """The report just made, as a file or as its folder."""
+        """The report just made, on dark or on white, or its folder."""
 
         made = self.runner.job.result if self.runner.job else None
         if self.runner.busy or self.runner.job is None or self.runner.job.kind != "report" \
@@ -253,7 +254,7 @@ class Application:
         if query.get("folder"):
             desktop.reveal(made["directory"])
         else:
-            desktop.open_file(made["pdf"])
+            desktop.open_file(runs.consolidated_pdf(made) if query.get("print") else made["pdf"])
         return {}
 
     # -- VirusMAPPER's own folders ----------------------------------------
