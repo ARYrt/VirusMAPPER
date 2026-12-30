@@ -1,5 +1,7 @@
 # VirusMAPPER
 
+![The command line finding two matching references in a bundled sample, then the same run in the window on Windows, Linux and macOS](site/media/teaser.gif)
+
 Reference-guided screening of sequencing reads for plant viruses, for a computer
 on a laboratory bench. It takes Illumina FASTQ, searches it against a reference
 catalogue you control, and reports — per reference — how many reads aligned, how
@@ -25,11 +27,15 @@ in the database.
 > - `confidence` is a **read-distribution score**, not a probability of
 >   infection. See [Interpreting results](#interpreting-results).
 
+
 ![A run on the bundled positive sample, captured from the terminal](images/terminal-run-positive.svg)
 
-*A real run on the bundled `demo_positive` sample. The pictures in this README
-are regenerated from actual runs by `scripts/make_readme_images.py`; none is a
-mock-up.*
+*A real run on the bundled `demo_positive` sample. The terminal pictures are
+regenerated from actual runs by `scripts/make_readme_images.py`. The pictures of
+the window are photographs of it running on each system, taken by
+`scripts/capture_window.py`. None is a mock-up. In the animation at the top the
+terminal is redrawn from a run's real output, only part of the report is shown,
+and the three windows are played at different speeds so that they end together.*
 
 ---
 
@@ -425,8 +431,21 @@ masking, building a host database for `--host-db`, and keeping a catalogue
 current without breaking old results — is in
 **[`docs/own-database.md`](docs/own-database.md)**.
 
-The optional window uses the same catalogues: it shows the one it will search,
-with its class, before a run, and has a button to choose another.
+## The optional window
+
+`virusmapper gui` opens a window over the same engine. It shows the same calls,
+identity and flags together, and the same notice on every view. It names the
+database before a run, keeps a history, and can add or build a database. It runs
+on this computer only and adds nothing to the installation.
+
+![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](site/media/interface-running.gif)
+
+| Windows | Linux | macOS |
+| --- | --- | --- |
+| ![A result in the window on Windows](site/media/interface-windows.png) | ![A result in the window on Linux](site/media/interface-linux.png) | ![A result in the window on macOS](site/media/interface-macos.png) |
+
+*The bundled `demo_positive` sample on each system. The Windows picture was
+taken on Windows Server 2025, the version GitHub's build machines run.*
 
 ## Supported input
 

@@ -276,8 +276,9 @@ before using it on real material; see [own-database.md](own-database.md).
 
 1. **New analysis.** Choose the read files, or take one of the bundled samples,
    and press *Start analysis*.
-2. **While it runs**, a laboratory worker stacks cans, one per tenth of the
-   work: collapse, search, score, write. *Stop* ends the search.
+2. **While it runs**, a laboratory worker prepares, extracts, loads and reads
+   samples, following the steps of the run: collapse, search, score, write. A
+   tube in the rack fills for each tenth of the work. *Stop* ends the search.
 3. **The result** shows the call, the closest reference, the identity and the
    flags in the same row, always. Choose a row for its depth along the genome
    and what each flag means. *Below species level* means the reads are evidence

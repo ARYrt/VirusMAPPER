@@ -309,7 +309,7 @@ function viewRunning() {
   if (!app.job || app.job.kind !== "run") return app.job ? viewBuilding() : show("new");
   const stage = el("div");
   frame(app.job.title, "", [el("span", { class: "quiet num", id: "clock" }), el("button", { class: "button", id: "stop", onclick: attempt(async () => { app.job = await call("stop"); updateRunning(); }) }, "Stop")],
-    el("div", { class: "running" }, el("div", { class: "card loader-stage" }, stage), el("div", { class: "card steps", id: "steps" }), el("p", { class: "quiet small", style: "text-align:center" }, "Each row of cans is one step. A can goes on the pile only when that much of the work is done.")));
+    el("div", { class: "running" }, el("div", { class: "card loader-stage" }, stage), el("div", { class: "card steps", id: "steps" }), el("p", { class: "quiet small", style: "text-align:center" }, "The rack has ten tubes. A tube fills only when that much of the work is done.")));
   app.loader = window.VMLoader ? window.VMLoader.mount(stage, {}) : null;
   updateRunning();
 }
