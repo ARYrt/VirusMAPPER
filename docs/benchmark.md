@@ -81,7 +81,8 @@ table is always something a computer measured.
   keeps it short.
 - **Peak memory** is the larger of VirusMAPPER itself and the search program,
   the highest of the three passes. On Windows only VirusMAPPER's own figure
-  exists.
+  exists, and the row says *VirusMAPPER only*; do not compare it with a row
+  that counts the search program too.
 - **Rows labelled GitHub-hosted runner** are small shared machines. They are
   measured by `.github/workflows/benchmark.yml` so that the table has all three
   systems from the first day. Their speed moves from one hour to the next.
