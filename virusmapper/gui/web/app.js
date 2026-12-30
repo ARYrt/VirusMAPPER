@@ -349,7 +349,7 @@ function readyToLaunch() {
   const { r1, database } = app.form; const entry = app.state.databases.find((one) => one.path === database);
   app.launch.update({ ready: missing() === null, busy: Boolean(busy()), hint: missing() || "", cargo: r1 ? r1.name.replace(/\.gz$/i, "").replace(/\.(fastq|fq)$/i, "") + (entry ? " against " + entry.name : "") : "" });
 }
-// Pressing the plane too early leads to the part of the page that needs an answer.
+// Pressing the rocket too early leads to the part of the page that needs an answer.
 function showMissing() {
   show("new");
   const form = app.form;

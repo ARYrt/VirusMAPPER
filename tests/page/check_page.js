@@ -27,12 +27,12 @@ const [address, shots] = process.argv.slice(2);
     const box = await page.locator("#notice").boundingBox();
     assert(box.y >= 0 && box.y + box.height <= 821, "the notice is off the screen on " + where);
   };
-  // Pulls the plane this far along its panel, 0 to 1, and lets go.
+  // Pulls the rocket this far up its panel, 0 to 1, and lets go.
   const pull = async (distance, picture) => {
     const pad = await page.locator("#start").boundingBox();
-    const x = pad.x + pad.width * 0.22, y = pad.y + pad.height * 0.7;
+    const x = pad.x + pad.width * 0.5, y = pad.y + pad.height * 0.85;
     await page.mouse.move(x, y); await page.mouse.down();
-    await page.mouse.move(x + pad.width * distance, y, { steps: 12 });
+    await page.mouse.move(x, y - pad.height * distance, { steps: 12 });
     if (picture) await shot(picture);
     const words = await page.locator("#launch-hint").innerText();
     await page.mouse.up();
@@ -42,12 +42,13 @@ const [address, shots] = process.argv.slice(2);
   const begin = {
     divergent: async () => {
       // Short of the mark, or a stray click, starts nothing.
-      assert.strictEqual(await pull(0.2), "Keep going");
+      assert.strictEqual(await pull(0.12), "Keep going");
       await page.click("#start");
       await page.waitForTimeout(1300);
       assert(!await started(), "a short drag or a click started a run");
-      assert.strictEqual(await pull(0.45, "launch-armed"), "Let go to take off");
+      assert.strictEqual(await pull(0.55, "launch-armed"), "Let go to launch");
       await page.waitForTimeout(350); await shot("launch-flying");
+      await page.waitForTimeout(1500); await shot("launch-cruise");
     },
     positive: async () => { await page.focus("#start"); await page.keyboard.press("Enter"); },
     negative: async () => page.click("#start-click"),
@@ -79,12 +80,12 @@ const [address, shots] = process.argv.slice(2);
   assert(await locked(), "a run could start with nothing chosen");
   assert(await page.locator("#start-click").isHidden(), "the other way to start is offered with nothing chosen");
   assert(/sample|reads/i.test(await page.locator("#launch-reason").innerText()), "the start control does not say what is missing");
-  // A press on the plane too early says what is missing, from any view.
+  // A press on the rocket too early says what is missing, from any view.
   for (const from of ["New analysis", "About"]) {
     await page.click('.nav-item:has-text("' + from + '")');
     await page.locator("#start").click({ force: true });
     await page.waitForSelector("#reads-card.wanted");
-    assert(/First choose your reads, or press demo_/.test(await page.locator("#toast").innerText()), "the locked plane does not say what is missing");
+    assert(/First choose your reads, or press demo_/.test(await page.locator("#toast").innerText()), "the locked rocket does not say what is missing");
     assert.strictEqual(await page.evaluate(() => document.activeElement.id), "choose-r1");
   }
   await shot("window-locked");
@@ -134,7 +135,7 @@ const [address, shots] = process.argv.slice(2);
   await page.click("#ncbi-link");
   await page.click("#ncbi-open");
   assert(await page.locator("#ncbi-steps ol li").count() > 4, "the steps for a first database are missing");
-  assert(/could not reach ncbi/.test(await page.locator("#ncbi-steps").innerText()), "the links do not say they are untested");
+  assert(/check that the filters on the page/.test(await page.locator("#ncbi-steps").innerText()), "the links do not ask to check the filters");
   const box = () => page.locator("#ncbi-steps").boundingBox();
   const before = await box(); const grip = await page.locator("#ncbi-steps .grip").boundingBox();
   await page.waitForTimeout(250); await shot("window-build");

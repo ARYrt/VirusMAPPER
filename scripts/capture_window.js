@@ -15,13 +15,13 @@ const [address, channel, width, height, reads1, reads2] = process.argv.slice(2);
 const mark = (name) => console.log(name);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-// Drags the plane along its runway and lets go, as a person would.
+// Pulls the rocket up its panel and lets go, as a person would.
 async function takeOff(page) {
   const pad = await page.locator("#start").boundingBox();
-  const x = pad.x + pad.width * 0.22, y = pad.y + pad.height * 0.7;
+  const x = pad.x + pad.width * 0.5, y = pad.y + pad.height * 0.85;
   await page.mouse.move(x, y, { steps: 10 });
   await page.mouse.down();
-  for (let i = 1; i <= 24; i++) { await page.mouse.move(x + pad.width * 0.5 * (i / 24) ** 1.6, y); await wait(28); }
+  for (let i = 1; i <= 24; i++) { await page.mouse.move(x, y - pad.height * 0.55 * (i / 24) ** 1.6); await wait(28); }
   await wait(250);
   await page.mouse.up();
 }

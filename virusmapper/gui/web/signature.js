@@ -3,7 +3,8 @@
 //
 // ARY is itself a sequence in that alphabet. A is adenine, R is either purine
 // (A or G) and Y either pyrimidine (C or T), and its complement reads TYR. The
-// mark says so when it is pressed. Typing a, r, y outside a text box lets the
+// mark says so when it is pressed. The start control's rocket burns the same
+// rain (launch.js). Typing a, r, y outside a text box lets the
 // rain fall over the page for a moment; never over a run, a result or the
 // notice, and it takes no clicks.
 (function () {
@@ -24,10 +25,11 @@
     return { canvas, pen };
   }
 
-  function rain(width, height, size) {
+  // `long` stretches the trails: 1 is a rain, more is a pouring one.
+  function rain(width, height, size, long = 1) {
     const step = size * 0.95, line = size * 1.12, rows = Math.ceil(height / line) + 1;
     const columns = Array.from({ length: Math.ceil(width / step) }, (_, i) => ({
-      x: i * step + step / 2, head: Math.random() * (rows + 14), speed: 3.5 + Math.random() * 6, tail: 7 + Math.random() * 12,
+      x: i * step + step / 2, head: Math.random() * (rows + 14), speed: 3.5 + Math.random() * 6, tail: (7 + Math.random() * 12) * long,
       letters: Array.from({ length: rows }, letter),
     }));
     return (pen, seconds, strength) => {
@@ -35,7 +37,7 @@
       const green = colour("--unal"), bright = colour("--ink");
       for (const column of columns) {
         column.head += column.speed * seconds;
-        if (column.head - column.tail > rows) { column.head = -Math.random() * 8; column.speed = 3.5 + Math.random() * 6; }
+        if (column.head - column.tail > rows) { column.head = -Math.random() * 8 / long; column.speed = 3.5 + Math.random() * 6; }
         for (let row = Math.max(0, Math.ceil(column.head - column.tail)); row < rows && row <= column.head; row++) {
           const age = (column.head - row) / column.tail;
           if (Math.random() < seconds * 0.5) column.letters[row] = letter();
@@ -138,5 +140,5 @@
     document.addEventListener("click", () => document.querySelectorAll(".signature-rain").forEach((one) => one.remove()));
   }
 
-  window.VMSignature = { mark, listen };
+  window.VMSignature = { mark, listen, rain, surface };
 })();

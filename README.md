@@ -60,13 +60,13 @@ A small black window opens too. Leave it open while you work.
 
 ### Your first result
 
-![Choosing the bundled sample, dragging the plane to start, and the result: two references matched](site/media/first-run.gif)
+![Choosing the bundled sample, pulling the rocket up to start, and the result: two references matched](site/media/first-run.gif)
 
 1. Beside **Try it with**, press **demo_positive**. It is a made-up sample that
    comes with the program.
-2. At the bottom left, **drag the plane along the runway and let go**. That
-   starts the analysis. *Start without dragging* does the same.
-   If the plane is grey, press it: the window shows what is still missing.
+2. On the left, **pull the rocket up and let go**. That starts the analysis.
+   *Start without dragging* does the same. If the rocket is grey, press it: the
+   window shows what is still missing.
 3. In a few seconds you see two rows, **Potato virus Y** and **Potato virus X**.
    That is the right answer for this sample.
 
@@ -82,7 +82,7 @@ virus Y but are too different to be called that species, and the window says so.
 2. Under **Database**, press **Build new…**. The database that comes with the
    program has five potato viruses and is only for trying it out. The window
    shows how to get sequences from NCBI.
-3. Drag the plane. Results are kept under **History**. **Open PDF report** on a
+3. Pull the rocket up. Results are kept under **History**. **Open PDF report** on a
    result gives a file to share, and ticking several in History makes one report
    of them all.
 
@@ -606,8 +606,7 @@ current without breaking old results — is in
 identity and flags together, and the same notice on every view. It names the
 database before a run, keeps a history, and can add or build a database. It runs
 on this computer only and adds nothing to the installation. A run starts by
-dragging a small plane down its runway, for the samples the laboratory sends
-overseas to be sequenced, or with a plain button beside it.
+pulling a small rocket up its pad, or with a plain button beside it.
 
 ![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](site/media/interface-running.gif)
 

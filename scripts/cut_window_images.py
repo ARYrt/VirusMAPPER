@@ -58,16 +58,16 @@ def main(captures):
         running = next(i for i, (_, t) in enumerate(shown) if t > data["marks"]["running"] + .5)
         middle = frames[running]
         scene = middle.crop((390, 90, 530, 310)).resize((480, 800), Image.NEAREST)
-        # So is the little green there is: the icon, and the plane as it lifts.
+        # So is the little green there is: the icon, and the rocket as it lifts.
         icon = middle.crop((8, 14, 40, 46)).resize((400, 400), Image.NEAREST)
         lift = max((i for i, (_, t) in enumerate(shown) if t < data["marks"]["running"] - .7),
                    default=0)
-        plane = frames[lift].crop((0, 395, 160, 515)).resize((480, 360), Image.NEAREST)
+        rocket = frames[lift].crop((0, 160, 160, 480)).resize((240, 480), Image.NEAREST)
         sample = Image.new("RGB", (1680, 800), middle.getpixel((300, 480)))
         sample.paste(middle, (0, 0))
         sample.paste(scene, (800, 0))
         sample.paste(icon, (1280, 0))
-        sample.paste(plane, (1200, 440))
+        sample.paste(rocket, (1360, 320))
         palette = sample.quantize(255, dither=Image.Dither.NONE)
         frames = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
         times = [t for _, t in shown]
@@ -76,7 +76,7 @@ def main(captures):
                        duration=lengths, loop=0, optimize=True)
 
     animate("interface-running.gif", lambda m: m["running"], lambda m: m["result"] + 1.5, 0.07)
-    # The README's first steps: the sample, the plane, the result.
+    # The README's first steps: the sample, the rocket, the result.
     animate("first-run.gif", lambda m: m["new"], lambda m: m["result"] + 1.5, 0.07, 3500)
 
 

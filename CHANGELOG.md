@@ -86,8 +86,8 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   NCBI's own pages (virus sequences whose stated host is Solanaceae, potato, or
   any green plant; every virus reference sequence) and numbered steps from that
   page to `db build`. **None of the links has been opened by the people who
-  wrote them**: the place they were written could not reach NCBI, each link
-  says so, and the steps say what to set by hand. `db build` now reads the
+  wrote them**: they come from NCBI's documentation, each link asks to check
+  the filters on the page, and the steps say what to set by hand. `db build` now reads the
   title line NCBI Virus writes (`accession |title`).
 - **Corrected.** `docs/own-database.md` and the README's example put
   `"Solanaceae"[Host]` in a Nucleotide query. `[Host]` is not in NCBI's list of
@@ -229,10 +229,11 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   size are shown before a run. The old window had one fixed database.
 - **Progress is real.** The engine reports its stages, a run can be stopped, and
   the animation follows them.
-- **A run starts by dragging a plane down its runway and letting go**, for the
-  samples the laboratory sends overseas to be sequenced. A short drag or a stray
+- **A run starts by pulling a rocket up and letting go.** It fills the side
+  panel, its thrust is a rain of bases, and it flies until the run ends. A short
+  pull or a stray
   click starts nothing, the keyboard and a plain button do the same, and with
-  something missing a press on the plane leads to the part that needs an answer.
+  something missing a press on the rocket leads to the part that needs an answer.
 - **The form to build a database is one short window.** The NCBI steps open in a
   small panel that can be moved, resized and left open while the form is filled
   in. Masking is no longer offered there, because it does not change the search

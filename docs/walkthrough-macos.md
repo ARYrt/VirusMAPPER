@@ -323,12 +323,12 @@ That demo catalogue is five genomes and the window says so. Choose your own
 before using it on real material; see [own-database.md](own-database.md).
 
 1. **New analysis.** Choose the read files, or take one of the bundled samples,
-   and choose a database. Then drag the plane in the side panel along its
-   runway and let go: it takes off and the analysis starts. The plane is the
-   samples leaving for the sequencing laboratory; your files stay on this
-   computer. A short drag starts nothing. *Start without dragging*, or Enter
-   with the plane selected, does the same. If something is
-   missing, the plane is grey: press it and the window shows what to choose.
+   and choose a database.
+   Then pull the rocket in the side panel up and let go: it lifts off and the
+   analysis starts. Your files stay on this computer. A short pull starts
+   nothing. *Start without dragging*, or Enter with the rocket selected, does
+   the same. If something is missing, the rocket is grey: press it and the
+   window shows what to choose.
 2. **While it runs**, a laboratory worker prepares, extracts, loads and reads
    samples, following the steps of the run: collapse, search, score, write. A
    tube in the rack fills for each tenth of the work. *Stop* ends the search.
