@@ -94,6 +94,12 @@ come with the download.
 Every option is in [`docs/arguments.md`](docs/arguments.md). Building a database
 of your own is in [`docs/own-database.md`](docs/own-database.md).
 
+Project documents: [`PROPOSAL.md`](PROPOSAL.md) (what changed and what is being
+asked), [`ROADMAP.md`](ROADMAP.md) (where the value is, and what is worth adding
+next), [`AUDIT_REPORT.md`](AUDIT_REPORT.md), [`DATA_CONTRACT.md`](DATA_CONTRACT.md),
+[`DECISIONS.md`](DECISIONS.md), [`CHANGELOG.md`](CHANGELOG.md),
+[`HOSTED_SERVICE.md`](HOSTED_SERVICE.md) (a proposal, not built).
+
 `virusmapper run --help` lists every threshold. Overriding any of them prints a
 warning before the run starts and records the override on the report, so a
 result produced with non-default settings cannot be mistaken for a default one.

@@ -255,7 +255,16 @@ as using an assumed scale. Sight of `outputTables.py` settles it in one look.
    a required reviewer on the release workflow would enforce it rather than rely
    on anyone remembering.
 
-5. **Consider the hosted-service annex**, [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md),
+5. **Read the value-and-roadmap annex**, [`ROADMAP.md`](ROADMAP.md). It sets out
+   the honest case for the tool — where it brings value, and where it is
+   overstated or weak — and a ranked list of what is worth adding next. The
+   short version: the value is in running offline on a lab computer, in
+   producing consensus sequences where PVDP only detects, and in a result that
+   can be audited two years later. The weaknesses are a reference database from
+   2020 whose curation criteria are not recorded anywhere, and the complete
+   absence of wet-lab validation. The most valuable next step is not code: it is
+   running material of known status through it.
+6. **Consider the hosted-service annex**, [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md),
    separately and probably later. It proposes running the tool from a page on a
    personal site, on infrastructure that already exists, for about three dollars
    a month, as a three-month trial behind a 200 dollar cap. Nothing in it has
