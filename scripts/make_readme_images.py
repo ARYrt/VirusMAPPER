@@ -146,6 +146,70 @@ def render(title, sessions, until=None):
     return "\n".join(out) + "\n"
 
 
+CAUTION_NAME = "licence-caution.svg"
+CAUTION_SURFACE = "#1e2533"
+CAUTION_BORDER = "#c98f2b"
+CAUTION_SANS = ("-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, "
+                "Arial, sans-serif")
+
+
+def licence_caution():
+    """The licence caution shown at the top of the README, as an SVG.
+
+    It carries its own dark background, so it reads the same on a light page
+    and on a dark one. The words are ``virusmapper.LICENCE_STATUS`` and
+    ``virusmapper.LICENCE_NOTICE``; tests/test_docs_sync.py checks that the
+    picture, the README's alt text and those two constants say the same thing.
+    """
+
+    sys.path.insert(0, ROOT)
+    import virusmapper
+
+    width, height = 860, 132
+    label = "Caution. %s %s" % (virusmapper.LICENCE_STATUS, virusmapper.LICENCE_NOTICE)
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
+        'viewBox="0 0 %d %d" role="img" aria-label="%s">'
+        % (width, height, width, height, html.escape(label, quote=True)),
+        "<title>%s</title>" % html.escape(label),
+        '<rect x="1" y="1" width="%d" height="%d" rx="10" fill="%s" stroke="%s" '
+        'stroke-width="2"/>' % (width - 2, height - 2, CAUTION_SURFACE, CAUTION_BORDER),
+        '<rect x="1" y="1" width="12" height="%d" rx="6" fill="%s"/>'
+        % (height - 2, CAUTION_BORDER),
+        # The warning triangle, drawn rather than typed so no font has to hold it.
+        '<path d="M66 34 L98 92 L34 92 Z" fill="none" stroke="%s" stroke-width="5" '
+        'stroke-linejoin="round"/>' % WARN,
+        '<rect x="63.5" y="52" width="5" height="22" rx="2.5" fill="%s"/>' % WARN,
+        '<circle cx="66" cy="82.5" r="3.2" fill="%s"/>' % WARN,
+        '<text x="126" y="46" font-family="%s" font-size="19" font-weight="700" fill="%s">'
+        "%s</text>" % (CAUTION_SANS, WARN, html.escape(virusmapper.LICENCE_STATUS)),
+        '<text x="126" y="78" font-family="%s" font-size="19" fill="%s">%s</text>'
+        % (CAUTION_SANS, TEXT, html.escape(virusmapper.LICENCE_NOTICE)),
+        '<text x="126" y="106" font-family="%s" font-size="14" fill="%s">%s</text>'
+        % (CAUTION_SANS, DIM, html.escape(
+            "No LICENSE file exists yet: the name on the copyright line is being "
+            "confirmed by the laboratory.")),
+        "</svg>",
+    ]
+    return "\n".join(parts) + "\n"
+
+
+def caution_text_of(svg):
+    """The sentences back out of the caution picture. Used by the tests."""
+
+    import re
+
+    return [html.unescape(item) for item in re.findall(r"<text [^>]*>(.*?)</text>", svg)]
+
+
+def write_caution():
+    os.makedirs(IMAGES, exist_ok=True)
+    path = os.path.join(IMAGES, CAUTION_NAME)
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(licence_caution())
+    return path
+
+
 def text_of(svg):
     """The captured lines back out of a picture. Used by the tests."""
 
@@ -159,6 +223,10 @@ def text_of(svg):
 
 def main():
     os.makedirs(IMAGES, exist_ok=True)
+    print("%s" % os.path.relpath(write_caution(), ROOT))
+    if "--caution-only" in sys.argv[1:]:
+        # The caution needs no run and no BLAST+, so it can be redrawn alone.
+        return 0
     work = tempfile.mkdtemp(prefix="virusmapper-readme-")
     try:
         # The commands are shown exactly as typed, so they are run from a

@@ -291,8 +291,15 @@ class ThemeTests(BuiltSite):
         for name in os.listdir(os.path.join(self.out, "images")):
             with open(os.path.join(self.out, "images", name), encoding="utf-8") as handle:
                 svg = handle.read()
-            self.assertIn('fill="%s"' % captures.BACKGROUND, svg, name)
+            # A terminal capture sits on the terminal's background; the licence
+            # caution sits on the page's raised surface. Both are dark.
+            surface = (captures.CAUTION_SURFACE if name == captures.CAUTION_NAME
+                       else captures.BACKGROUND)
+            self.assertIn('fill="%s"' % surface, svg, name)
             self.assertNotRegex(svg, r'(?i)fill="(#fff(fff)?|white)"', name)
+        self.assertLess(luminance(captures.CAUTION_SURFACE), 0.06)
+        for colour in (captures.TEXT, captures.WARN, captures.DIM):
+            self.assertGreaterEqual(contrast(colour, captures.CAUTION_SURFACE), 4.5, colour)
 
 
 class SlotTests(unittest.TestCase):

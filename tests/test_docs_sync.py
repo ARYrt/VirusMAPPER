@@ -345,6 +345,31 @@ class ReadmeImageTests(DocTestCase):
             self.assertTrue(image.startswith("images/") and image.endswith(".svg"), image)
             self.assertIn("<svg", read(os.path.join(REPO, image))[:300], image)
 
+    def test_the_licence_caution_says_what_the_package_and_the_readme_say(self):
+        """One sentence, in three places: the constant, the picture, the alt text."""
+
+        import virusmapper
+
+        self.assertEqual(
+            virusmapper.LICENCE_NOTICE,
+            "Until the file lands: read the code, try it, and do not redistribute it.")
+        committed = read(os.path.join(REPO, "images", self.maker.CAUTION_NAME))
+        self.assertEqual(committed, self.maker.licence_caution(),
+                         "images/licence-caution.svg is not what the script draws; run "
+                         "python3 scripts/make_readme_images.py --caution-only")
+        drawn = self.maker.caution_text_of(committed)
+        self.assertIn(virusmapper.LICENCE_STATUS, drawn)
+        self.assertIn(virusmapper.LICENCE_NOTICE, drawn)
+        alt = "![Caution. %s %s](images/licence-caution.svg)" % (
+            virusmapper.LICENCE_STATUS, virusmapper.LICENCE_NOTICE)
+        self.assertMentions(self.readme, alt, "the README")
+        # Near the top, beside the licence status, and before the status table.
+        self.assertLess(self.readme.index(alt), self.readme.index("| **Licence** |"))
+        self.assertLess(self.readme.index("## Status"), self.readme.index(alt))
+        # It carries its own dark background, so it reads on a light page too.
+        self.assertMentions(committed, 'fill="#1e2533"', "the caution picture")
+        self.assertOmits(committed.lower(), "#ffffff", "the caution picture")
+
     def test_the_run_capture_shows_the_current_report(self):
         text = "\n".join(self.lines("terminal-run-positive.svg"))
         self.assertMentions(text, "virusmapper run", "the run capture")
