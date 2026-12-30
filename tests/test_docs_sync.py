@@ -500,6 +500,72 @@ class DecisionRecordTests(DocTestCase):
             self.assertMentions(text, needle, "CONTRIBUTING.md")
 
 
+class ReportAndSpeedDocumentTests(DocTestCase):
+    """The reports, the stress set and the benchmark are documented where a user looks."""
+
+    def test_every_walkthrough_shows_the_pdf_and_the_consolidated_report(self):
+        for system, path in WALKTHROUGHS.items():
+            text = read(path)
+            where = "the %s walkthrough" % system
+            for needle in ("_report.pdf", "consolidate", "consolidated_table.tsv",
+                           "INCLUDES TEST RUNS", "--paper light"):
+                self.assertMentions(text, needle, where)
+
+    def test_the_stage_diagram_names_the_stages_the_program_names(self):
+        from virusmapper.core import stages
+
+        svg = read(os.path.join(REPO, "images", "pipeline-stages.svg"))
+        for _key, title, optional, _what, _reads, _writes in stages.STAGES:
+            self.assertMentions(svg, ">%s<" % title, "the stage diagram")
+            if optional:
+                self.assertMentions(svg, "optional", "the stage diagram")
+        self.assertMentions(read(README), "images/pipeline-stages.svg", "README")
+        self.assertMentions(svg, "No graphics card is used", "the stage diagram")
+
+    def test_the_stage_diagram_is_what_the_script_draws(self):
+        sys.path.insert(0, os.path.join(REPO, "scripts"))
+        import make_readme_images
+
+        self.assertEqual(read(os.path.join(REPO, "images", "pipeline-stages.svg")),
+                         make_readme_images.stage_diagram())
+
+    def test_the_stress_guide_gives_the_plain_answer_about_the_graphics_card(self):
+        text = " ".join(read(os.path.join(REPO, "docs", "stress-test.md")).split())
+        where = "docs/stress-test.md"
+        for needle in ("does not use a graphics card", "--threads", "--host-db",
+                       "virusmapper.exe stress", "./virusmapper stress", "makeblastdb",
+                       "measures the speed and the memory of one computer and nothing else",
+                       "EPPO PM 7/151", "stress_truth.json"):
+            self.assertMentions(text, needle, where)
+
+    def test_the_benchmark_guide_says_speed_only_and_how_to_add_a_row(self):
+        text = " ".join(read(os.path.join(REPO, "docs", "benchmark.md")).split())
+        where = "docs/benchmark.md"
+        for needle in ("Speed only", "virusmapper benchmark --label",
+                       "scripts/make_benchmark_table.py", "No pass uses a graphics card",
+                       "says nothing about how well viruses are found"):
+            self.assertMentions(text, needle, where)
+
+    def test_the_readme_keeps_the_2020_timings_as_a_dated_note(self):
+        text = " ".join(read(README).split())
+        self.assertMentions(text, "Timings of the thesis version (2020)", "README")
+        self.assertMentions(text, "cannot be compared with the table above", "README")
+        self.assertMentions(text, "Intel Core i5-2300", "README")
+
+    def test_the_database_guide_offers_the_links_and_says_they_were_not_opened(self):
+        from virusmapper.core import ncbi_links
+
+        text = " ".join(read(os.path.join(REPO, "docs", "own-database.md")).split())
+        where = "docs/own-database.md"
+        self.assertMentions(text, "virusmapper db links", where)
+        self.assertMentions(text, "have not been opened by the people who wrote them", where)
+        for entry in ncbi_links.PRESETS:
+            self.assertMentions(text, "`%s`" % entry["id"], where)
+        for document in (text, " ".join(read(README).split())):
+            self.assertNotIn('--query \'txid10239[Organism:exp] AND srcdb_refseq[PROP] AND '
+                             '"Solanaceae"[Host]', document)
+
+
 class NoUnverifiedClaimTests(unittest.TestCase):
     """No document in the repository may state a performance figure."""
 

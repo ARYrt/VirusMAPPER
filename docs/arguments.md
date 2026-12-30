@@ -64,7 +64,7 @@ builds one.
 
 | Argument | Meaning |
 | --- | --- |
-| `--threads` | processors for the search, e.g. `--threads 8`. Default is BLAST's own |
+| `--threads` | processors for the search and the host step, e.g. `--threads 8`. Without it they run on one processor. With it the reads are shared between the processors (BLAST+ `-mt_mode 1`, from BLAST+ 2.12), which is what makes a small virus catalogue faster; the results are the same, byte for byte. No option uses a graphics card: BLAST+ does not |
 | `--json` | the full result to standard output, for scripting |
 | `--keep-intermediates` | keep the collapsed FASTA and the raw BLAST table |
 | `--aligner` | `dc-megablast` (default) or `magicblast`, the old backend, which needs Magic-BLAST installed |
@@ -111,6 +111,7 @@ on one row so that you can.
 ## `db` — reference catalogues
 
 ```bash
+virusmapper db links [NAME]               # ready-made NCBI searches, with numbered steps
 virusmapper db build FILE... --out DIR    # make a catalogue from GenBank or FASTA files
 virusmapper db import SOURCE --out DIR    # adopt a legacy table or a BLAST database
 virusmapper db index PATH                 # build the BLAST index
@@ -154,11 +155,24 @@ download).
 
 `--force` rebuilds the index even if it is already present and current.
 
+### `db links`
+
+`virusmapper db links` lists links that open a ready-made search on NCBI's own
+pages, and `virusmapper db links NAME` prints the numbered steps for one of
+them, ending in the `db build` command with its `--query` filled in. Nothing is
+downloaded and NCBI is not contacted: you open the link in your browser. The
+links were written from NCBI's documentation and have not been opened by the
+people who wrote them; the command says so every time.
+
 ## The other commands
 
 ```bash
 virusmapper doctor             # check the installation; --db PATH also verifies a catalogue
 virusmapper report DIR         # re-print a finished run; --json for the raw result
+virusmapper report DIR --pdf   # write the run's PDF report again
+virusmapper consolidate DIR... # one PDF report and one table over several runs
+virusmapper benchmark          # measure how fast this computer runs a fixed workload
+virusmapper stress --out DIR   # write a large synthetic read set, to time this computer
 virusmapper simulate --help    # make your own test reads at a known identity
 virusmapper gui                # the optional window
 ```
@@ -166,6 +180,65 @@ virusmapper gui                # the optional window
 `DIR` for `virusmapper report` is the folder one run wrote, the one named on
 the last line of that run's output. A folder named `run_<id>` by an earlier
 build is read the same way.
+
+### `report`
+
+| Option | What it does |
+| --- | --- |
+| `--json` | print the results file instead of the text report |
+| `--pdf` | write `SAMPLE_report.pdf` into the results folder: the same file every run already leaves there |
+| `--paper` | `dark`, as on screen (the default), or `light` for printing. The light one is written beside the dark one as `SAMPLE_report_light.pdf`, so the run's own report is kept |
+
+### `consolidate`
+
+`virusmapper consolidate RUN [RUN ...]` reads results folders, or a folder that
+holds several, and writes a folder `consolidated-<n>_runs-<date>-<time>` with
+`consolidated_report.pdf`, `consolidated_table.tsv` and `consolidated.json`.
+Nothing is searched again: every figure is read from the runs' own results
+files, and the JSON names each one with its checksum.
+
+| Option | What it does |
+| --- | --- |
+| `--out` | where the consolidated folder is made (default: beside the first run) |
+| `--title` | a title for the first page |
+| `--paper` | `dark` (the default) or `light` for printing |
+
+The table has one row per sample and reference with the call, the score, the
+reads, RPM, breadth, identity and flags. The score is the read-distribution
+score, not a probability of infection, and the file's first lines say so.
+
+### `benchmark`
+
+A repeatable speed measurement of this computer: a fixed, seeded workload run
+three ways, with the time of every stage. Speed and memory only. The whole
+guide is [benchmark.md](benchmark.md).
+
+| Option | What it does |
+| --- | --- |
+| `--workload` | `quick` (0.1 GB of reads), `standard` (1 GB, the default) or `large` (10 GB) |
+| `--label` | what to call this computer in the table |
+| `--out` | where the measurement file is written (default `benchmark_results`) |
+| `--threads` | processors for the all-processor passes (default: all of them) |
+| `--db` | another catalogue to cut the virus reads from and to search |
+| `--keep` | keep the reads and the three results folders afterwards |
+
+### `stress`
+
+Writes a large synthetic read set on this computer, to time a run on something
+the size of a real sample. A program writes every read, so a run on them
+measures speed and memory and nothing else. The whole guide, with the plain
+answer about graphics cards, is [stress-test.md](stress-test.md).
+
+| Option | What it does |
+| --- | --- |
+| `--out` | where to write the files (required) |
+| `--size-gb` | size of the two mixed files together (default 10) |
+| `--virus-only-gb` | size of the two virus-only files together (default 1; 0 writes none) |
+| `--seed` | the same seed gives byte-identical files (default 2026) |
+| `--db` | catalogue whose genomes the virus reads are cut from (default: the demo catalogue) |
+| `--virus-share` | share of the mixed read pairs that comes from the genomes (default 0.02) |
+| `--identity` | identity of the genomes the virus reads are cut from (default 97) |
+| `--background-mb` | length of the random background, in millions of bases (default 50) |
 
 `virusmapper simulate` writes Illumina-like paired FASTQ from a FASTA:
 `--fasta`, `--out-dir`, `--reads`, `--identity`, `--read-length`, `--seed`

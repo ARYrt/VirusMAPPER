@@ -659,3 +659,146 @@ the thesis version and carries a note instead.
 *What would change it.* The supervisors' answers. A licence makes a release possible; an
 objection to the rework being on `master` at all would be met by moving `master` back to
 `thesis-v1.0`, which stays possible because that branch and this history are kept.
+
+## ADR-026 — A run's folder is named for the person who has to find it
+**2026-12-30. Accepted. Asked for by the thesis author; the fields were chosen here.**
+
+A run wrote into `run_<12 hex>`. Nobody looking at a directory listing could tell which sample,
+which database or which day a folder was, and a test run looked like a real one. The author asked
+for `results-{}-{}-{}-{}-{}-{}`, readable by a person, with test runs easy to see.
+
+**Decided.** `results-{kind}-{sample}-{database}-{date}-{time}-{id}`.
+
+1. **`kind` comes first and is `TEST` or `RUN`.** `TEST` is a run against the bundled demo
+   catalogue (`catalogue_class: demo`), `RUN` every other. It is first so that a sorted listing
+   groups the test runs together and a person sees the word before anything else.
+2. **Hyphens separate the six fields, so no field holds one.** Inside a field everything that is
+   not a letter, a digit, `.` or `_` becomes `_`. The result is safe on Windows, macOS and Linux:
+   no separator, no reserved character, no space, nothing outside ASCII.
+3. **Date and time are when the run started, local time**, the same moment as `started_at` in the
+   manifest. `id` is the first six characters of the run id, which stays whole in the files.
+4. **The name is for people and the files are for programs.** The same facts are in
+   `results_folder` in the manifest and in the `run` block of the results JSON, so nothing has to
+   take a folder name apart. A folder named `run_<id>` by an earlier build is still read.
+
+*Rejected.* The aligner as a field: it is `dc-megablast` in nearly every run and tells a person
+nothing. A field for the call or the number of detections: a folder name that says "positive" is
+a diagnosis in a file listing, which is what this tool does not give. Spaces or local characters
+in the name: readable on one system and broken on another.
+
+*What would change it.* A laboratory naming rule for samples that the fields should follow.
+
+## ADR-027 — The PDF reports are drawn by the program itself, from the standard library
+**2026-12-30. Accepted. The requirement is the thesis author's: every run has a PDF report in its
+folder, there is a consolidated report over several runs, and it is Python only. The means was
+chosen here.**
+
+PVDP's report is an R Markdown document knitted in RStudio. The author asked for the same kind of
+report, improved, without R, written for every run on Windows, Linux and macOS, and for the
+dependency to be chosen deliberately.
+
+**Decided.** VirusMAPPER carries its own small PDF writer, `virusmapper/core/pdfcanvas.py`
+(PDF 1.4, the 14 standard fonts with their real widths, rectangles, lines, polylines, circles,
+wedges, text and links), and `core/pdfreport.py` draws the pages with it. No package is added.
+
+*Why.* The tool's rule so far is that the engine installs nothing (the README: "It installs no
+third-party packages"), and a report that every run must write cannot depend on something that
+may be absent. Three consequences were weighed:
+
+1. **It is always written.** A report behind an optional extra is a report most installs do not
+   have, and "every run" would be untrue.
+2. **The download does not grow and nothing new is pinned.** matplotlib with numpy adds tens of
+   megabytes to each of three bundles and two more things to keep current and to trust.
+3. **The same run gives the same bytes.** There are no embedded fonts, no timestamps other than
+   the one passed in, and no library version in the file, so a report can be checked by checksum
+   and tested by reading its text back.
+
+The cost is real and accepted: about 800 lines of drawing code that this project now maintains,
+only the charts written for it (ring, scatter, bars, histogram, tables), and Latin text only,
+because the standard fonts cover Windows-1252. Sample names outside it are shown with `?` in the
+PDF and stay exact in the JSON.
+
+*Rejected.* **matplotlib**: the natural choice for charts, already an optional extra for coverage
+figures, and the wrong one for a file every run must write, for the three reasons above.
+**reportlab** and **fpdf2**: smaller, but still a dependency to bundle, pin and review, for a
+document with five kinds of mark. **HTML converted to PDF**: needs a browser or a converter on
+the bench computer. **R**: excluded by the request.
+
+*What the report may show* is bound by ADR-018 like every other output: neutral wording, call,
+identity, score and flags together, the confirmation notice on every page, the score never shown
+without what it is, and no performance figure. The call is carried by the shape of a mark and not
+by its colour, and never by green. `tests/test_pdfreport.py` reads the text back out of the PDFs
+and checks each of these.
+
+*What would change it.* A need the writer cannot meet without becoming a library: text outside
+Latin scripts, or charts beyond the handful it has.
+
+## ADR-028 — No graphics card option; `--threads` shares the reads between processors
+**2026-12-30. Accepted. The author asked whether a graphics card could be chosen for heavy work.
+The answer and the change that came out of measuring it were decided here.**
+
+**Decided.**
+
+1. **There is no graphics card option, and the tool says why.** The search is BLAST+, which runs
+   on the processor only. Offering a switch that did nothing would be a false promise; swapping
+   the search for a program that does use a graphics card would change what the tool finds and
+   would undo the calibration this tool takes from the PVDP paper (`DATA_CONTRACT.md` §4.3). The
+   manifest records
+   `gpu_used: false`, and the PDF report, the stage diagram and `docs/stress-test.md` say it in
+   words.
+2. **With `--threads`, BLAST+ is told to share the queries** (`-mt_mode 1`), for the virus search
+   and for the host step. Left alone it shares the database between threads, and a virus
+   catalogue is one small volume.
+
+*Evidence, measured on the 4-processor Linux container this was written in, BLAST+ 2.12.0, on
+about 196,000 distinct synthetic sequences against the five-genome demo catalogue.* One thread:
+23.9 seconds. Four threads shared by database, which is what `--threads 4` did before: 25.4
+seconds. Four threads shared by query: 8.8 seconds. The three output files were identical, byte
+for byte. The host step went from 24.1 to 13.0 seconds the same way. These are speed measurements
+on synthetic reads and say nothing about detection.
+
+*What it costs.* More memory in the search program when queries are shared (about 1.1 GB against
+0.6 GB in the host step of that measurement). The option exists from BLAST+ 2.12.0; an older
+BLAST+ is given the thread count alone and the manifest records `by database volume`.
+
+*Not decided here.* The default stays one processor when `--threads` is not given. Using every
+processor by default would be faster on a large sample and heavier on a small computer, and it
+is the author's call.
+
+*Rejected.* Cutting the reads into pieces and starting several `blastn` processes: it works on
+any BLAST+ but adds code for what BLAST+ 2.12 already does.
+
+## ADR-029 — The speed table holds measured runs only, and a benchmark says nothing about detection
+**2026-12-30. Accepted. Asked for by the thesis author: the table of runs on different desktops
+was "what I had in hand back then", and should become a benchmark.**
+
+The README carried three timings measured once in 2020, on the thesis version, on the computers
+at hand, with no record of the workload. They could not be repeated and did not describe the
+current code.
+
+**Decided.**
+
+1. **`virusmapper benchmark` is the only source of the table.** It writes a fixed, seeded
+   workload, runs `virusmapper run` three times as separate processes (one processor; all
+   processors; all processors with host reads removed) and writes one small JSON file: the time
+   of each stage, the peak memory, the reads, and the processor, system, processor count, memory
+   and tool versions. No computer name, user name or path.
+2. **The table is generated.** `scripts/make_benchmark_table.py` builds it from the files in
+   `benchmarks/`, between two markers in the README, and `tests/test_benchmark.py` fails if the
+   two disagree. A number cannot be typed into the table and stay there.
+3. **Rows say where they were measured.** The first rows come from GitHub's hosted machines
+   (`.github/workflows/benchmark.yml`), labelled as such, with the same BLAST+ release on all
+   three systems. They are small shared machines; a person's own row is added with one command.
+4. **A benchmark is a speed measurement and says so everywhere it appears.** The reads are
+   synthetic. No figure in a measurement file or in the table is a statement about how well
+   viruses are found, and the guardrail of ADR-018 applies to this text as to all other.
+5. **The 2020 figures stay**, as a dated historical note saying what they were and why they
+   cannot be compared with the table.
+
+*Rejected.* Estimating rows for typical desktops: an invented number in a table of measurements.
+Running the benchmark inside CI on every push: it would slow every check and its numbers move
+with the load on shared machines; it runs when asked and when the benchmark itself changes.
+
+*What would change it.* Real reads the laboratory is willing to time on. That would be a second
+workload, kept on the laboratory's computers like all its data (ADR-024), never a replacement
+for the seeded one.

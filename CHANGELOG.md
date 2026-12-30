@@ -25,6 +25,73 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   description said the rulesets were entered; they are files to be entered,
   and are not in force until they are.
 
+### Reports as pages, several runs in one report, and speed that can be measured
+
+- **Every run leaves a PDF report in its own folder**, `<sample>_report.pdf`. It
+  shows where the reads went, identity against abundance for each reference,
+  the table of references with call, identity, score and flags on one row, the
+  position histogram of each reference, the QC flags, the four constraint
+  paragraphs, and a run record with the seconds of each stage, the processors,
+  the peak memory and the checksums of the files. Every page carries the
+  confirmation notice and says the score is not a probability of infection.
+  `virusmapper report RUN --pdf` writes it again, and `--paper light` writes a
+  copy on white for printing. A run whose results are complete never fails
+  because the PDF could not be written; the manifest records what happened.
+- **`virusmapper consolidate RUN [RUN ...]`** writes one PDF, the companion
+  table as TSV and a JSON record over several finished runs. It searches
+  nothing again: every figure is copied from the runs' own results files, and
+  the record names each file with its checksum. The table holds this tool's
+  own columns and no comparison, rank or test between samples. Runs that are
+  not alike are named as such on the first page.
+- **The PDFs are drawn by the program itself**, with a small PDF writer made
+  from the Python standard library (`core/pdfcanvas.py`), so the report is
+  written on every system, the download does not grow, and nothing new has to
+  be installed or pinned (ADR-027). matplotlib stays an optional extra for the
+  coverage figures and is not used for the reports.
+- **`--threads` now does what it says.** BLAST+ shares a search between threads
+  by pieces of the database unless told otherwise, and a virus catalogue is too
+  small to share: measured here, four threads took as long as one. With
+  `--threads` VirusMAPPER now passes `-mt_mode 1`, which shares the reads out
+  instead (BLAST+ 2.12 and later). On the 4-processor machine this was written
+  on, the search of about 392,000 synthetic reads went from 24 seconds to 9,
+  and the output was the same file, byte for byte. The manifest records how
+  the threads were shared (`resources.threads_shared`). Without `--threads`
+  the search still runs on one processor, as before (ADR-028).
+- **No graphics card is used, and the tool now says so.** BLAST+ runs on the
+  processor only. The manifest has recorded `gpu_used: false` all along; the
+  PDF report, the stage diagram and `docs/stress-test.md` now say it in words,
+  with what does make a run faster.
+- **`virusmapper stress --out DIR`** writes a large synthetic read set on the
+  user's own computer: 10 GB of read pairs by default, 2% cut from the
+  catalogue's genomes and the rest random background, a second set of virus
+  reads only, the background as FASTA for a host database, and a truth file.
+  A fixed seed gives the same bytes again. `docs/stress-test.md` is the guide
+  for Windows and Linux. A program writes every read; a run on them measures
+  speed and memory and nothing else.
+- **`virusmapper benchmark`** is a repeatable speed measurement: a fixed,
+  seeded workload run on one processor, on all processors, and on all
+  processors with host reads removed, with the time of every stage, the peak
+  memory and what the computer is. The table in the README is built from the
+  measurement files in `benchmarks/` by `scripts/make_benchmark_table.py`, and
+  a test fails if the table holds a row with no file behind it (ADR-029). The
+  thesis version's 2020 timings stay in the README as a dated historical note.
+  `.github/workflows/benchmark.yml` measures the three systems GitHub lends.
+- **`virusmapper db links`** prints links that open a ready-made search on
+  NCBI's own pages (virus sequences whose stated host is Solanaceae, potato, or
+  any green plant; every virus reference sequence) and numbered steps from that
+  page to `db build`. **None of the links has been opened by the people who
+  wrote them**: the place they were written could not reach NCBI, each link
+  says so, and the steps say what to set by hand. `db build` now reads the
+  title line NCBI Virus writes (`accession |title`).
+- **Corrected.** `docs/own-database.md` and the README's example put
+  `"Solanaceae"[Host]` in a Nucleotide query. `[Host]` is not in NCBI's list of
+  Nucleotide search fields; the clause is withdrawn and the host presets use
+  NCBI Virus, which does filter by host.
+- **The stages of a run have one set of names**, in `core/stages.py`: Read and
+  collapse, Remove host reads (optional), Search, Score, Write the report. The
+  PDF, the stage diagram in the README and the window take them from there.
+  The manifest gains a `report` stage.
+
 ### Result folders, and what a run records
 
 - **A run's folder has a name a person can read.** It was `run_<12 hex>`, which

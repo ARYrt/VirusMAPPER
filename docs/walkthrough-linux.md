@@ -126,6 +126,7 @@ run's id. In it:
 | `*_summary.tsv` | the same table, for a spreadsheet |
 | `*_hits.tsv`, `*_hits.jsonl` | every retained alignment |
 | `*_consensus.fasta` | the reconstructed genome for each reference |
+| `*_report.pdf` | the report as pages: figures, tables and the run record |
 | `run_manifest.json` | inputs, tool versions and checksums, every stage |
 
 `run_manifest.json` is the one to keep. It records which BLAST+ ran, the
@@ -180,6 +181,32 @@ score: it measures whether the reads are spread along the reference the way
 they are in a true positive. Here they are, perfectly, because a related virus
 covers the genome just as evenly. It is not a probability that the plant is
 infected, and it does not know which species it is looking at. `IDENT` does.
+
+### The PDF report, and one report over several runs
+
+Each of the three runs left a PDF in its own folder, named for the sample:
+`demo_positive_R1_report.pdf`, `demo_negative_R1_report.pdf` and
+`demo_divergent_R1_report.pdf`. Open one. It shows where the reads went,
+identity against abundance for each reference, the same table as above with
+call, identity, score and flags on one row, where the alignments fall along
+each reference, and on its last page the time of every stage and the memory the
+run needed. Every page carries the confirmation notice, and says that the score
+is not a probability of infection.
+
+One command makes a single report over all three:
+
+```bash
+./virusmapper consolidate ./my-first-run
+```
+
+It writes a new folder inside `./my-first-run`, named
+`consolidated-3_runs-{date}-{time}`, with `consolidated_report.pdf`, the table
+`consolidated_table.tsv` and `consolidated.json`, which names every run that
+went in. Nothing is searched again. Because these three are runs on the demo
+catalogue, the first page is marked INCLUDES TEST RUNS.
+
+To write one run's PDF again, or a copy on white for printing, give its folder
+to `report` with `--pdf`, and add `--paper light` for the printing copy.
 
 ## 7. The arguments
 

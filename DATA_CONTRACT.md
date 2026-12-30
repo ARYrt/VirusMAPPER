@@ -37,6 +37,12 @@ documented `run` block (§4.4), each evidence record gains `source` and `positio
 the manifest becomes version 1.2 with `results_folder` and `resources` (§5, §5.3). Every change is
 an addition: nothing an earlier reader used has moved.
 
+**Revision 5 (2026-12-30): the PDF report, the consolidated report, and how threads are
+shared.** Every run writes `<sample>_report.pdf` and the manifest gains `report_pdf` and a
+`report` stage (§5, §5.4). `virusmapper consolidate` writes one report and one table over several
+runs (§5.5). `resources` gains `threads_shared` (§5.3). All of it is still manifest version 1.2,
+which had not left the development branch, and all of it is an addition.
+
 ---
 
 ## 1. Reference catalogue
@@ -467,7 +473,7 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
 ```jsonc
 {
   "manifest_version": "1.2",                 // 1.1 added `constraints` and the catalogue class;
-                                             // 1.2 added `results_folder` and `resources`
+                                             // 1.2 added `results_folder`, `resources` and `report_pdf`
   "run_id": "a1b2c3d4e5f6",                  // 12 hexadecimal characters
   "results_folder": {                        // the folder this file is in; see 5.2
     "name": "results-RUN-plot_7-vm_solanaceae_co-20261230-091402-a1b2c3",
@@ -500,9 +506,13 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
   ],
   "ncbi": { "requests": 0, "cache_hits": 0, "throttle_waits_s": 0.0, "retries": [], "api_key_used": false },
   "outputs": [ { "path": "…_summary.tsv", "kind": "summary_tsv", "sha256": "sha256:…" } ],
+                                             // kinds: summary_tsv, results_json, hits_jsonl,
+                                             // consensus_fasta, report_pdf
+  "report_pdf": { "written": true, "name": "plot_7_report.pdf", "seconds": 0.012 },   // see 5.4
   "flags": [],
   "resources": {                             // what the run asked for and what it took; see 5.3
     "threads_requested": 8,                  // the --threads value; null when none was given
+    "threads_shared": "by query",            // one processor | by query | by database volume
     "peak_memory_mb": { "virusmapper": 412.6, "search_programs": null }   // null: not determined
   },
   "error": null,
@@ -512,7 +522,13 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
 
 **Version 1.2 is additive.** Every key a 1.1 manifest had is still there, with the same meaning,
 so a reader written for 1.1 or 1.0 still works. A manifest of either earlier version has no
-`results_folder` and no `resources`; a reader must treat both as optional.
+`results_folder`, no `resources` and no `report_pdf`; a reader must treat all three as optional.
+
+`stages` holds one entry per stage that ran, in order: `dedup`, `host` (only with a host
+database), `search`, `consensus` and `report`. `virusmapper/core/stages.py` gives each key the
+name a person sees: Read and collapse, Remove host reads, Search, Score, Write the report. The
+`report` stage is the writing of the results files; the PDF is timed apart, in `report_pdf`,
+because it is written after the manifest it prints.
 
 Nothing here is cosmetic. Pinning the tool versions, the catalogue version and checksum, the ICTV
 MSL, the resolved parameters and which of them were overridden is what makes a result
@@ -623,7 +639,13 @@ so those folders still print as they did. `parse_results_folder` returns `None` 
 What the run asked for and what it took, filled when the run finishes or fails.
 
 - `threads_requested` is the value given to `--threads`, or `null` when none was given and the
-  search program ran with its own default. It is what was asked for, not what was used.
+  search program ran with its own default, which is one processor. It is what was asked for, not
+  what was used.
+- `threads_shared` says how BLAST+ was told to share the work between those threads: `one
+  processor` when there was one; `by query` when the reads were shared out (`-mt_mode 1`, BLAST+
+  2.12 and later); `by database volume` on an older BLAST+ that can only share the database,
+  where extra threads do little for a small catalogue. It is `null` for `--aligner magicblast`.
+  The setting changes the time a search takes and not what it writes (ADR-028).
 - `peak_memory_mb.virusmapper` is the peak resident memory of the VirusMAPPER process, in
   megabytes of 1024 × 1024 bytes, to one decimal place.
 - `peak_memory_mb.search_programs` is the same for the largest single program VirusMAPPER started
@@ -646,6 +668,75 @@ Three things a reader has to know before using these figures:
 Both figures are the highest since the process started. From the command line that is one run.
 In the window, which can do several runs without closing, they are the highest of the runs so
 far, not the last run's alone.
+
+### 5.4 The PDF report of a run
+
+Every completed run writes `<sample>_report.pdf` into its results folder and lists it in `outputs`
+with the kind `report_pdf`. `report_pdf` in the manifest says what happened:
+
+```jsonc
+{ "written": true,  "name": "plot_7_report.pdf", "seconds": 0.012 }
+{ "written": false, "error": "OSError: [Errno 28] No space left on device" }
+```
+
+- **The PDF is a view of the run's own files and holds nothing they do not.** It is drawn from
+  `<sample>_results.json` and `run_manifest.json` as they are on disk, by the same function that
+  `virusmapper report RUN --pdf` calls later, so the two cannot differ. A run made by an earlier
+  build, which recorded no `position_bins`, is drawn from its `*_hits.jsonl` instead.
+- **It can never fail a run.** It is written last, after the results and the manifest. If it
+  cannot be written the run stays `completed`, `report_pdf.written` is `false` with the reason,
+  and no `report_pdf` entry is added to `outputs`.
+- **Its own entry is not on its own last page.** That page lists the run's files with their
+  checksums, read from the manifest as it was before the PDF existed.
+- **What every page carries**: the confirmation notice (EPPO PM 7/151) and the line saying the
+  score is the read-distribution score and not a probability of infection. The first page carries
+  the screening notice, the results folder, the run id, the catalogue with its class, and a
+  `TEST RUN` mark for a run against the demo catalogue.
+- **What it shows**: where the reads went (aligned to a reference, not aligned, removed as host);
+  mean identity against RPM for each reference, the call given by the shape of the mark and not by
+  its colour; the table of references with call, identity, score and flags on one row; the
+  100-bin position histogram of each reference (§4.5), which is the histogram the score is
+  computed from; stated host and country of the reference records when the catalogue states
+  them, labelled as what the submitter stated; the QC flags; the four constraint paragraphs; and
+  the run record: thresholds, seconds per stage, processors, peak memory, "Graphics card: not
+  used", and the output files with the start of their checksums.
+- **Paper.** The run's own report is the dark one. `--paper light` writes a second file,
+  `<sample>_report_light.pdf`, with the same text on white, for printing. It is not listed in the
+  manifest, which records what the run itself wrote.
+- **How it is made.** `virusmapper/core/pdfcanvas.py` writes PDF 1.4 with the 14 standard fonts
+  and no embedded files, from the Python standard library alone (ADR-027). The same run and the
+  same moment give the same bytes.
+
+### 5.5 The consolidated report
+
+`virusmapper consolidate RUN [RUN ...]` writes a folder
+`consolidated-<n>_runs-<YYYYMMDD>-<HHMMSS>` holding three files. It reads results folders and
+searches nothing again.
+
+| File | What it is |
+| --- | --- |
+| `consolidated_report.pdf` | the runs side by side: a table of the runs, where the reads went in each, a reference-by-run table whose cells give call, identity, score and flag count together, and the companion table |
+| `consolidated_table.tsv` | the companion table, one row per sample and reference; `#` comment lines at the top carry the constraints |
+| `consolidated.json` | every run that went in, the rows, the warnings, and the `constraints` block of §5.1 |
+
+The table's columns, in order: `run_number`, `sample`, `run_id`, `results_folder`, `catalogue`,
+`catalogue_version`, `reference`, `name`, `call`, `confidence_percent`, `reads`, `rpm`,
+`breadth_fraction`, `identity_percent`, `below_species_demarcation`, `flags`,
+`confirmation_required`. Every one is a field of the runs' own evidence records (§4), copied and
+not recomputed. `confirmation_required` is `true` on every row.
+
+- **No column compares, ranks or tests.** There is no p-value, no fold change between samples, no
+  "positive" column and no performance figure, because none of those is something the runs
+  measured. A dash in the reference-by-run table means no retained alignment in that run; the
+  page says that this is not evidence that the virus is absent.
+- **Each run in `consolidated.json`** has `run_number`, `run_id`, `sample`, `kind`,
+  `results_folder`, `directory`, `results_json`, `results_sha256` (of that file as it was read),
+  `catalogue` (id, version, class) and `read_shares`.
+- **Runs that are not alike are named.** `warnings` lists, in words, when the runs searched
+  different catalogues or versions, when some removed host reads and others did not, when
+  thresholds differ, and when test runs are mixed with others. The same lines are on the first
+  page, and a report with any `TEST` run is marked INCLUDES TEST RUNS.
+- **Stopping.** A consolidation that is stopped part-way leaves no folder behind.
 
 ---
 

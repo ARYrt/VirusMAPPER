@@ -258,6 +258,85 @@ def write_caution():
     return written
 
 
+STAGES_NAME = "pipeline-stages.svg"
+
+
+def stage_diagram():
+    """The stages of a run, in order, as an SVG.
+
+    Drawn from ``virusmapper.core.stages``, which is also where the progress
+    lines, the PDF report and the window take the names from, so the picture
+    cannot name a stage differently from the program. It needs no run.
+    """
+
+    import textwrap
+
+    sys.path.insert(0, ROOT)
+    from virusmapper.core import stages
+
+    width, left, box_w = 860, 40, 780
+    parts = []
+    y = 62
+    for number, (_key, title, optional, what, reads, writes) in enumerate(stages.STAGES, 1):
+        lines = textwrap.wrap(what, 98)
+        height = 72 + 19 * len(lines)
+        dash = ' stroke-dasharray="7 5"' if optional else ""
+        parts.append('<rect x="%d" y="%d" width="%d" height="%d" rx="10" fill="%s" stroke="%s" '
+                     'stroke-width="1.5"%s/>' % (left, y, box_w, height, TITLE_BACKGROUND,
+                                                 BORDER, dash))
+        parts.append('<circle cx="%d" cy="%d" r="13" fill="none" stroke="%s" stroke-width="2"/>'
+                     % (left + 30, y + 27, PROMPT))
+        parts.append('<text x="%d" y="%d" font-family="%s" font-size="14" font-weight="700" '
+                     'fill="%s" text-anchor="middle">%d</text>'
+                     % (left + 30, y + 32, CAUTION_SANS, PROMPT, number))
+        parts.append('<text x="%d" y="%d" font-family="%s" font-size="17" font-weight="700" '
+                     'fill="%s">%s</text>' % (left + 54, y + 33, CAUTION_SANS, TEXT,
+                                              html.escape(title)))
+        if optional:
+            parts.append('<text x="%d" y="%d" font-family="%s" font-size="12.5" fill="%s" '
+                         'text-anchor="end">optional: only with a host database</text>'
+                         % (left + box_w - 20, y + 32, CAUTION_SANS, WARN))
+        ty = y + 38
+        for line in lines:
+            ty += 19
+            parts.append('<text x="%d" y="%d" font-family="%s" font-size="13.5" fill="%s">%s'
+                         '</text>' % (left + 54, ty, CAUTION_SANS, TEXT, html.escape(line)))
+        parts.append('<text x="%d" y="%d" font-family="%s" font-size="12" fill="%s">%s</text>'
+                     % (left + 54, ty + 20, CAUTION_SANS, DIM,
+                        html.escape("in: %s.  out: %s." % (reads, writes))))
+        y += height + 22
+        if number < len(stages.STAGES):
+            # An arrow to the next stage.
+            x = width // 2
+            parts.append('<path d="M%d %d L%d %d M%d %d L%d %d L%d %d" fill="none" stroke="%s" '
+                         'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+                         % (x, y - 19, x, y - 4, x - 6, y - 10, x, y - 4, x + 6, y - 10, DIM))
+    height = y + 34
+    label = "The stages of a VirusMAPPER run, in order: " + ", ".join(
+        "%d. %s%s" % (number, title, " (optional)" if optional else "")
+        for number, (_key, title, optional, *_rest) in enumerate(stages.STAGES, 1)) + "."
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" '
+        'role="img" aria-label="%s">\n<title>%s</title>\n'
+        '<rect x="0" y="0" width="%d" height="%d" rx="12" fill="%s"/>\n'
+        '<text x="%d" y="38" font-family="%s" font-size="19" font-weight="700" fill="%s">'
+        'What a run does, in order</text>\n%s\n'
+        '<text x="%d" y="%d" font-family="%s" font-size="12" fill="%s">%s</text>\n</svg>\n'
+        % (width, height, width, height, html.escape(label, quote=True), html.escape(label),
+           width, height, BACKGROUND, left, CAUTION_SANS, TEXT, "\n".join(parts), left,
+           height - 16, CAUTION_SANS, DIM,
+           html.escape("No graphics card is used at any stage. BLAST+ runs on the processor."))
+    )
+
+
+def write_stage_diagram():
+    os.makedirs(IMAGES, exist_ok=True)
+    path = os.path.join(IMAGES, STAGES_NAME)
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(stage_diagram())
+    return path
+
+
 def text_of(svg):
     """The captured lines back out of a picture. Used by the tests."""
 
@@ -271,10 +350,11 @@ def text_of(svg):
 
 def main():
     os.makedirs(IMAGES, exist_ok=True)
-    for path in write_caution():
+    for path in write_caution() + [write_stage_diagram()]:
         print("%s" % os.path.relpath(path, ROOT))
     if "--caution-only" in sys.argv[1:]:
-        # The caution needs no run and no BLAST+, so it can be redrawn alone.
+        # The caution and the stage diagram need no run and no BLAST+, so they
+        # can be redrawn alone.
         return 0
     work = tempfile.mkdtemp(prefix="virusmapper-readme-")
     try:

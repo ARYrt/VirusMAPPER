@@ -28,3 +28,7 @@ Databases/*.n[a-z][a-z]
 
 # The built project page. scripts/build_site.py writes it; site/ is the source.
 _site/
+
+# What `virusmapper benchmark` writes by default. A measurement meant for the
+# README table is copied into benchmarks/ on purpose.
+benchmark_results/

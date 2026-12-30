@@ -171,11 +171,15 @@ class RunManifest:
                 "retries": [], "api_key_used": False,
             },
             "outputs": [],
+            # Whether the PDF report was written, and its name. Filled in at
+            # the very end of a completed run; None on a run that failed.
+            "report_pdf": None,
             "flags": [],
             # What the run asked for and what it took. The peaks are filled
             # in by `finish`, on a failed run as on a completed one.
             "resources": {
                 "threads_requested": None,
+                "threads_shared": None,
                 "peak_memory_mb": {"virusmapper": None, "search_programs": None},
             },
             "error": None,

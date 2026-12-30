@@ -12,7 +12,16 @@ the window runs it on a real worker thread.
 import os
 import time
 
-from virusmapper.core import blast, constraints, dedup, hostfilter, paths, report, seqio
+from virusmapper.core import (
+    blast,
+    constraints,
+    dedup,
+    hostfilter,
+    paths,
+    report,
+    seqio,
+    tools,
+)
 from virusmapper.core import index as index_module
 from virusmapper.core import sam as sam_module
 from virusmapper.core.aligner import MagicBlast
@@ -97,6 +106,10 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         "fields": paths.parse_results_folder(folder),
     }
     manifest["resources"]["threads_requested"] = threads or None
+    # How BLAST+ shares the work between them: "one processor", "by query",
+    # or "by database volume" on a BLAST+ too old to share by query.
+    manifest["resources"]["threads_shared"] = (
+        tools.threading_used(threads) if aligner == "dc-megablast" else None)
     manifest["parameters"]["resolved"] = dict(thresholds.values)
     manifest["parameters"]["overridden"] = list(thresholds.overridden)
 
@@ -109,7 +122,6 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         if index_if_missing:
             index_module.ensure(database, progress=progress)
 
-        from virusmapper.core import tools
         needed = "blastn" if aligner == "dc-megablast" else "magicblast"
         manifest["external_tools"] = [
             tool.as_record() for tool in tools.inspect((needed, "makeblastdb")).values()
@@ -217,11 +229,15 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
             # receives the limits of what this result may be taken to mean.
             "constraints": constraints.as_record(),
         }
+        progress("writing the report")
+        started = time.time()
         outputs = _write_outputs(
             workspace, sample, payload, records, consensus_by_reference,
             hit_records, catalogue, manifest,
         )
         payload["outputs"] = outputs
+        manifest.add_stage("report", time.time() - started,
+                           inputs=len(records), outputs=len(outputs))
 
         if not keep_intermediates:
             _remove(os.path.join(workspace, sample + "_nr.fasta"))
@@ -229,6 +245,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
 
         manifest.finish("completed", flags=flags)
         manifest.write(workspace)
+        _write_pdf_report(workspace, outputs, manifest, progress)
         return RunResult(run_id, workspace, payload, manifest.document, flags,
                          depth=depth_by_reference)
 
@@ -236,6 +253,39 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         manifest.finish("failed", error=error, flags=flags)
         manifest.write(workspace)
         raise
+
+
+def _write_pdf_report(workspace, outputs, manifest, progress):
+    """One PDF report per run, in the run's own folder.
+
+    Written last, and from the folder's own files exactly as ``virusmapper
+    report RUN --pdf`` writes it later, so the two cannot differ. The results
+    are already on disk by now, so a report that cannot be written never fails
+    the run: the manifest says what happened instead, and the command above
+    writes the report once whatever stopped it is out of the way.
+    """
+
+    from virusmapper.core import pdfreport
+
+    started = time.time()
+    try:
+        path = pdfreport.write_run_pdf(workspace)
+    except Exception as error:  # the run itself has succeeded
+        manifest["report_pdf"] = {
+            "written": False,
+            "error": "%s: %s" % (type(error).__name__, error),
+        }
+        progress("the PDF report could not be written (%s); the results are complete, and "
+                 "`virusmapper report %s --pdf` writes it later" % (error, workspace))
+    else:
+        manifest.add_output(path, "report_pdf")
+        manifest["report_pdf"] = {
+            "written": True,
+            "name": os.path.basename(path),
+            "seconds": round(time.time() - started, 3),
+        }
+        outputs["report_pdf"] = path
+    manifest.write(workspace)
 
 
 def _host_files(stem):

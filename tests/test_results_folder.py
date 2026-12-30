@@ -447,6 +447,7 @@ class PeakMemoryTests(unittest.TestCase):
         document = manifest.RunManifest("a1b2c3d4e5f6")
         self.assertEqual(document["resources"], {
             "threads_requested": None,
+            "threads_shared": None,
             "peak_memory_mb": {"virusmapper": None, "search_programs": None}})
 
         def broken(*_arguments):

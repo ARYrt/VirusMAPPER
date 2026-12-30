@@ -110,6 +110,9 @@ def build_parser():
         description="Turn GenBank and/or FASTA files into a reference "
                     "catalogue. No network access and no API key are needed: "
                     "the files are already on disk. See docs/own-database.md.",
+        epilog="No files yet? `virusmapper db links` prints links that open a ready-made "
+               "search on NCBI's own pages, with numbered steps from the page to this "
+               "command.",
     )
     db_build.add_argument("genbank", nargs="+", metavar="FILE",
                           help="GenBank flat files and/or FASTA files, told apart "
@@ -165,15 +168,105 @@ def build_parser():
                                 "whether its size matches the documented snapshot")
     db_import.add_argument("--no-index", action="store_true")
 
+    db_links = db_sub.add_parser(
+        "links", help="ready-made searches on NCBI's own pages, with numbered steps",
+        description="Print links that open a ready-made search on NCBI's own pages, and "
+                    "the steps from that page to a catalogue. Nothing is downloaded and "
+                    "NCBI is not contacted: you open the link in your browser.",
+    )
+    db_links.add_argument("name", nargs="?", metavar="NAME",
+                          help="one of the names the bare command lists; prints its steps")
+
     db_index = db_sub.add_parser(
         "index", help="build the BLAST index a catalogue needs before its first run")
     db_index.add_argument("path", help="catalogue directory, or its catalogue.json")
     db_index.add_argument("--force", action="store_true",
                           help="rebuild even if the index is already present and current")
 
-    show = subparsers.add_parser("report", help="re-print a finished run")
-    show.add_argument("run_directory")
-    show.add_argument("--json", action="store_true")
+    show = subparsers.add_parser(
+        "report", help="re-print a finished run, or write its PDF report again",
+        epilog=EPILOG,
+        description="Print the report of a finished run from its results folder. With "
+                    "--pdf, write the PDF report of that run again: the same file every "
+                    "run already leaves in its own folder.",
+    )
+    show.add_argument("run_directory", metavar="RUN", help="a results folder")
+    show.add_argument("--json", action="store_true",
+                      help="print the results file instead of the text report")
+    show.add_argument("--pdf", action="store_true",
+                      help="write SAMPLE_report.pdf into the results folder")
+    show.add_argument("--paper", choices=("dark", "light"), default="dark",
+                      help="dark, as on screen (default), or light for printing; the "
+                           "light one is written beside the dark one as "
+                           "SAMPLE_report_light.pdf")
+
+    cons = subparsers.add_parser(
+        "consolidate", help="one PDF report and one table over several finished runs",
+        epilog=EPILOG,
+        description="Read several results folders and write one consolidated report: a "
+                    "PDF, the companion table as TSV, and a JSON file naming every run "
+                    "that went in. Nothing is searched again; every figure is read from "
+                    "the runs' own results files.",
+    )
+    cons.add_argument("runs", nargs="+", metavar="RUN",
+                      help="results folders, or a folder that holds several of them")
+    cons.add_argument("--out", metavar="DIR",
+                      help="where the consolidated-... folder is made (default: beside "
+                           "the first run)")
+    cons.add_argument("--title", metavar="TEXT", help="a title for the first page")
+    cons.add_argument("--paper", choices=("dark", "light"), default="dark",
+                      help="dark, as on screen (default), or light for printing")
+
+    stress = subparsers.add_parser(
+        "stress", help="write a large synthetic read set, to time this computer",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        description="Write a large paired FASTQ set on this computer: random background "
+                    "with reads from the catalogue's genomes mixed in, and a second set "
+                    "of virus reads only. A program writes every read, so a run on these "
+                    "files measures speed and memory and nothing else. See "
+                    "docs/stress-test.md.",
+    )
+    stress.add_argument("--out", required=True, metavar="DIR", help="where to write the files")
+    stress.add_argument("--size-gb", type=float, default=10.0, metavar="GB",
+                        help="size of the two mixed files together")
+    stress.add_argument("--virus-only-gb", type=float, default=1.0, metavar="GB",
+                        help="size of the two virus-only files together; 0 writes none")
+    stress.add_argument("--seed", type=int, default=2026,
+                        help="the same seed gives byte-identical files")
+    stress.add_argument("--db", metavar="PATH",
+                        help="catalogue whose genomes the virus reads are cut from "
+                             "(default: the five-genome catalogue shipped with VirusMAPPER)")
+    stress.add_argument("--virus-share", type=float, default=0.02, metavar="FRACTION",
+                        help="share of the mixed read pairs that comes from the genomes")
+    stress.add_argument("--identity", type=int, default=97, metavar="PERCENT",
+                        help="identity of the genomes the virus reads are cut from")
+    stress.add_argument("--background-mb", type=float, default=50.0, metavar="MB",
+                        help="length of the random background, in millions of bases; it "
+                             "is held in memory at about two bytes a base")
+
+    bench = subparsers.add_parser(
+        "benchmark", help="measure how fast this computer runs a fixed workload",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        description="Write a fixed, seeded read set, run VirusMAPPER on it three ways "
+                    "(one processor; all processors; all processors with host reads "
+                    "removed) and record the time of every stage, the peak memory and "
+                    "what this computer is. Speed only: nothing here measures how well "
+                    "viruses are found. See docs/benchmark.md.",
+    )
+    bench.add_argument("--workload", choices=("quick", "standard", "large"),
+                       default="standard",
+                       help="quick: 0.1 GB of reads; standard: 1 GB; large: 10 GB")
+    bench.add_argument("--label", metavar="TEXT",
+                       help="what to call this computer in the table, e.g. \"Lab desktop 2\"")
+    bench.add_argument("--out", default="benchmark_results", metavar="DIR",
+                       help="where the measurement file is written")
+    bench.add_argument("--threads", type=int, metavar="N",
+                       help="processors for the all-processor passes (default: all of them)")
+    bench.add_argument("--db", metavar="PATH",
+                       help="catalogue to cut the virus reads from and to search "
+                            "(default: the one shipped with VirusMAPPER)")
+    bench.add_argument("--keep", action="store_true",
+                       help="keep the reads and the three results folders afterwards")
 
     sim = subparsers.add_parser(
         "simulate", help="generate test reads from reference genomes",
@@ -346,8 +439,14 @@ def command_db(args):
 
     if args.db_command is None:
         sys.stderr.write(
-            "virusmapper db: choose a subcommand (build, import, index, info, verify)\n")
+            "virusmapper db: choose a subcommand (build, links, import, index, info, "
+            "verify)\n")
         return 2
+    if args.db_command == "links":
+        from virusmapper.core import ncbi_links
+
+        sys.stdout.write(ncbi_links.render(args.name) + "\n")
+        return 0
     if args.db_command == "build":
         return _build_catalogue(args)
     if args.db_command == "import":
@@ -493,6 +592,15 @@ def _index_catalogue(path, force=False):
 def command_report(args):
     from virusmapper.core import report
 
+    if args.pdf:
+        from virusmapper.core import pdfreport
+
+        run = pdfreport.load_run(args.run_directory)
+        target = pdfreport.run_pdf_path(run, paper=args.paper)
+        written = pdfreport.write_run_pdf(args.run_directory, path=target, paper=args.paper)
+        sys.stdout.write("PDF report written to %s\n" % written)
+        return 0
+
     path = os.path.join(args.run_directory, "run_manifest.json")
     results = None
     for name in sorted(os.listdir(args.run_directory)):
@@ -511,6 +619,67 @@ def command_report(args):
         sys.stdout.write(report.render_text_report(payload) + "\n")
         if os.path.isfile(path):
             sys.stdout.write("\nManifest: %s\n" % path)
+    return 0
+
+
+def command_consolidate(args):
+    from virusmapper.core import pdfreport
+
+    written = pdfreport.write_consolidated(
+        args.runs, out_directory=args.out, title=args.title, paper=args.paper,
+        progress=lambda message: sys.stderr.write("  %s\n" % message),
+    )
+    sys.stdout.write("Consolidated report over %d run(s) written to %s\n"
+                     % (written["runs"], written["directory"]))
+    for key in ("pdf", "table_tsv", "json"):
+        sys.stdout.write("  %s\n" % os.path.basename(written[key]))
+    for warning in written["warnings"]:
+        sys.stdout.write("  note: %s\n" % warning)
+    return 0
+
+
+def command_stress(args):
+    from virusmapper.core import benchmark
+    from virusmapper.simulate import stress
+
+    catalogue = args.db or benchmark.demo_catalogue()
+    truth = stress.generate(
+        args.out, catalogue, size_gb=args.size_gb, virus_only_gb=args.virus_only_gb,
+        seed=args.seed, virus_share=args.virus_share, identity=args.identity,
+        background_mb=args.background_mb,
+        progress=lambda message: sys.stderr.write("  %s\n" % message),
+    )
+    files = truth["files"]
+    out = os.path.abspath(args.out)
+    host = os.path.join(out, "host", "background")
+    sys.stdout.write("Stress set written to %s\n" % out)
+    for key in sorted(files):
+        sys.stdout.write("  %s\n" % os.path.basename(files[key]))
+    sys.stdout.write(
+        "\nThese reads were written by a program. A run on them measures speed and "
+        "memory, nothing else.\n\nNext, a host database from the background (once):\n"
+        "  makeblastdb -in \"%s\" -dbtype nucl -out \"%s\"\n"
+        "Then time a run, with every processor and host reads removed:\n"
+        "  virusmapper run --r1 \"%s\" --r2 \"%s\" --db \"%s\" --host-db \"%s\" "
+        "--threads %d --out \"%s\"\n"
+        "The time of each stage and the peak memory are on the last page of the PDF "
+        "report in the results folder, and in run_manifest.json.\n"
+        % (files["background_fasta"], host, files["mixed_r1"], files["mixed_r2"],
+           catalogue, host, os.cpu_count() or 1, os.path.join(out, "results"))
+    )
+    return 0
+
+
+def command_benchmark(args):
+    from virusmapper.core import benchmark
+
+    record = benchmark.run(
+        workload=args.workload, out_dir=args.out, label=args.label, threads=args.threads,
+        catalogue=args.db, keep=args.keep,
+        progress=lambda message: sys.stderr.write("  %s\n" % message),
+    )
+    sys.stdout.write(benchmark.summary(record) + "\n")
+    sys.stdout.write("\nMeasurement written to %s\n" % record["path"])
     return 0
 
 
@@ -553,6 +722,9 @@ HANDLERS = {
     "doctor": command_doctor,
     "db": command_db,
     "report": command_report,
+    "consolidate": command_consolidate,
+    "stress": command_stress,
+    "benchmark": command_benchmark,
     "gui": command_gui,
     "simulate": command_simulate,
 }
