@@ -97,7 +97,7 @@
       for (const one of [back, front]) one.setAttribute("viewBox", `0 0 ${WIDE} ${tall.toFixed(1)}`);
       if (thrust) thrust.canvas.remove();
       const { canvas, pen } = VMSignature.surface(width, height), mask = VMSignature.surface(width, height);
-      thrust = { canvas, pen, mask, width, height, fall: VMSignature.rain(width, height, 9, 2.6) };
+      thrust = { canvas, pen, mask, width, height, fall: VMSignature.rain(width, height, 9, true) };
       back.after(canvas);
       if (phase === "cruise") lift = cruising();
       paint(0);

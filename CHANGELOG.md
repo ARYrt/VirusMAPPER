@@ -241,6 +241,7 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
 - **Disk space** is shown in the side panel and by `virusmapper storage`:
   results, databases, BLAST+, the program, and how much of it is sequence files.
   Only VirusMAPPER's own folders are counted.
+- About names Claude Code among the software used to build this version.
 - **Every threshold has an info icon** with an explanation in plain words, and
   databases are drawn as databases.
 - **The laboratory worker moves calmly.** Arms, body and feet no longer jump

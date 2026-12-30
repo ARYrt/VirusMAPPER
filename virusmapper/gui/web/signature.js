@@ -25,11 +25,11 @@
     return { canvas, pen };
   }
 
-  // `long` stretches the trails: 1 is a rain, more is a pouring one.
-  function rain(width, height, size, long = 1) {
+  // A rain has gaps between its trails. With `pour` each trail follows the last.
+  function rain(width, height, size, pour = false) {
     const step = size * 0.95, line = size * 1.12, rows = Math.ceil(height / line) + 1;
     const columns = Array.from({ length: Math.ceil(width / step) }, (_, i) => ({
-      x: i * step + step / 2, head: Math.random() * (rows + 14), speed: 3.5 + Math.random() * 6, tail: (7 + Math.random() * 12) * long,
+      x: i * step + step / 2, head: Math.random() * (rows + 14), speed: 3.5 + Math.random() * 6, tail: (7 + Math.random() * 12) * (pour ? 1.5 : 1),
       letters: Array.from({ length: rows }, letter),
     }));
     return (pen, seconds, strength) => {
@@ -37,11 +37,11 @@
       const green = colour("--unal"), bright = colour("--ink");
       for (const column of columns) {
         column.head += column.speed * seconds;
-        if (column.head - column.tail > rows) { column.head = -Math.random() * 8 / long; column.speed = 3.5 + Math.random() * 6; }
-        for (let row = Math.max(0, Math.ceil(column.head - column.tail)); row < rows && row <= column.head; row++) {
-          const age = (column.head - row) / column.tail;
+        if (!pour && column.head - column.tail > rows) { column.head = -Math.random() * 8; column.speed = 3.5 + Math.random() * 6; }
+        for (let row = pour ? 0 : Math.max(0, Math.ceil(column.head - column.tail)); row < rows && (pour || row <= column.head); row++) {
+          const behind = pour ? (((column.head - row) % column.tail) + column.tail) % column.tail : column.head - row, age = behind / column.tail;
           if (Math.random() < seconds * 0.5) column.letters[row] = letter();
-          pen.globalAlpha = strength * (1 - age) ** 1.3; pen.fillStyle = column.head - row < 1 ? bright : green;
+          pen.globalAlpha = strength * (1 - age) ** 1.3; pen.fillStyle = behind < 1 ? bright : green;
           pen.fillText(column.letters[row], column.x, row * line);
         }
       }

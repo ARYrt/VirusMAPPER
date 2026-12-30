@@ -46,5 +46,6 @@ CREDITS = {
         "BLAST+ (Camacho et al. 2009, BMC Bioinformatics 10:421), NCBI, public domain",
         "Magic-BLAST (Boratyn et al. 2019, BMC Bioinformatics 20:405), NCBI",
         "Inter typeface, The Inter Project Authors, SIL Open Font License 1.1",
+        "Claude Code, Anthropic, used to build VirusMAPPER 2 with Ary Rivillas",
     ],
 }
