@@ -400,8 +400,7 @@ python3 -m venv .venv
 python -m pip install -e .
 ```
 
-No licence has been granted yet, so reading and trying the code is fine and
-redistributing it is not. The `python3` that comes with the Xcode
+The code is under the MIT licence (the `LICENSE` file). The `python3` that comes with the Xcode
 command line tools is 3.9 and is enough; nothing else is installed with it,
 because the engine uses only the standard library.
 

@@ -75,14 +75,16 @@ class StatusTests(BuiltSite):
             self.assertNotRegex(link, r"\.(zip|tar\.gz|tgz|exe|dmg|msi|pkg)$")
         self.assertNotRegex(self.text, r"(?i)\bdownload (now|here|for (windows|linux|macos))\b")
 
-    def test_it_says_there_is_no_online_version_and_no_licence(self):
+    def test_it_says_there_is_no_online_version_and_what_the_licence_is(self):
         self.assertIn("This page runs nothing and accepts no data", self.text)
         self.assertIn("None is offered", self.text)
         self.assertIn("laboratory's sequence data does not leave the laboratory's computers",
                       self.text)
         self.assertIn("no hosted version for the laboratory outside the institution", self.text)
-        self.assertIn("Intended: MIT, for the project's own code. Not yet granted", self.text)
-        self.assertIn("nothing here is licensed for redistribution", self.text)
+        self.assertIn("MIT, for the project's own code. The licence file was added",
+                      self.text)
+        self.assertNotIn("Not yet granted", self.text)
+        self.assertNotIn("redistribut", self.text)
 
     def test_it_does_not_mention_the_hosted_proposal_as_if_it_existed(self):
         self.assertNotIn("actuallysmart", self.page)
@@ -291,15 +293,9 @@ class ThemeTests(BuiltSite):
         for name in os.listdir(os.path.join(self.out, "images")):
             with open(os.path.join(self.out, "images", name), encoding="utf-8") as handle:
                 svg = handle.read()
-            # A terminal capture sits on the terminal's background; the licence
-            # caution sits on the page's raised surface. Both are dark.
-            surface = (captures.CAUTION_SURFACE if name in captures.CAUTION_NAMES
-                       else captures.BACKGROUND)
-            self.assertIn('fill="%s"' % surface, svg, name)
+            # Every drawn picture sits on the terminal's dark background.
+            self.assertIn('fill="%s"' % captures.BACKGROUND, svg, name)
             self.assertNotRegex(svg, r'(?i)fill="(#fff(fff)?|white)"', name)
-        self.assertLess(luminance(captures.CAUTION_SURFACE), 0.06)
-        for colour in (captures.TEXT, captures.WARN, captures.DIM):
-            self.assertGreaterEqual(contrast(colour, captures.CAUTION_SURFACE), 4.5, colour)
 
 
 class SlotTests(unittest.TestCase):

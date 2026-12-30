@@ -9,8 +9,6 @@
 > an independent targeted assay, as EPPO PM 7/151 asks.
 > [What it can and cannot tell you](#scope-and-disclaimer).
 
-![Caution. Licence: intended MIT, not yet granted. Until the file lands: read the code, try it, and do not redistribute it.](images/licence-caution.svg)
-
 ## Start here
 
 You need no commands and no account. Three steps: get it, open it, try the
@@ -150,14 +148,13 @@ with simulated reads.*
 
 | | |
 | --- | --- |
-| **On `master`** | Since 30 December 2026, by its author's decision, as the part of the work that is his own code. That did not wait for the review in the next row, and **it does not mean the laboratory has reviewed or endorsed this version.** The thesis version is kept unchanged at commit `206cb4d`, on the branch [`thesis-v1.0`](https://github.com/ARYrt/VirusMAPPER/tree/thesis-v1.0). |
-| **Review** | By Pablo Gutiérrez and Mauricio Marín, still open. [`PROPOSAL.md`](PROPOSAL.md) is the document to read. Three things wait for their answer and are not on `master` in any form: a licence file, anything taken from the PVDP pipeline, and laboratory-owned computing. |
-| **Release** | **None.** No installer has been published for download and no version has been tagged. A release would redistribute the code, so it waits for the licence. |
-| **Licence** | **Intended: MIT, for the project's own code. Not yet granted.** The thesis version's source has declared `__license__ = "MIT"` since 2020. Whose name goes on the copyright line is being confirmed by the laboratory, and **until a `LICENSE` file lands no licence is formally granted**: read and try the code, do not redistribute it. Nothing taken from PVDP is included. See [Licence and provenance](#licence-and-provenance). |
+| **On `master`** | Since 30 December 2026, by its author's decision, as the part of the work that is the author's own code. That did not wait for the review in the next row, and **it does not mean the laboratory has reviewed or endorsed this version.** The thesis version is kept unchanged at commit `206cb4d`, on the branch [`thesis-v1.0`](https://github.com/ARYrt/VirusMAPPER/tree/thesis-v1.0). |
+| **Review** | By Pablo Gutiérrez and Mauricio Marín, still open. [`PROPOSAL.md`](PROPOSAL.md) is the document to read. One thing waits for their answer and is in the repository in no form: anything taken from the PVDP pipeline. |
+| **Release** | **None.** No installer has been published for download and no version has been tagged. |
+| **Licence** | **MIT.** The [`LICENSE`](LICENSE) file was added on 30 December 2026, on the author's decision. Its copyright lines repeat what the thesis version's source has declared since 2020 and add the author for this version. Whether the lines should read differently is asked of the group's supervisors; if they should, the file will be corrected. Nothing taken from PVDP is included. See [Licence and provenance](#licence-and-provenance) and [`NOTICE`](NOTICE). |
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
 | **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
-| **Where the laboratory's data goes** | **Nowhere. The laboratory's sequence data does not leave the laboratory's computers.** The tool is installed and run where the data is, and there is no hosted version for the laboratory outside the institution. An earlier proposal to run the laboratory's samples from a page on a personal website is withdrawn. |
-| **Laboratory-owned computing** | **A proposal, nothing built.** If the laboratory ever wants more computing than a bench computer has, [`LAB_CLOUD.md`](LAB_CLOUD.md) sets out what it would take on resources the university controls, and asks whether it is wanted at all. |
+| **Where the laboratory's data goes** | **Nowhere. The laboratory's sequence data does not leave the laboratory's computers.** The tool is installed and run where the data is, and there is no hosted version for the laboratory outside the institution. |
 | **Project page** | [aryrt.github.io/VirusMAPPER](https://aryrt.github.io/VirusMAPPER/) is built from `site/` on `dev`. It says at the top that this is a development version with no release, offers no download and runs nothing. |
 | **Desktop window** | Works, and is an optional extra over the same engine. [What it looks like](#the-optional-window). |
 
@@ -763,27 +760,27 @@ The full rules, and how to run the checks before pushing, are in
 
 ## Licence and provenance
 
-**The project's own code is intended to be open source under the MIT licence.**
-That is what the thesis version's source has declared since 2020. **No licence
-is formally granted yet**, because the repository has no `LICENSE` file, and it
-has none because one thing is still open: whose name goes on the copyright
-line. The thesis source names Ary Rivillas as author and the Biotecnología
-Microbiana research group of the Universidad Nacional de Colombia, Sede
-Medellín, as copyright holder. Whether the copyright sits with the author, the
-university or both is for the laboratory to confirm, and a wrong name on a
-licence is worse than a short wait. Until the file lands: read the code, try
-it, and do not redistribute it.
+**The project's own code is open source under the MIT licence.** That is what
+the thesis version's source has declared since 2020, and the
+[`LICENSE`](LICENSE) file was added on 30 December 2026, on the author's
+decision. It carries two copyright lines. The first is the one the thesis
+source has always declared: the Biotecnología Microbiana research group of the
+Universidad Nacional de Colombia, Sede Medellín, 2020. The second is Ary
+Rivillas, 2026, for this version. Whether the lines should read differently is
+asked of the group's two supervisors, and if they should, the file will be
+corrected. [`NOTICE`](NOTICE) says where each part of the code comes from, and
+[`CITATION.cff`](CITATION.cff) says how to cite the tool.
 
 **Which parts are which.**
 
 | Part | Where | What it is |
 | --- | --- | --- |
-| **The project's own code** | everything in `virusmapper/`, `tests/`, `scripts/`, `packaging/`, `site/` and `docs/`, and the documents beside this one | Written for the thesis and for this rework. `virusmapper/simulate/` and the catalogue builder (`core/genbank.py`, `core/build.py`) come from two earlier tools by the same author. This is what the MIT intention covers. |
+| **The project's own code** | everything in `virusmapper/`, `tests/`, `scripts/`, `packaging/`, `site/` and `docs/`, and the documents beside this one | Written for the thesis and for this rework. `virusmapper/simulate/` and the catalogue builder (`core/genbank.py`, `core/build.py`) come from two earlier tools by the same author. This is what the MIT licence covers. |
 | **Reimplemented from the published PVDP paper** | the read-distribution statistics in `core/evidence.py`; the read collapse rule in `core/dedup.py`; the search settings in `core/blast.py`; the masking settings in `core/build.py` | The project's own code, written from the method as published (Gutiérrez et al. 2021), with the paper cited in the source. Nothing was copied. The pipeline's scripts were later read, in the group's own copies, only to settle numeric constants the paper prints ambiguously or rounded; the constants are facts about the method, and the code around them is not the pipeline's. Host subtraction in `core/hostfilter.py` follows the pipeline's idea with thresholds of its own. |
 | **Taken from the PVDP pipeline** | nowhere | **Nothing.** No PVDP source file and no PVDP database is in this repository, and none will be without its authors' approval. The April 2020 database is described here and not distributed. |
 | **Other people's work the tool uses** | not in the repository | BLAST+ is NCBI's, in the public domain, and is fetched from NCBI when a bundle is built. The five genomes in `testdata/catalogue/`, and the two short fragments in `Databases/` left from the thesis version's demonstration, are public NCBI RefSeq records, named by accession. |
 
-What is asked of the group's two supervisors about the licence is in
+What is asked of the group's two supervisors about the copyright lines is in
 [`PROPOSAL.md`](PROPOSAL.md), and the detail in
 [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
 
@@ -792,6 +789,7 @@ What is asked of the group's two supervisors about the licence is in
 | Document | What it is |
 | --- | --- |
 | [`PROPOSAL.md`](PROPOSAL.md) | **Start here.** What was wrong, what was built, and what is being asked of the reviewers |
+| [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), [`CITATION.cff`](CITATION.cff) | The MIT licence, where each part of the code comes from, and how to cite the tool |
 | [`ROADMAP.md`](ROADMAP.md) | Where the value is and is not, and ranked future work |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to change this tool without breaking what keeps it maintainable |
 | [`docs/release-gate.md`](docs/release-gate.md) | How `master` is protected, and how approved work reaches it |
@@ -805,7 +803,6 @@ What is asked of the group's two supervisors about the licence is in
 | [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) | The open questions for PVDP's principal author |
 | [`NCBI_CLIENT.md`](NCBI_CLIENT.md) | The designed, not yet built, NCBI fetch client |
 | [`PACKAGING.md`](PACKAGING.md) | The Phase 2 packaging plan, now largely superseded by `packaging/` |
-| [`LAB_CLOUD.md`](LAB_CLOUD.md) | A proposal for computing the laboratory itself would own, for heavy jobs. **Nothing built.** It replaces a withdrawn proposal for a hosted page |
 
 ## Historical notes
 
@@ -901,7 +898,33 @@ Anaconda prompt.
 
 For anything else, open an issue on this repository.
 
-## References
+## Acknowledgements and references
+
+**Where this code comes from.** VirusMAPPER is the code of Ary Rivillas's
+degree work in the Biotecnología Microbiana research group, Universidad
+Nacional de Colombia, Sede Medellín. That is version 1.0, of 2020, kept
+unchanged on the branch
+[`thesis-v1.0`](https://github.com/ARYrt/VirusMAPPER/tree/thesis-v1.0). This
+repository is its current update: version 2, a rework by the same author.
+
+**The article it follows.** The evidence statistics are reimplemented from the
+method the group published as PVDP, the first entry under References below,
+and that article is cited in the source files that follow it.
+
+**The pipeline's repository.**
+[ARYrt/Plant-Virus-Detection-Pipeline](https://github.com/ARYrt/Plant-Virus-Detection-Pipeline)
+is the repository of the pipeline the article describes. It is referenced
+here. **No PVDP source code is used in this repository**, and no PVDP database
+is included.
+
+**What the MIT licence covers.** The licence in [`LICENSE`](LICENSE) applies to
+the source code in this repository. It does not replace or change the rights
+in the published article, which stay with its publisher and its authors. The
+article is cited here and is not copied here. [`NOTICE`](NOTICE) has the
+detail, and [`CITATION.cff`](CITATION.cff) is what GitHub's "Cite this
+repository" button reads.
+
+### References
 
 Gutiérrez P., **Rivillas A.**, Tejada D., Giraldo S., Restrepo A., Ospina M.,
 Cadavid S., Gallo Y., Marín M. (2021) "PVDP: A portable open source pipeline for
@@ -924,7 +947,7 @@ dc-megablast uses.
 EPPO (2022) *PM 7/151 (1) Considerations for the use of high throughput
 sequencing in plant health diagnostics*, EPPO Bulletin.
 
-## Acknowledgements
+### Acknowledgements
 
 Developed in the Biotecnología Microbiana research group, Universidad Nacional de
 Colombia sede Medellín.

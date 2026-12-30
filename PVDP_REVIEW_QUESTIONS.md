@@ -49,8 +49,10 @@ that approach into VirusMAPPER, with credit, and possibly its code.
   redistribution with attribution.
 - **Your word is still wanted**, because the copyright is the universities' and not yours or Ary's
   to reassign, and because section 1 below asks about the funding conditions, which a licence file
-  does not cover. **No `LICENSE` file is being added to either repository until you confirm**, and
-  nothing reaches the release branch without your approval.
+  does not cover. **No `LICENSE` file has been added to the PVDP repository, and none will be
+  without your word.** VirusMAPPER's own repository is a different matter: its author added an MIT
+  `LICENSE` file to it on 30 December 2026, for the thesis code and its rework, which hold no PVDP
+  code. Section 1b below says what that file states.
 
 Citation on record: Gutiérrez P., Rivillas A., Tejada D., Giraldo S., Restrepo A., Ospina M.,
 Cadavid S., Gallo Y., Marín M. (2021) "PVDP: A portable open source pipeline for detection of plant
@@ -127,10 +129,14 @@ are content with this particular use. Hence:
 *For Pablo Gutiérrez and Mauricio Marín both. Added 2026-12-30.* This one is not about PVDP. It is
 about the thesis code and the rework of it, none of which is taken from the pipeline.
 
-VirusMAPPER's own code is intended to be open source under the MIT licence, and it runs only on the
-laboratory's computers. The intention is not new: the thesis version's source file has carried it
-since 2020. A licence file has to name a copyright holder, and that is the part nobody here can
-settle alone. What the sources themselves declare:
+VirusMAPPER's own code is open source under the MIT licence, and it runs only on the
+laboratory's computers. The licence is not new: the thesis version's source file has declared it
+since 2020. On 30 December 2026 its author added the `LICENSE` file, on the author's own decision and
+before the questions below were answered. A licence file has to name a copyright holder, and that
+is the part nobody here can settle alone. The file names two: "Copyright (c) 2020 Biotecnologia
+Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín", as the thesis source
+declares, and "Copyright (c) 2026 Ary Rivillas", for this version. What the sources themselves
+declare:
 
 | Source | What it declares |
 | --- | --- |
@@ -151,8 +157,9 @@ the pipeline's licence names the two universities.
 4c. **Does the funding in question 2 above, or any university rule on work produced in a thesis,
     place a condition on publishing it under MIT?**
 
-**No `LICENSE` file is added to VirusMAPPER until this is answered.** A wrong name on a licence is
-worse than a short wait, and until the file is added no licence is formally granted.
+**If the answer to any of these means the copyright line should read differently, the file will
+be corrected.** The author took the decision to publish under MIT now and to change the line
+afterwards if you ask for it.
 
 ## 2. What exactly is reused
 

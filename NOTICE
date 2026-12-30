@@ -1,0 +1,71 @@
+VirusMAPPER
+Screening of sequencing reads for similarity to plant virus reference sequences.
+
+Copyright (c) 2020 Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín
+Copyright (c) 2026 Ary Rivillas
+
+The source code in this repository is released under the MIT licence. The full
+text of the licence is in the file LICENSE. This file says where each part of
+the code comes from and what the licence does not cover.
+
+
+1. Where the code comes from
+
+VirusMAPPER began as the degree work of Ary Rivillas in the Biotecnologia
+Microbiana research group of the Universidad Nacional de Colombia, Sede
+Medellín. That is version 1.0, of 2020, and it is kept unchanged on the branch
+"thesis-v1.0". Version 2 is a rework of that code by the same author.
+
+Two parts replace earlier tools by the same author, both under the MIT licence:
+
+  virusmapper/simulate/            from https://github.com/ARYrt/Reads-Simulator
+  virusmapper/core/genbank.py and
+  virusmapper/core/build.py        from https://github.com/ARYrt/Genbank-Info-Extractor
+
+
+2. The method it reimplements
+
+The read-distribution statistics, the read collapse rule, the search settings
+and the masking settings follow the method published in:
+
+  Gutiérrez P., Rivillas A., Tejada D., Giraldo S., Restrepo A., Ospina M.,
+  Cadavid S., Gallo Y., Marín M. (2021). PVDP: A portable open source pipeline
+  for detection of plant viruses in RNAseq data. A case study on potato
+  viruses in Antioquia (Colombia). Physiological and Molecular Plant
+  Pathology 113:101604. https://doi.org/10.1016/j.pmpp.2021.101604
+
+  The pipeline's repository: https://github.com/ARYrt/Plant-Virus-Detection-Pipeline
+
+The code here was written for VirusMAPPER from the published method, and the
+article is cited in the source files that follow it. No source file of the
+pipeline and no database of the pipeline is included in this repository. The
+pipeline's scripts were read, in the research group's own copies, only to
+settle numeric constants that the article prints rounded or ambiguously. Those
+copies carry an MIT licence with this notice:
+
+  Copyright (c) 2020 Universidad Nacional de Colombia sede Medellín
+  Universidad CES
+
+The pipeline is referenced here. It is not redistributed here.
+
+
+3. What the MIT licence does not cover
+
+The MIT licence applies to the source code in this repository. It does not
+replace or change the rights in the published article above, which stay with
+its publisher and its authors (© 2021 Elsevier Ltd.). The article is cited
+here and is not copied here.
+
+
+4. Other people's work
+
+BLAST+ is the work of the National Center for Biotechnology Information (NCBI)
+and is in the public domain. It is not in this repository: it is downloaded
+from NCBI.
+
+The reference sequences bundled as test data are public NCBI RefSeq records,
+each named by its accession.
+
+The window is set in the Inter typeface, Copyright 2020 The Inter Project
+Authors (https://github.com/rsms/inter), under the SIL Open Font License 1.1.
+The font files and the text of that licence are in virusmapper/gui/web/fonts/.

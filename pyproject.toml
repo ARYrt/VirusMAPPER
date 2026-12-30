@@ -1,5 +1,7 @@
 [build-system]
-requires = ["setuptools>=68"]
+# 77 is the first setuptools that reads `license` as an SPDX name and knows
+# `license-files`, which is what puts LICENSE and NOTICE inside every wheel.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +9,8 @@ name = "virusmapper"
 version = "2.0.0.dev0"
 description = "Reference-guided detection of plant viruses in sequencing reads"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.9"
 authors = [{ name = "Ary Rivillas", email = "amrivillast@unal.edu.co" }]
 keywords = ["bioinformatics", "plant virology", "virus detection", "BLAST"]

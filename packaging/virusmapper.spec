@@ -123,7 +123,8 @@ for folder in ("testdata", "docs"):
         os.path.join(ROOT, folder), target,
         ignore=shutil.ignore_patterns("sequences.n??", "__pycache__"),
     )
-for document in ("README.md", "CHANGELOG.md"):
+# The licence travels with every copy, and the notice with it.
+for document in ("README.md", "CHANGELOG.md", "LICENSE", "NOTICE"):
     shutil.copy(os.path.join(ROOT, document), os.path.join(collected.name, document))
 # For a menu entry on Linux or macOS. Windows has the icon inside the .exe.
 shutil.copy(os.path.join(ROOT, "virusmapper", "gui", "web", "icon.svg"),

@@ -393,8 +393,7 @@ py -m venv .venv
 .\.venv\Scripts\python -m pip install -e .
 ```
 
-No licence has been granted yet, so reading and trying the code is fine and
-redistributing it is not. Nothing else is installed with it, because
+The code is under the MIT licence (the `LICENSE` file). Nothing else is installed with it, because
 the engine uses only the standard library.
 
 BLAST+ does not come with a source install. Fetch NCBI's own build into the

@@ -338,8 +338,7 @@ python3 -m venv .venv
 python -m pip install -e .
 ```
 
-No licence has been granted yet, so reading and trying the code is fine and
-redistributing it is not. Python 3.9 or newer; nothing else is
+The code is under the MIT licence (the `LICENSE` file). Python 3.9 or newer; nothing else is
 installed with it, because the engine uses only the standard library.
 
 BLAST+ does not come with a source install. Either take your distribution's:

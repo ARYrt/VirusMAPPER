@@ -5,13 +5,13 @@ name: Release bundles
 # is unsigned and each walkthrough documents what that operating system shows
 # the user on first run. See docs/walkthrough-*.md and PACKAGING.md.
 #
-# No licence has been granted yet and nothing is redistributed until that
-# question is settled, so this runs only when it is asked to run, and it marks
-# the release as a draft. Publishing the draft is a separate human step.
+# No release has been published yet. This runs only when it is asked to run,
+# and it marks the release as a draft. Publishing the draft is a separate human
+# step.
 #
 # master holds this file since the first promotion on 30 December 2026
-# (docs/release-gate.md), so it can be started by hand. It is still not to be
-# started before a licence exists: a bundle is redistribution.
+# (docs/release-gate.md), so it can be started by hand. Every bundle
+# carries the LICENSE and NOTICE files beside the program.
 
 on:
   workflow_dispatch:

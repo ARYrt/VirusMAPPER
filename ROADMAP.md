@@ -280,14 +280,9 @@ feed the contigs in as a query.
 the window is a convenience. Effort spent on the window is effort not spent on
 items 1 to 6, and the window is not what makes the tool trustworthy.
 
-**A hosted version for the laboratory.** A page on a personal website that
-would have run the laboratory's samples was proposed and has been withdrawn,
-because the laboratory's sequence data does not leave the laboratory's
-computers. If the laboratory ever needs more computing than a
-bench computer has, the only thing on offer is computing it would own itself,
-on resources the university controls: [`LAB_CLOUD.md`](LAB_CLOUD.md), a
-proposal with nothing built, which puts a workstation in the room ahead of any
-cloud.
+**A hosted version for the laboratory, or any computing outside it.** The
+laboratory's sequence data does not leave the laboratory's computers. The tool
+is installed and run where the data is, and nothing else is proposed.
 
 **Anything that states diagnostic performance** before item 11 exists.
 

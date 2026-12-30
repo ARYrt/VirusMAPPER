@@ -1,13 +1,16 @@
-# Annex to the proposal — computing for heavy jobs, owned by the laboratory
+# Set aside — computing for heavy jobs, owned by the laboratory
 
-> **Status: a proposal for Pablo Gutiérrez and Mauricio Marín. Nothing in it is
-> built, and nothing in it is needed for the tool to work.**
+> **Set aside on 30 December 2026. This is not part of the proposal, and nothing
+> below is asked of anyone.** The author took it out of what is put to the
+> group's two supervisors: the tool is installed and run on the laboratory's
+> own computers and needs none of this. **Nothing in it was ever built.** It is
+> kept as a record of an idea, with ADR-024 in
+> [`DECISIONS.md`](../../DECISIONS.md). Read the text below as it stood when it
+> was an annex for Pablo Gutiérrez and Mauricio Marín.
 >
-> **It replaces an earlier annex that is withdrawn.** That one proposed running
-> the laboratory's samples from a page on the thesis author's own website, on
-> his own cloud account, as a trial paid from his own pocket. It was closed unbuilt on
-> 30 December 2026 by the rule in section 1. The decision is ADR-024 in
-> [`DECISIONS.md`](DECISIONS.md).
+> It had itself replaced an earlier annex, also withdrawn, which proposed
+> running the laboratory's samples from a page on the thesis author's own
+> website and own cloud account.
 
 ## 1. The rule this starts from
 

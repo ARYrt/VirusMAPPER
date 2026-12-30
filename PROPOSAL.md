@@ -7,14 +7,15 @@
 
 **Where this stands.** Since 30 December 2026 the rework described here is on
 `master`, the repository's main branch, as development version `2.0.0.dev0`. It
-was put there on its author's own decision, as the part of the work that is his
-own code. **That step does not mean you have reviewed or endorsed it**, and the
+was put there on its author's own decision, as the part of the work that is the
+author's own code. **That step does not mean you have reviewed or endorsed it**, and the
 README and the project page say so in those words. Nothing has been released:
 no installer has been published and no version has been tagged. The thesis
-version is kept unchanged on the branch `thesis-v1.0`. Three things are not on
-`master` in any form and will not be without your answer: a licence file,
-anything taken from PVDP, and computing for the laboratory beyond the installed
-tool.
+version is kept unchanged on the branch `thesis-v1.0`. One thing is in the
+repository in no form and will not be without your answer: anything taken from
+PVDP. A licence file was added on 30 December 2026, also on the author's
+decision; what it states, and the one question about it, are item 2 of "What
+is being asked".
 
 ---
 
@@ -220,23 +221,23 @@ correct behaviour.
 
 ## What is deliberately not here
 
-**No PVDP code, and no `LICENSE` file yet.** The detection statistics are
-reimplemented from the published paper with the paper cited in the source.
-Nothing was copied. The pipeline's scripts have since been read, in the group's
-own Drive copies, only to settle the constants the paper prints ambiguously;
-reading them changed nothing that had been implemented. VirusMAPPER's own code
-is intended to be open source under the MIT licence, as its source has declared
-since 2020, and the README says which parts are its own, which are
-reimplemented from your paper, and that nothing is taken from the pipeline. The
-licence file itself waits on one answer from you, in "What is being asked"
-below. The questions about PVDP are in
-[`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
+**No PVDP code.** The detection statistics are reimplemented from the
+published paper with the paper cited in the source. Nothing was copied. The
+pipeline's scripts have since been read, in the group's own Drive copies, only
+to settle the constants the paper prints ambiguously; reading them changed
+nothing that had been implemented. VirusMAPPER's own code is open source under
+the MIT licence, as its source has declared since 2020. The `LICENSE` file was
+added on 30 December 2026, on its author's decision, and the `NOTICE` file
+beside it says which parts are the project's own, which are reimplemented from
+your paper, and that nothing is taken from the pipeline. The one question
+about the licence file is in "What is being asked" below. The questions about
+PVDP are in [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
 
-**No hosted version for the laboratory outside the institution.** The
-laboratory's sequence data does not leave the laboratory's computers. That is a
-rule of this project and not a question for you. An earlier draft of this
-proposal offered to run the laboratory's samples from a page on Ary's own
-website; that offer has been withdrawn and nothing of it was built.
+**Nothing online.** The tool is installed and run on the laboratory's own
+computers, and the laboratory's sequence data does not leave the laboratory's
+computers. That is a rule of this project and not a question for you. There is
+no hosted version for the laboratory outside the institution, and nothing in
+this proposal asks for one.
 
 **No artificial intelligence of any kind, and no machine-learned model.**
 Detection is deterministic: alignment, counting, and the published statistics.
@@ -285,26 +286,29 @@ the dataset's reads or the hits for that reference — have been settled against
 ## What is being asked
 
 1. **Read the audit and this proposal, and say whether the direction is right.**
-2. **Say whose name goes on the copyright line.** VirusMAPPER's own code is
-   intended to be open source under the MIT licence. That is not new: the
-   thesis version's source has declared `__license__ = "MIT"` since 2020. What
-   is not settled is who holds the copyright, and a licence file has to name
-   someone. The evidence, as the sources themselves state it:
-   - VirusMAPPER's thesis source gives `__author__ = "Ary Rivillas"` and
-     `__copyright__ = "Copyright 2020, Biotecnologia Microbiana Research Group,
-     Universidad Nacional de Colombia - Sede Medellín"`, and credits Pablo
-     Gutierrez, Mauricio Marin, Yuliana Gallo, Daniel Tejada, Andrea Restrepo
-     and Susana Giraldo.
-   - PVDP's `LICENSE.txt`, in the group's own copies, reads "Copyright (c) 2020
-     Universidad Nacional de Colombia sede Medellín" and "Universidad CES".
+2. **Say whether the copyright line should read differently.** VirusMAPPER's
+   own code is open source under the MIT licence. That is not new: the thesis
+   version's source has declared `__license__ = "MIT"` since 2020. The
+   `LICENSE` file was added on 30 December 2026, on its author's decision and
+   before this question was answered, so that the code can be used and shared
+   without doubt. A licence file has to name a copyright holder, and the file
+   names two:
+   - "Copyright (c) 2020 Biotecnologia Microbiana Research Group, Universidad
+     Nacional de Colombia - Sede Medellín". This is what VirusMAPPER's thesis
+     source itself declares, beside `__author__ = "Ary Rivillas"` and credits
+     to Pablo Gutierrez, Mauricio Marin, Yuliana Gallo, Daniel Tejada, Andrea
+     Restrepo and Susana Giraldo.
+   - "Copyright (c) 2026 Ary Rivillas", for this version.
+
+   For comparison, PVDP's `LICENSE.txt`, in the group's own copies, reads
+   "Copyright (c) 2020 Universidad Nacional de Colombia sede Medellín" and
+   "Universidad CES".
 
    **Does the copyright in the thesis code sit with Ary, with the university,
-   or with both, and how should the line read?** No `LICENSE` file is added
-   until you answer, because a wrong name on a licence is worse than a short
-   wait, and until it is added no licence is formally granted. Nothing taken
-   from PVDP is included, and none will be without your approval; those
-   questions are separate and are in
-   [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) §1.
+   or with both, and should the copyright line read differently?** If it
+   should, the file will be corrected. Nothing taken from PVDP is included,
+   and none will be without your approval; those questions are separate and
+   are in [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) §1.
 3. **Settle the phytosanitary question** — which instrument the README's "health
    risk" sentence meant, the ICA regulated-pest list or the seed certification
    tolerances your paper cites. The dispersion scaling is no longer a question:
@@ -316,9 +320,8 @@ the dataset's reads or the hits for that reference — have been settled against
 4. **Say whether there should be a release.** The code is already on `master`
    as a development version, on its author's decision; see the note at the top.
    What has not happened is a release: a tagged version with installers for the
-   three systems. Installers are redistribution, so a release cannot be
-   published before item 2 is answered. The model for getting there is `dev`
-   for development, a `qa` branch where the installers are built and tested on
+   three systems. The model for getting there is `dev` for development, a `qa`
+   branch where the installers are built and tested on
    all three systems, and `master` as the release branch, with branch rules and
    a required reviewer on the promotion workflow so that it does not rely on
    anyone remembering ([`docs/release-gate.md`](docs/release-gate.md)).
@@ -333,19 +336,6 @@ the dataset's reads or the hits for that reference — have been settled against
    recorded anywhere, and the complete absence of wet-lab validation. The most
    valuable next step is not code: it is running material of known status
    through it.
-6. **Say whether the laboratory wants computing of its own for heavy jobs.**
-   This is a separate decision from the installed tool, and the tool needs
-   none of it. The laboratory's sequence data does not leave the laboratory's
-   computers, so the only thing that can be offered to it is something the
-   laboratory itself would own: the annex, [`LAB_CLOUD.md`](LAB_CLOUD.md), sets out what it would take
-   to run heavy jobs on resources the university controls, under its official
-   accounts, with the laboratory deciding who may submit, paying only while a
-   job runs and keeping nothing afterwards. **Nothing in it is built.** It puts
-   three cheaper answers first, one of them a workstation in the room, and it
-   asks more than it proposes: what the university offers, what agreements it
-   has and what its rules for data say are unknown to us and are yours and the
-   university's to state. If there is no need, the annex closes unbuilt and
-   the installed tool already does everything the lab needs.
 
 **One thing is already public, and you should know it.** The repository has
 always been public on GitHub, this work included. Its project page,

@@ -149,7 +149,9 @@ material, that validation is reported alongside this, not in place of it.
 
 ## ADR-009 — No LICENSE file is added, and no PVDP code is reused, pending author approval
 **2026-12-30. Accepted. Amended by ADR-024: the intended licence is now stated, and the file waits
-only for the name on its copyright line.**
+only for the name on its copyright line. Amended again the same day, on the author's decision:
+the `LICENSE` file is added (the amendment at the end of ADR-024). The part about PVDP code is
+unchanged.**
 
 *Why.* The project owner chose to keep the repositories private with no redistribution until legal
 sign-off, and nothing reaches the release branch without the principal author's approval. Neither
@@ -569,7 +571,7 @@ it inside the institution.
 rule and no longer a question. It concerns the laboratory's data and what is offered to the
 laboratory. ADR-017 had left it to the two supervisors, as "whether sequence data may leave lab
 computers at all", and built a proposal that could be closed if the answer was no. The thesis
-author has answered it himself: it is never going to happen.
+author has given the answer: it is never going to happen.
 
 **2. The hosted service offered to the laboratory is withdrawn, not gated.** The page proposed at
 `actuallysmart.dev/virusmapper` to run the laboratory's samples from the author's own cloud
@@ -609,6 +611,34 @@ pipeline still wait on the supervisors.
 which the file is added and this record is amended. For the laboratory's own computing, their
 answers in `LAB_CLOUD.md` section 8. Rule 1 is not expected to change.
 
+**Amended 30 December 2026, later the same day. Directed by the thesis author.** Two parts of
+this record changed on the author's word. Rule 1 did not.
+
+*The licence file is added now.* The author decided not to wait for the answer on the copyright line:
+the code is to be open source at once, and if the supervisors ask for a different line the author
+will talk to them and the file will be corrected. `LICENSE` is the MIT text with two copyright lines.
+The first is the one the thesis source has declared since 2020, kept word for word: "Biotecnologia
+Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín". The second is "Ary
+Rivillas", 2026, for this version. Whether the first line should read differently is still asked
+in `PROPOSAL.md` and `PVDP_REVIEW_QUESTIONS.md`; what changed is that the file no longer waits
+for the answer. `NOTICE` says where each part of the code comes from, repeats the copyright
+notice of the group's copies of PVDP, whose scripts were read only to settle numeric constants,
+and says that the licence covers this source code and not the published article. `CITATION.cff`
+gives the citation and names the article and the pipeline's repository as references. The words
+"not yet granted", the caution picture and the test that failed when a `LICENSE` file appeared
+are removed. *The risk taken, stated plainly:* a copyright line names a holder, and the holder
+named first has not confirmed it. The line repeats the thesis source's own declaration and claims
+nothing new for it, which is why publishing it was judged acceptable.
+
+*Laboratory-owned computing is set aside.* It is no longer part of what is asked of the
+supervisors. The tool is looked at, and used, on a local computer, and a proposal that nobody is
+being asked to decide does not belong in what they are asked to read. `LAB_CLOUD.md` and
+`HOSTED_SERVICE.md` are kept as records in `docs/archive/`, each saying at its top that it is not
+part of the proposal, and the proposal, the README, the roadmap and the project page no longer
+point to them. Rule 1 is still said plainly wherever a reader meets the tool.
+
+Unchanged: nothing taken from PVDP is included, and none will be without its authors' approval.
+
 ---
 
 ## ADR-025 — The rework goes to `master` on its author's decision; a release, the licence and anything from PVDP still wait
@@ -617,9 +647,9 @@ answers in `LAB_CLOUD.md` section 8. Rule 1 is not expected to change.
 
 Until today every document said that nothing reaches `master` without the approval of Pablo
 Gutiérrez and Mauricio Marín. The thesis author has changed that for one part of the work: the
-part he called safe, needing no approval from the professors. Asked how much that was, between
+part the author called safe, needing no approval from the professors. Asked how much that was, between
 all of `dev`, `dev` without the scoring reimplemented from the PVDP paper, and holding `master`,
-he answered all of `dev`.
+the answer was all of `dev`.
 
 **Decided.**
 
@@ -631,7 +661,9 @@ he answered all of `dev`.
    version, that no installer has been published and that no version has been tagged.
 3. **Three things stay with the two supervisors and are on `master` in no form:** a `LICENSE`
    file (ADR-024), anything taken from PVDP, and laboratory-owned computing (`LAB_CLOUD.md`). A
-   release waits with the licence, because an installer is redistribution.
+   release waits with the licence, because an installer is redistribution. *Amended later the
+   same day: the licence file was added and laboratory-owned computing was set aside (the
+   amendment at the end of ADR-024). Of the three, only anything taken from PVDP still waits.*
 4. **The interface redesign is not part of this.** It follows from its own pull request.
 
 *How it was done, and why not through the workflow of ADR-015.* That workflow could not run. Its

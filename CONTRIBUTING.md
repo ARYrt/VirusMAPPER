@@ -9,16 +9,14 @@ follows is checked by the build rather than left to memory.
 Work happens on `dev`; `qa` is where the bundles are built and tried; `master`
 is the release branch, and a promotion to it is a workflow that asks for a
 human approval ([`docs/release-gate.md`](docs/release-gate.md)). `master` has
-held this rework since 30 December 2026, by its author's decision. Three things
-stay out of the repository until the group's two supervisors answer: a licence
-file, anything taken from PVDP, and computing for the laboratory beyond the
-installed tool.
+held this rework since 30 December 2026, by its author's decision. One thing
+stays out of the repository until the group's two supervisors answer: anything
+taken from PVDP.
 
-**No licence has been granted yet.** The project's own code is intended to be
-open source under the MIT licence; the licence file waits on the laboratory
-confirming whose name goes on its copyright line. Until it lands,
-contributions are by arrangement with the author, and nothing here may be
-redistributed.
+**The code is open source under the MIT licence** (the `LICENSE` file). A
+contribution is offered under the same licence. The `NOTICE` file says where
+each part of the code comes from: keep it true when you add something that is
+not your own work, and add nothing whose licence does not allow it.
 
 **The laboratory's sequence data does not leave the laboratory's computers.**
 The installed tool uploads nothing, contacts nothing during a run and needs no

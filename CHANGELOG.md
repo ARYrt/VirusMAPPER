@@ -5,6 +5,51 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### Open source under the MIT licence, and nothing online in the proposal
+
+- **The `LICENSE` file is added, and it is MIT.** Decided by the author on 30
+  December 2026, without waiting for the answer on the copyright line: if the
+  group's supervisors ask for a different line, the file is corrected. It
+  carries two copyright lines. The first is the one the thesis source has
+  declared since 2020, word for word: "Biotecnologia Microbiana Research
+  Group, Universidad Nacional de Colombia - Sede Medellín". The second is
+  "Ary Rivillas", 2026, for this version.
+- **`NOTICE`** says where each part of the code comes from: the thesis and its
+  rework, two earlier tools by the same author, and the method reimplemented
+  from the published PVDP article. It repeats the copyright notice of the
+  group's own copies of the pipeline, whose scripts were read only to settle
+  numeric constants, and it says that no PVDP source file and no PVDP
+  database is included.
+- **`CITATION.cff`**, in Citation File Format 1.2.0, checked against the
+  format's published schema. GitHub's "Cite this repository" reads it. Its
+  references are the 2021 article and the pipeline's repository.
+- **The README ends with one section, "Acknowledgements and references".** It
+  says that this is the code of the author's degree work and its current
+  update, cites the article, links the pipeline's repository as referenced
+  and not used, and says that the MIT licence covers the source code here
+  and does not replace the rights in the published article.
+- **Gone:** the caution picture `images/licence-caution.svg` and its narrow
+  copy, the words "intended MIT, not yet granted" and "do not redistribute"
+  in the README, the proposal, the walkthroughs, `CONTRIBUTING.md` and the
+  project page, and the test that failed when a `LICENSE` file appeared.
+  `virusmapper.LICENCE_STATUS` and `virusmapper.LICENCE_NOTICE` keep their
+  names and now say "Licence: MIT." and "Free to use, change and share. Keep
+  the LICENSE file with every copy."
+- **Every copy carries the licence.** `pyproject.toml` declares
+  `license = "MIT"` and lists `LICENSE` and `NOTICE` as licence files, so a
+  wheel holds both, and the portable bundle copies both beside the program.
+  Building now needs setuptools 77 or later, the first that knows these keys.
+- **Computing for the laboratory is no longer part of the proposal.** The
+  author took it out of what is put to the supervisors. The proposal, the
+  README, the roadmap and the project page no longer point to
+  `LAB_CLOUD.md`; it and `HOSTED_SERVICE.md` are kept as records in
+  `docs/archive/`, each saying at its top that it is not part of the
+  proposal. The rule is unchanged and still stated plainly: the laboratory's
+  sequence data does not leave the laboratory's computers.
+- **What still waits for the supervisors** is one thing: anything taken from
+  PVDP. Their reading of the proposal is still open, and nothing here says
+  they have reviewed or endorsed this version.
+
 ### On `master`
 
 - **`master` holds the rework since 30 December 2026**, by its author's decision
@@ -17,9 +62,10 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   that it waits for the supervisors. They say it was put there by its author,
   that this does not mean the laboratory has reviewed or endorsed it, that no
   installer has been published and no version tagged.
-- **Still waiting for the two supervisors, and on `master` in no form:** a
-  licence file, anything taken from PVDP, and laboratory-owned computing. A
-  release waits with the licence, because installers are redistribution.
+- **Still waiting for the two supervisors, and on `master` in no form:**
+  anything taken from PVDP. When `master` was moved this list also held a
+  licence file and laboratory-owned computing; the section above says what
+  became of both later the same day.
 - **Corrected while doing it.** The changelog said the thesis version was tagged
   `v1.0-thesis`; that tag exists on nobody's copy of GitHub. The gate's
   description said the rulesets were entered; they are files to be entered,
@@ -208,7 +254,9 @@ Decided by the thesis author on 30 December 2026 (ADR-024).
   the university as copyright holder. Whose name the licence file should
   carry is now a question for the supervisors, in `PROPOSAL.md` and
   `PVDP_REVIEW_QUESTIONS.md` §1b, with what each source declares laid out as
-  evidence. Until the file lands no licence is formally granted.
+  evidence. Until the file lands no licence is formally granted. *Superseded
+  on 30 December 2026: the file was added. See "Open source under the MIT
+  licence" above.*
 - The README gains **Licence and provenance**: which parts are the project's
   own, which are reimplemented from the published PVDP paper, and that nothing
   is taken from the pipeline.
@@ -456,7 +504,7 @@ from a bundle because it imported a library the bundle excluded.
   reads on a light page and on a dark one, and its alt text says the same words.
   The words are `virusmapper.LICENCE_STATUS` and `virusmapper.LICENCE_NOTICE`,
   and a test holds the constant, the picture and the alt text together. It goes
-  when the `LICENSE` file arrives.
+  when the `LICENSE` file arrives. *It went on 30 December 2026.*
 - Rewritten for the above: a scope and disclaimer banner at the top, and
   sections for interpreting results, the thesis test database, custom
   databases, and maintenance and contributions.
@@ -657,7 +705,8 @@ from a bundle because it imported a library the bundle excluded.
   project's own code is intended to be MIT; the file waits on the laboratory
   confirming the name on its copyright line. The detection statistics are
   reimplemented from the published paper with citation. See the README's
-  "Licence and provenance" and `PVDP_REVIEW_QUESTIONS.md`.
+  "Licence and provenance" and `PVDP_REVIEW_QUESTIONS.md`. *Superseded on 30
+  December 2026 for the licence file: it was added.*
 - No hosted version for the laboratory. The laboratory's sequence data does
   not leave the laboratory's computers.
 - No language-model or reinforcement-learning feature. See `DECISIONS.md`
