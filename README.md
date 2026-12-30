@@ -44,6 +44,7 @@ mock-up.*
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
 | **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
 | **Hosted page** | **Not built, and not to be switched on without approval.** A page at actuallysmart.dev/virusmapper is proposed in [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md). Nothing goes live there until Pablo and Mauricio have approved it. |
+| **Project page** | [aryrt.github.io/VirusMAPPER](https://aryrt.github.io/VirusMAPPER/) is built from `site/` on this branch. It says at the top that the project is in review, offers no download and runs nothing. |
 | **Desktop window** | Works, and is an optional extra. A redesigned interface is being built separately, so it is not pictured here. |
 | **`master`** | Still holds the thesis version, unchanged. |
 
@@ -468,8 +469,8 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 
 Supporting directories: `packaging/` (the portable bundle and the BLAST+
 vendoring script), `docs/` (the walkthroughs, the option reference and the
-database guide), `testdata/` (generated), `images/` (generated), `scripts/`,
-`tests/`.
+database guide), `site/` (the project page, built by `scripts/build_site.py`),
+`testdata/` (generated), `images/` (generated), `scripts/`, `tests/`.
 
 The program never writes into its own folder. Results go to the operating
 system's data directory by default — `~/.local/share/virusmapper/results`,

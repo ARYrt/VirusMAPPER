@@ -501,3 +501,29 @@ build machine had those libraries elsewhere on its own `PATH` and that is what h
 *What would change it.* Nothing for the second rule. For the first, an index format that is
 portable across BLAST+ builds — and even then there is little to gain, since building one takes
 seconds for a catalogue of this size.
+
+---
+
+## ADR-023 — The project page is public while the project is in review, and says so first
+**2026-12-30. Accepted. Decided by the thesis author.**
+
+The page at `aryrt.github.io/VirusMAPPER` is rebuilt from `site/` on `dev` and published, before
+the supervisors have approved the work.
+
+*Why this does not break the gate.* The gate (ADR-015, ADR-021) is on three things: promotion to
+`master`, a release, and any hosted tool. The page is none of them. The repository is public and
+always has been, so the page publishes nothing that was not already readable; what it adds is one
+place where the proposal can be read, and the thesis author asked for it so the work can be
+reviewed there. The earlier page showed the thesis version's README, which described a tool this
+branch no longer contains.
+
+*What keeps it honest.* The first words on the page are that the project is in review and not
+released. It names the two reviewers. It offers no download and links no release, because none
+exists. It runs nothing and accepts no data. Its statements about what the tool may claim are not
+typed into the page: the build takes them from `virusmapper/core/constraints.py`. Search engines
+are asked not to index it. `tests/test_site.py` checks each of these, and the workflow that
+deploys the page runs those tests first.
+
+*What would change it.* A request from either supervisor to take it down, which is one setting.
+On release: the review notice comes off, the `noindex` line goes, and the download appears — in
+one change, with the tests changed in the same change.

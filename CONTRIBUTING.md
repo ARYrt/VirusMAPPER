@@ -91,6 +91,7 @@ python scripts/make_testdata.py        # the bundled samples and their expected 
 git status --short testdata            # the committed bytes must not have moved by accident
 
 python scripts/make_readme_images.py   # the README's terminal captures, from real runs
+python scripts/build_site.py --out _site   # the project page; open _site/index.html
 ```
 
 `make_testdata.py` is deterministic. If `testdata/` changes, either the
@@ -113,6 +114,10 @@ On every push, on Windows, Linux and macOS:
   figure appears.
 - **`tests/test_tools.py`** — a program that is found but cannot start is
   reported as broken, by `doctor` and by the vendoring script.
+- **`tests/test_site.py`** — the project page says it is in review, offers no
+  download, takes its statements from `constraints.py`, shows commands that
+  parse, and states no performance figure. The page is not deployed if these
+  fail. Its rules are in [`site/README.md`](site/README.md).
 - The walkthrough commands, run for real: `doctor`, `db index`, and the three
   bundled samples.
 - `scripts/make_testdata.py`, compared byte for byte with what is committed.

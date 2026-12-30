@@ -120,6 +120,23 @@ broken the download: the test files and documentation were placed where the
 walkthrough's commands could not find them, and the window could not start
 from a bundle because it imported a library the bundle excluded.
 
+### Project page
+
+- **The GitHub Pages site is rebuilt.** It used to be the thesis version's
+  README rendered by a Jekyll theme from `master` (`_config.yml`). It is now a
+  page in `site/`, built by `scripts/build_site.py` and deployed by
+  `.github/workflows/pages.yml` from `dev`.
+- It says first that the project is **in review and not released**, offers no
+  download and links no release, and takes its statements about what the tool
+  may claim from `core/constraints.py`. Install steps per system link to the
+  three walkthroughs. Search engines are asked not to index it while the
+  project is in review. `tests/test_site.py` holds it to all of that, and the
+  workflow does not deploy a page that fails.
+- `site/media/` is where the interface's teaser and screenshots go; the page
+  shows them as soon as the files exist (`site/README.md`).
+- `_config.yml` is removed from this branch, since nothing renders the README
+  as a site any more. `master` still has it.
+
 ### README
 
 - Rewritten for the above: a scope and disclaimer banner at the top, and

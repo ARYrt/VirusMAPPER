@@ -304,6 +304,15 @@ the dataset's reads or the hits for that reference — have been settled against
    answer and not a detail of the design. If the answer is no, the annex closes
    unbuilt and the installed tool already does everything the lab needs.
 
+**One thing is already public, and you should know it.** The repository has
+always been public on GitHub, this branch included. Its project page,
+<https://aryrt.github.io/VirusMAPPER/>, used to show the thesis version's README
+and now describes this proposal. It says at the top that the project is in
+review and not released, names you both as the reviewers, offers no download,
+and runs nothing. It is there so the work can be read in one place. If you would
+prefer that it stay down until you have decided, it can be switched off in one
+step.
+
 What follows, once approved, is a reference catalogue rebuilt from NCBI with
 its selection query and provenance recorded, to take the place of the thesis
 test database. The installers, the test data and the per-system
