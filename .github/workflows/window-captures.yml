@@ -2,7 +2,7 @@ name: Window captures
 
 # Takes the pictures of the optional window that the README shows, from a real
 # run on each operating system. Nothing is published: the pictures are kept as
-# artifacts of the run and a person puts the chosen ones in site/media/.
+# artifacts of the run and a person puts the chosen ones in docs/images/window/.
 on:
   workflow_dispatch:
   pull_request:

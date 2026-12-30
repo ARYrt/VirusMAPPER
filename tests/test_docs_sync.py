@@ -30,7 +30,7 @@ WALKTHROUGHS = {
 }
 ARGUMENTS = os.path.join(REPO, "docs", "arguments.md")
 README = os.path.join(REPO, "README.md")
-DECISIONS = os.path.join(REPO, "DECISIONS.md")
+DECISIONS = os.path.join(REPO, "docs/project/DECISIONS.md")
 
 
 def read(path):
@@ -212,7 +212,7 @@ class ReadmeTests(DocTestCase):
 
         first = self.text.split("\n# In detail", 1)[0]
         for needle in ("### Windows", "### Linux", "### macOS", "### Your first result",
-                       "demo_positive", "site/media/first-run.gif", "sh start.sh",
+                       "demo_positive", "docs/images/window/first-run.gif", "sh start.sh",
                        "**Start VirusMAPPER**"):
             self.assertMentions(first, needle, "the first part of the README")
         self.assertOmits(first, "--r1", "the first part of the README")
@@ -248,7 +248,8 @@ class ReadmeTests(DocTestCase):
         self.assertTrue(re.search(r"(?m)^## Maintenance and contributions", self.text),
                         "the README has no Maintenance and contributions section")
         for link in ("docs/walkthrough-windows.md", "docs/walkthrough-linux.md",
-                     "docs/walkthrough-macos.md", "DECISIONS.md", "CONTRIBUTING.md"):
+                     "docs/walkthrough-macos.md", "docs/project/DECISIONS.md",
+                     "docs/project/CONTRIBUTING.md"):
             self.assertMentions(self.text, link, "the README")
 
     def test_the_status_names_the_gate_and_the_data_rule(self):
@@ -287,8 +288,9 @@ class ReadmeTests(DocTestCase):
             "thesis version untouched on `master`", "In review, not released",
             "in review and not released", "`master` still",
         )
-        for name in ("README.md", "PROPOSAL.md", "CONTRIBUTING.md", "CHANGELOG.md",
-                     "docs/release-gate.md", "site/index.html", "site/README.md"):
+        for name in ("README.md", "docs/project/PROPOSAL.md", "docs/project/CONTRIBUTING.md",
+                     "docs/project/CHANGELOG.md", "docs/project/release-gate.md",
+                     "site/index.html", "site/README.md"):
             flat = " ".join(read(os.path.join(REPO, name)).split())
             for needle in stale:
                 self.assertOmits(flat, needle, name)
@@ -344,7 +346,7 @@ class ReadmeImageTests(DocTestCase):
         cls.images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", cls.readme)
 
     def lines(self, name):
-        return self.maker.text_of(read(os.path.join(REPO, "images", name)))
+        return self.maker.text_of(read(os.path.join(REPO, "docs", "images", name)))
 
     def test_the_readme_has_pictures_and_each_one_exists(self):
         self.assertGreaterEqual(len(self.images), 3)
@@ -354,18 +356,18 @@ class ReadmeImageTests(DocTestCase):
 
     def test_no_thesis_era_picture_is_shown_as_the_current_tool(self):
         for name in ("VirusMAPPER.gif", "flow_chart2.png"):
-            self.assertFalse(os.path.exists(os.path.join(REPO, "images", name)),
-                             "images/%s shows the thesis version" % name)
-            self.assertNotIn("](images/%s" % name, self.readme)
-            self.assertNotIn("](/images/%s" % name, self.readme)
+            for folder in ("images", os.path.join("docs", "images")):
+                self.assertFalse(os.path.exists(os.path.join(REPO, folder, name)),
+                                 "%s/%s shows the thesis version" % (folder, name))
+            self.assertNotIn("images/%s)" % name, self.readme)
 
     def test_every_picture_comes_from_a_script(self):
         # Terminal pictures are text and are read below. Pictures of the window
         # are photographs of a run: scripts/capture_window.py takes them on each
         # system. The project page shows the same files.
         for image in self.images:
-            self.assertTrue(image.startswith(("images/", "site/media/")), image)
-            if image.startswith("site/media/"):
+            self.assertTrue(image.startswith("docs/images/"), image)
+            if image.startswith("docs/images/window/"):
                 self.assertTrue(image.endswith((".png", ".gif")), image)
                 self.assertLess(os.path.getsize(os.path.join(REPO, image)), 5_000_000, image)
             else:
@@ -416,14 +418,15 @@ class DecisionRecordTests(DocTestCase):
     def test_the_guardrails_have_a_decision_record(self):
         flat = " ".join(read(DECISIONS).split())
         for needle in ("screening and triage", "thesis test database", "co-maintenance"):
-            self.assertMentions(flat.lower(), needle, "DECISIONS.md")
+            self.assertMentions(flat.lower(), needle, "docs/project/DECISIONS.md")
 
     def test_sequence_data_stays_in_the_laboratory_in_every_document(self):
         """The rule is written where each reader will meet it, and says the same thing."""
 
         # The rule is about the laboratory's data, and is worded that way everywhere.
         rule = "aboratory's sequence data does not leave the laboratory's computers"
-        for name in ("README.md", "PROPOSAL.md", "ROADMAP.md", "CONTRIBUTING.md", "DECISIONS.md",
+        for name in ("README.md", "docs/project/PROPOSAL.md", "docs/project/ROADMAP.md",
+                     "docs/project/CONTRIBUTING.md", "docs/project/DECISIONS.md",
                      "docs/archive/LAB_CLOUD.md", "docs/archive/HOSTED_SERVICE.md"):
             flat = " ".join(read(os.path.join(REPO, name)).split())
             self.assertMentions(flat, rule, name)
@@ -437,7 +440,8 @@ class DecisionRecordTests(DocTestCase):
             self.assertMentions(notice, needle, "HOSTED_SERVICE.md")
         # The address and the trial on a personal account are named only where
         # the record says they were dropped.
-        for name in ("README.md", "PROPOSAL.md", "ROADMAP.md", "CONTRIBUTING.md",
+        for name in ("README.md", "docs/project/PROPOSAL.md", "docs/project/ROADMAP.md",
+                     "docs/project/CONTRIBUTING.md",
                      "docs/archive/LAB_CLOUD.md", "docs/archive/HOSTED_SERVICE.md"):
             text = read(os.path.join(REPO, name))
             self.assertOmits(text, "actuallysmart", name)
@@ -473,16 +477,17 @@ class DecisionRecordTests(DocTestCase):
         for name in ("LAB_CLOUD.md", "HOSTED_SERVICE.md"):
             self.assertFalse(os.path.exists(os.path.join(REPO, name)),
                              "%s is back at the top level" % name)
-        for name in ("README.md", "PROPOSAL.md", "ROADMAP.md",
-                     "CONTRIBUTING.md", "site/index.html", "docs/walkthrough-windows.md",
+        for name in ("README.md", "docs/project/PROPOSAL.md",
+                     "docs/project/ROADMAP.md", "docs/project/CONTRIBUTING.md",
+                     "site/index.html", "docs/walkthrough-windows.md",
                      "docs/walkthrough-linux.md", "docs/walkthrough-macos.md"):
             text = read(os.path.join(REPO, name))
             for needle in ("LAB_CLOUD", "HOSTED_SERVICE", "aboratory-owned computing"):
                 self.assertOmits(text, needle, name)
-        proposal = " ".join(read(os.path.join(REPO, "PROPOSAL.md")).split())
+        proposal = " ".join(read(os.path.join(REPO, "docs/project/PROPOSAL.md")).split())
         for needle in ("cloud", "computing of its own", "heavy jobs"):
-            self.assertOmits(proposal.lower(), needle, "PROPOSAL.md")
-        self.assertMentions(proposal, "**Nothing online.**", "PROPOSAL.md")
+            self.assertOmits(proposal.lower(), needle, "docs/project/PROPOSAL.md")
+        self.assertMentions(proposal, "**Nothing online.**", "docs/project/PROPOSAL.md")
         decisions = " ".join(read(DECISIONS).split())
         record = decisions.split("## ADR-024", 1)[1].split("## ADR-025", 1)[0]
         for needle in ("Laboratory-owned computing is set aside", "docs/archive/",
@@ -490,11 +495,11 @@ class DecisionRecordTests(DocTestCase):
             self.assertMentions(record, needle, "the amendment to ADR-024")
 
     def test_contributing_states_the_co_maintenance_rule(self):
-        text = read(os.path.join(REPO, "CONTRIBUTING.md"))
+        text = read(os.path.join(REPO, "docs/project/CONTRIBUTING.md"))
         for needle in ("co-maintained", "docs/walkthrough-windows.md", "docs/walkthrough-linux.md",
-                       "docs/walkthrough-macos.md", "DECISIONS.md", "python -m pytest",
+                       "docs/walkthrough-macos.md", "docs/project/DECISIONS.md", "python -m pytest",
                        "virusmapper/core/constraints.py"):
-            self.assertMentions(text, needle, "CONTRIBUTING.md")
+            self.assertMentions(text, needle, "docs/project/CONTRIBUTING.md")
 
 
 class ReportAndSpeedDocumentTests(DocTestCase):
@@ -511,19 +516,19 @@ class ReportAndSpeedDocumentTests(DocTestCase):
     def test_the_stage_diagram_names_the_stages_the_program_names(self):
         from virusmapper.core import stages
 
-        svg = read(os.path.join(REPO, "images", "pipeline-stages.svg"))
+        svg = read(os.path.join(REPO, "docs", "images", "pipeline-stages.svg"))
         for _key, title, optional, _what, _reads, _writes in stages.STAGES:
             self.assertMentions(svg, ">%s<" % title, "the stage diagram")
             if optional:
                 self.assertMentions(svg, "optional", "the stage diagram")
-        self.assertMentions(read(README), "images/pipeline-stages.svg", "README")
+        self.assertMentions(read(README), "docs/images/pipeline-stages.svg", "README")
         self.assertMentions(svg, "No graphics card is used", "the stage diagram")
 
     def test_the_stage_diagram_is_what_the_script_draws(self):
         sys.path.insert(0, os.path.join(REPO, "scripts"))
         import make_readme_images
 
-        self.assertEqual(read(os.path.join(REPO, "images", "pipeline-stages.svg")),
+        self.assertEqual(read(os.path.join(REPO, "docs", "images", "pipeline-stages.svg")),
                          make_readme_images.stage_diagram())
 
     def test_the_stress_guide_gives_the_plain_answer_about_the_graphics_card(self):
@@ -568,7 +573,7 @@ class NoUnverifiedClaimTests(unittest.TestCase):
 
     def test_no_document_states_a_performance_figure(self):
         documents = glob.glob(os.path.join(REPO, "*.md")) + glob.glob(
-            os.path.join(REPO, "docs", "*.md"))
+            os.path.join(REPO, "docs", "**", "*.md"), recursive=True)
         self.assertGreater(len(documents), 10)
         for path in sorted(documents):
             for term, excerpt in claims_in(read(path)):

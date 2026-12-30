@@ -5,7 +5,7 @@ genomes inline, no version, no checksum and no topology, and returned ``None``
 for any accession the BLAST index knew about but the table did not -- which
 crashed the assembly step with a ``TypeError``.
 
-Two formats are read: the JSON catalogue of DATA_CONTRACT.md section 1, and the
+Two formats are read: the JSON catalogue of docs/project/DATA_CONTRACT.md section 1, and the
 legacy TSV, so existing installations keep working. A legacy table is loaded as
 linear topology with no ICTV pin, and says so.
 """

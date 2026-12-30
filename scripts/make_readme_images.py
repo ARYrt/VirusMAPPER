@@ -32,7 +32,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMAGES = os.path.join(ROOT, "images")
+IMAGES = os.path.join(ROOT, "docs", "images")
 
 COLUMNS = 116
 FONT_SIZE = 14

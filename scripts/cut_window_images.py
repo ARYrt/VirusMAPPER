@@ -6,7 +6,7 @@
 CAPTURES holds the folders Windows, Linux and macOS written by
 ``scripts/capture_window.py``, and ``crop.json`` with the window's edges in
 each. Writes ``interface-<system>.png`` and ``interface-running.gif`` and
-``first-run.gif`` in ``site/media/``. Pixels are cropped, never redrawn. Needs Pillow.
+``first-run.gif`` in ``docs/images/window/``. Pixels are cropped, never redrawn. Needs Pillow.
 """
 
 import json
@@ -16,7 +16,7 @@ import sys
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MEDIA = os.path.join(ROOT, "site", "media")
+MEDIA = os.path.join(ROOT, "docs", "images", "window")
 
 
 def load(captures, system):

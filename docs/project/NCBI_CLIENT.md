@@ -8,7 +8,7 @@ Today the application never contacts NCBI at all: the database arrives as a manu
 download, last refreshed June 2020. The only NCBI code in the repository is
 `scripts/make_pvy_pvx_demo.py`, and it violates E-utilities etiquette on every count — no
 `api_key`, no `tool`, no `email`, no throttle, no retry, no cache, no checksum, and a bare
-`urllib.request.urlopen` that dies on the first 429 (`AUDIT_REPORT.md` §3.2).
+`urllib.request.urlopen` that dies on the first 429 (`docs/project/AUDIT_REPORT.md` §3.2).
 
 ## 1. Etiquette the client enforces
 
@@ -24,12 +24,12 @@ Per NCBI's current published guidance:
 | Backoff | Exponential with full jitter, honouring `Retry-After`, on 429/500/502/503/504 and on the `{"error":"API rate limit exceeded"}` body NCBI returns with a 200. Five attempts, then fail with the accession list that did not complete |
 
 On backoff specifically: **NCBI publishes no required algorithm.** Exponential-with-jitter is an
-engineering choice, and it is recorded as such in `DECISIONS.md` rather than attributed to NCBI.
+engineering choice, and it is recorded as such in `docs/project/DECISIONS.md` rather than attributed to NCBI.
 
 ## 2. Cache
 
 A content-addressed cache under the OS data directory, never under the install directory
-(`AUDIT_REPORT.md` §3.3 — the install directory is read-only in every packaged build).
+(`docs/project/AUDIT_REPORT.md` §3.3 — the install directory is read-only in every packaged build).
 
 - Key: `sha256(service + endpoint + sorted query parameters, excluding api_key)`.
 - Each entry stores the response body, its `sha256`, the request parameters, the fetch time and

@@ -51,7 +51,7 @@ which had not left the development branch, and all of it is an addition.
 
 Replaces `Databases/database_viral.tsv`, whose 13 unnamed columns carry full genomes inline, no
 version, no checksum, no topology and no way to tell a demo slice from a real reference
-(`AUDIT_REPORT.md` §3.1). Sequences move to a FASTA next to the catalogue; the catalogue carries
+(`docs/project/AUDIT_REPORT.md` §3.1). Sequences move to a FASTA next to the catalogue; the catalogue carries
 metadata only.
 
 ```jsonc
@@ -202,7 +202,7 @@ artefact in VirusMAPPER's history from which a result can be recomputed.
 }
 ```
 
-Changes this forces, all from `AUDIT_REPORT.md` §3.1: the CIGAR is retained and the pileup is
+Changes this forces, all from `docs/project/AUDIT_REPORT.md` §3.1: the CIGAR is retained and the pileup is
 built from it; the FLAG is kept as an integer and tested bitwise instead of compared to the string
 `"256"`; per-base quality is available, so the mean-Phred-over-30 cut is no longer the only filter;
 and no per-read `blastn` subprocess is needed to recover the alignment, because the alignment is

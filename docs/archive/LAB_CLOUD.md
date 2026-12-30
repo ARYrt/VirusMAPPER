@@ -5,7 +5,7 @@
 > group's two supervisors: the tool is installed and run on the laboratory's
 > own computers and needs none of this. **Nothing in it was ever built.** It is
 > kept as a record of an idea, with ADR-024 in
-> [`DECISIONS.md`](../../DECISIONS.md). Read the text below as it stood when it
+> [`docs/project/DECISIONS.md`](../project/DECISIONS.md). Read the text below as it stood when it
 > was an annex for Pablo Gutiérrez and Mauricio Marín.
 >
 > It had itself replaced an earlier annex, also withdrawn, which proposed

@@ -19,7 +19,7 @@ on:
     branches: [dev]
     paths:
       - "site/**"
-      - "images/**"
+      - "docs/images/**"
       - "scripts/build_site.py"
       - "tests/test_site.py"
       - "virusmapper/__init__.py"

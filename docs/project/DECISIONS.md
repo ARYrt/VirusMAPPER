@@ -232,7 +232,7 @@ technical one, and macOS is where it would buy the most.
 GenBank flat files that are already on disk — what NCBI's "Send to: File, GenBank" button produces
 — and needs no network access and no API key. A database build that requires a live API fails on
 the day the internet is down, which on a lab machine is the day it is needed. Fetching stays a
-separate, optional step with its own throttle and cache (`NCBI_CLIENT.md`).
+separate, optional step with its own throttle and cache (`docs/project/NCBI_CLIENT.md`).
 
 This folds in `ARYrt/Genbank-Info-Extractor`, which is where the repository's
 `Databases/database_viral.tsv` came from: its output columns are exactly `catalogue.LEGACY_COLUMNS`,
@@ -324,7 +324,7 @@ Rejected: requiring a pull request into `master`, the usual way to protect a bra
 request always writes a new commit, so `master` would never be the commit that was tested, which
 is the property the fast-forward exists to keep. Rejected: letting the administrator role bypass,
 which is one click and would leave the maintainer's own mistaken push as open as it is today.
-`docs/release-gate.md` has the values, the one-time setup and every refusal.
+`docs/project/release-gate.md` has the values, the one-time setup and every refusal.
 
 ---
 
@@ -344,7 +344,7 @@ floor, which is 10 rather than 1 because one collapsed read is not evidence and 
 single reads being reported as detections.
 
 The consequence for how this is described: a VirusMAPPER result **does not reproduce** a PVDP
-result, and the two tools can call the same sample differently. That is stated in `DATA_CONTRACT.md`
+result, and the two tools can call the same sample differently. That is stated in `docs/project/DATA_CONTRACT.md`
 §4.2.1, so that nobody reads the two as interchangeable.
 
 *What would change it.* The principal author preferring a different description, or preferring that
@@ -470,7 +470,7 @@ defects in the audit got there in the first place.
 So a change that alters behaviour carries, in the same change, its tests, the three walkthroughs
 when anything a user types or sees has moved, and a decision record when a decision was taken. A
 large edit to one file that arrives without tests is not accepted, whoever wrote it.
-`CONTRIBUTING.md` states the rules.
+`docs/project/CONTRIBUTING.md` states the rules.
 
 *How it is held.* Not by review alone. `tests/test_docs_sync.py` parses every command in the three
 walkthroughs against the real command line, checks the result table they show against what the tool
@@ -496,7 +496,7 @@ inside it.
 supervisors. This record makes the consequence explicit: until they answer, there is nothing to
 deploy, and the proposal may be closed unbuilt. A page under the author's own domain that accepted
 a laboratory's reads would be the group's name attached to a service the group had not agreed to.
-`PROPOSAL.md` puts it to them as a decision they are being asked to make.
+`docs/project/PROPOSAL.md` puts it to them as a decision they are being asked to make.
 
 Approval of the installed tool is not approval of the hosted page. They are asked separately.
 
@@ -597,7 +597,7 @@ on its copyright line. The thesis source gives `__author__ = "Ary Rivillas"` and
 Medellín"`; PVDP's `LICENSE.txt`, in the group's own copies, names the Universidad Nacional de
 Colombia sede Medellín and the Universidad CES. Whether the copyright in the thesis code sits with
 the author, the university, or both is a question the author cannot settle alone, and a wrong name
-on a licence is worse than a short wait. It is put to the supervisors in `PROPOSAL.md`. Until the
+on a licence is worse than a short wait. It is put to the supervisors in `docs/project/PROPOSAL.md`. Until the
 file lands no licence is formally granted.
 
 Unchanged: nothing taken from PVDP is included, and none will be without its authors' approval
@@ -618,7 +618,7 @@ author will talk to them and the file will be corrected. `LICENSE` is the MIT te
 copyright lines. The first is the one the thesis source has declared since 2020, kept word for word:
 "Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín". The
 second is "Ary Rivillas", 2026, for this version. Whether the first line should read differently is
-still asked in `PROPOSAL.md`; what changed is that the file no longer waits for the answer. `NOTICE`
+still asked in `docs/project/PROPOSAL.md`; what changed is that the file no longer waits for the answer. `NOTICE`
 says where each part of the code comes from, repeats the copyright notice of the group's copies of
 PVDP, whose scripts were read only to settle numeric constants, and says that the licence covers
 this source code and not the published article. `CITATION.cff` gives the citation and names the
@@ -641,7 +641,7 @@ Unchanged: nothing taken from PVDP is included, and none will be without its aut
 
 ## ADR-025 — The rework goes to `master` on its author's decision; a release, the licence and anything from PVDP still wait
 **2026-12-30. Accepted. Directed by the thesis author. Amends ADR-015, and the gate stated in
-`PROPOSAL.md` and in every status line until today.**
+`docs/project/PROPOSAL.md` and in every status line until today.**
 
 Until today every document said that nothing reaches `master` without the approval of Pablo
 Gutiérrez and Mauricio Marín. The thesis author has changed that for one part of the work: the
@@ -669,7 +669,7 @@ the answer was all of `dev`.
 been entered; the author had put that work off to later the same day, and the promotion was not
 held for it. So the same path was walked by hand: `dev` to `qa` to `master`, fast-forward only, with all six CI jobs green on
 the exact commit before `master` moved. What the hand-made promotion lacks is the workflow's own
-record of who approved; this record and `docs/release-gate.md` stand in for it. The workflow
+record of who approved; this record and `docs/project/release-gate.md` stand in for it. The workflow
 remains the route for every later promotion.
 
 *Earlier the same day.* A pull request had merged `dev` into `master` before any of this was
@@ -685,7 +685,7 @@ version" would have been false on the page that says it. `tests/test_docs_sync.p
 
 *Rejected.* Promoting `dev` without the scoring: the scoring is reimplemented from a published
 paper and is not PVDP's source, and without it the tool has no floor on the shape of the read
-distribution; it was offered and not chosen. Rewriting `AUDIT_REPORT.md`: it is a dated audit of
+distribution; it was offered and not chosen. Rewriting `docs/project/AUDIT_REPORT.md`: it is a dated audit of
 the thesis version and carries a note instead.
 
 *What would change it.* The supervisors' answers. A licence makes a release possible; an
@@ -780,7 +780,7 @@ The answer and the change that came out of measuring it were decided here.**
 1. **There is no graphics card option, and the tool says why.** The search is BLAST+, which runs
    on the processor only. Offering a switch that did nothing would be a false promise; swapping
    the search for a program that does use a graphics card would change what the tool finds and
-   would undo the calibration this tool takes from the PVDP paper (`DATA_CONTRACT.md` §4.3). The
+   would undo the calibration this tool takes from the PVDP paper (`docs/project/DATA_CONTRACT.md` §4.3). The
    manifest records
    `gpu_used: false`, and the PDF report, the stage diagram and `docs/stress-test.md` say it in
    words.
@@ -921,3 +921,69 @@ want none of it.
 
 *What would change it.* A signed macOS app with a budget for a developer account, or a need for the
 window to be used from another computer, which this server refuses by design.
+
+---
+
+## ADR-031 — A long report is shown by name group, and every reference stays in the tables
+**2026-12-30. Accepted.**
+
+A run that reports more than 20 references (`groups.SUMMARY_ABOVE`) is shown by name group in its
+PDF, in the consolidated PDF and in the text report: one row for each group, at most 40 rows
+(`groups.GROUP_LIMIT`), with the group's leading reference. The summary TSV, the results JSON and
+the consolidated TSV keep one row for every reference. `report RUN --full` and
+`report RUN --pdf --full` show every row.
+
+*Why.* A run against a catalogue of 36,521 references gave a PDF of 56 pages whose chart could not
+be read. The cause is the counting and not the report: a read is counted for every reference it
+aligns to, up to 50 of them (`blast.MAX_TARGET_SEQS`), so a catalogue with many records of one
+virus reports many of them for the same reads. Counting each read once, for its best reference, is
+the real answer. It is item 5 of `docs/project/ROADMAP.md` and it is not done. Name groups change
+what is shown and nothing that is computed.
+
+*How a group is made.* From the names in the catalogue: the name up to the word virus, viroid or
+phage and the one letter or number after it; the ICTV species when the record has one. The leading
+reference of a group is the one with the strongest call, then the most reads, then breadth, then
+identity.
+
+*What it must not say.* A name group is not a species assignment, and the tool does not decide
+which record of a group is in the sample. Both sentences are printed with every grouped report
+(`groups.RULE`, `groups.WHY_MANY`).
+
+*What is not known.* The limits 20 and 40 were chosen while building it and were tried on a made-up
+catalogue only, never on a real one of that size.
+
+*What would change it.* Best-hit assignment of reads, after which most long lists become short.
+
+---
+
+## ADR-032 — The top of the repository is what a user sees, and the download leaves out the rest
+**2026-12-30. Accepted.**
+
+The top of the repository holds the README, the licence and its notice, the two start files,
+`pyproject.toml`, `CITATION.cff` and the folders. The project's documents are in `docs/project/`,
+the pictures in `docs/images/`, documents that were set aside in `docs/archive/`, and the thesis
+version's demonstration files in `tests/thesis_demo/`. `.gitattributes` marks `.github/`, `tests/`,
+`scripts/`, `benchmarks/`, `site/`, the two git settings files and `CITATION.cff` as
+`export-ignore`, so GitHub's "Download ZIP" holds ten names.
+
+*Why.* The README's first part tells a person to download the ZIP, extract it and double-click a
+start file. The thesis author did that and found a folder of more than thirty names, most of them for
+developers, and asked for it to be put in order for people who do not program.
+
+*Why not only a release bundle.* `packaging/` builds one, and it is the proper download. No release
+is published yet, so the ZIP of a branch is what people get today.
+
+*The single file `VirusMAPPER.py` is removed from the top.* It only opened the window, which the
+start files and `python -m virusmapper gui` do. The thesis version of that file stays unchanged on
+the branch `thesis-v1.0`, as the baseline.
+
+*What guards it.* `tests/test_layout.py` lists the names allowed at the top and the names in the
+download, checks that the download holds the whole program and what the start files need, and
+follows every link between the documents to a file.
+
+*What it costs.* The web address of each moved document changed, so a link from outside to the old
+one no longer works. A person who downloads the ZIP cannot run the tests;
+`docs/project/CONTRIBUTING.md` says to use `git clone`. `git log --follow` is needed to read a
+moved file's history.
+
+*What would change it.* A published release whose bundles become what the README offers first.

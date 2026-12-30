@@ -35,8 +35,9 @@ ARTICLE_AUTHORS = ("Gutiérrez", "Rivillas", "Tejada", "Giraldo", "Restrepo", "O
 
 #: Pages a reader meets. The change log and the decision records are history
 #: and keep the words they had on the day.
-READER_PAGES = ("README.md", "PROPOSAL.md", "CONTRIBUTING.md",
-                "ROADMAP.md", "NOTICE", "docs/walkthrough-windows.md",
+READER_PAGES = ("README.md", "docs/project/PROPOSAL.md",
+                "docs/project/CONTRIBUTING.md",
+                "docs/project/ROADMAP.md", "NOTICE", "docs/walkthrough-windows.md",
                 "docs/walkthrough-linux.md", "docs/walkthrough-macos.md", "site/index.html",
                 "site/README.md")
 
@@ -251,7 +252,7 @@ class NoStaleWordingTests(Case):
     def test_the_question_about_the_copyright_line_is_still_put_to_the_supervisors(self):
         """The file was added before they answered, and the pages must not hide that."""
 
-        asked = (("PROPOSAL.md", "or with both"),)
+        asked = (("docs/project/PROPOSAL.md", "or with both"),)
         for name, both in asked:
             text = flat(os.path.join(REPO, name))
             for needle in ("copyright line", '__author__ = "Ary Rivillas"', both,

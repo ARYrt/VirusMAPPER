@@ -182,7 +182,7 @@ class Thresholds:
 
 def build_record(reference, pileup, consensus_sequence, ties, identities, evalues,
                  total_reads, thresholds, flags=None):
-    """The per-virus evidence record of DATA_CONTRACT.md section 4.
+    """The per-virus evidence record of docs/project/DATA_CONTRACT.md section 4.
 
     A reference with any retained hit is always reported; the thresholds decide
     its ``call``, never whether it is visible.

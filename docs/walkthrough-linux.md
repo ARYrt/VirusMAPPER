@@ -404,6 +404,6 @@ every output is chosen so that it cannot be mistaken for one.
 - **An empty table is not a clean bill of health.** A virus that is not in the
   catalogue cannot be reported.
 
-The derivation of the score is in `DATA_CONTRACT.md` section 4.2. The limits
+The derivation of the score is in `docs/project/DATA_CONTRACT.md` section 4.2. The limits
 above are written once, in `virusmapper/core/constraints.py`, and every output
 takes its wording from there.

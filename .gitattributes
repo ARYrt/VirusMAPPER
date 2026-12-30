@@ -1,3 +1,16 @@
 # The Windows start file must keep Windows line ends in a downloaded ZIP.
 *.bat text eol=crlf
 *.sh text eol=lf
+
+# What "Download ZIP" on GitHub leaves out. Somebody who downloads the folder to
+# use the program sees the two start files, the README, the licence and four
+# folders. Nothing is removed from the repository: `git clone` gets all of it.
+# tests/test_layout.py holds the list of what the download contains.
+/.github export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/benchmarks export-ignore
+/scripts export-ignore
+/site export-ignore
+/tests export-ignore
+/CITATION.cff export-ignore

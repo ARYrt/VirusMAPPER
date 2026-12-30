@@ -299,19 +299,21 @@ class ThemeTests(BuiltSite):
 
 
 class SlotTests(unittest.TestCase):
-    """The interface's pictures are dropped into site/media and appear."""
+    """The pictures of the window are put in docs/images/window and appear."""
 
     def build_with(self, *media):
         work = tempfile.mkdtemp(prefix="virusmapper-site-")
         self.addCleanup(shutil.rmtree, work, ignore_errors=True)
         site = os.path.join(work, "site")
         # Without the real pictures, so that each test chooses which exist.
-        shutil.copytree(build_site.SITE, site, ignore=shutil.ignore_patterns("*.png", "*.gif"))
+        shutil.copytree(build_site.SITE, site)
+        pictures = os.path.join(work, "window")
+        os.makedirs(pictures)
         for name in media:
-            with open(os.path.join(site, "media", name), "wb") as handle:
+            with open(os.path.join(pictures, name), "wb") as handle:
                 handle.write(b"GIF89a")
         out = os.path.join(work, "out")
-        build_site.build(out, site=site)
+        build_site.build(out, site=site, media=pictures)
         with open(os.path.join(out, "index.html"), encoding="utf-8") as handle:
             return out, handle.read()
 

@@ -2,7 +2,7 @@
 
 **Find out which known plant viruses the reads from your sequencer match. On your own computer, offline.**
 
-![The command line reporting two matching references in one bundled sample and a weak, distant match in another, then the same engine in the window on Windows, Linux and macOS: a run being started, the laboratory animation, a weak result with its identity and flags, and the databases](site/media/teaser.gif)
+![The command line reporting two matching references in one bundled sample and a weak, distant match in another, then the same engine in the window on Windows, Linux and macOS: a run being started, the laboratory animation, a weak result with its identity and flags, and the databases](docs/images/window/teaser.gif)
 
 > **Screening, not a diagnostic.** VirusMAPPER says that reads match a
 > reference. It does not say that a plant is infected. Confirm every result with
@@ -52,13 +52,13 @@ from NCBI. After that it works without internet.
 
 | Windows | Linux | macOS |
 | --- | --- | --- |
-| ![A result in the window on Windows](site/media/interface-windows.png) | ![A result in the window on Linux](site/media/interface-linux.png) | ![A result in the window on macOS](site/media/interface-macos.png) |
+| ![A result in the window on Windows](docs/images/window/interface-windows.png) | ![A result in the window on Linux](docs/images/window/interface-linux.png) | ![A result in the window on macOS](docs/images/window/interface-macos.png) |
 
 A small black window opens too. Leave it open while you work.
 
 ### Your first result
 
-![Choosing the bundled sample, pulling the rocket up to start, and the result: two references matched](site/media/first-run.gif)
+![Choosing the bundled sample, pulling the rocket up to start, and the result: two references matched](docs/images/window/first-run.gif)
 
 1. Beside **Try it with**, press **demo_positive**. It is a made-up sample that
    comes with the program.
@@ -100,6 +100,25 @@ send it. No account is needed. Without a mail program, press **Copy** and paste
 it in a message. The program sends nothing itself, and it leaves file names and
 folders out. From the command line, `virusmapper bug` prints the same report.
 
+### What is in the folder
+
+After you extract the download you see ten things. You only ever need the
+first one for your system.
+
+| You see | What it is |
+| --- | --- |
+| **Start VirusMAPPER** | Opens the program on Windows. Double-click it. |
+| **start.sh** | Opens the program on Linux and macOS. |
+| **README** | This page. |
+| **docs** | Guides, one step at a time, for each system; every option; how to build your own database. [`docs/README.md`](docs/README.md) lists them. |
+| **testdata** | The made-up samples and the small catalogue that come with the program. |
+| **virusmapper**, **packaging**, **pyproject.toml** | The program itself. Nothing in them needs opening. |
+| **LICENSE**, **NOTICE** | The MIT licence, and where each part of the code comes from. Keep them with every copy you pass on. |
+
+The download leaves out what only somebody who changes the code needs: the
+tests, the scripts that draw the pictures and the project page. `git clone`
+gets all of it; see [Contributing](docs/project/CONTRIBUTING.md).
+
 # In detail
 
 Everything below is reference: what the tool claims and does not, the command
@@ -130,7 +149,7 @@ in the database.
 - `confidence` is a **read-distribution score**, not a probability of
   infection. See [Interpreting results](#interpreting-results).
 
-![A run on the bundled positive sample, captured from the terminal](images/terminal-run-positive.svg)
+![A run on the bundled positive sample, captured from the terminal](docs/images/terminal-run-positive.svg)
 
 *A real run on the bundled `demo_positive` sample. The terminal pictures are
 regenerated from actual runs by `scripts/make_readme_images.py`. The pictures of
@@ -149,7 +168,7 @@ with simulated reads.*
 | | |
 | --- | --- |
 | **On `master`** | Since 30 December 2026, by its author's decision, as the part of the work that is the author's own code. That did not wait for the review in the next row, and **it does not mean the laboratory has reviewed or endorsed this version.** The thesis version is kept unchanged at commit `206cb4d`, on the branch [`thesis-v1.0`](https://github.com/ARYrt/VirusMAPPER/tree/thesis-v1.0). |
-| **Review** | By Pablo Gutiérrez and Mauricio Marín, still open. [`PROPOSAL.md`](PROPOSAL.md) is the document to read. One thing waits for their answer and is in the repository in no form: any source file or database of the PVDP pipeline. |
+| **Review** | By Pablo Gutiérrez and Mauricio Marín, still open. [`docs/project/PROPOSAL.md`](docs/project/PROPOSAL.md) is the document to read. One thing waits for their answer and is in the repository in no form: any source file or database of the PVDP pipeline. |
 | **Release** | **None.** No installer has been published for download and no version has been tagged. |
 | **Licence** | **MIT.** The [`LICENSE`](LICENSE) file was added on 30 December 2026, on the author's decision. Its copyright lines repeat what the thesis version's source has declared since 2020 and add the author for this version. Whether the lines should read differently is asked of the group's supervisors; if they should, the file will be corrected. No PVDP source file or database is included. See [Licence and provenance](#licence-and-provenance) and [`NOTICE`](NOTICE). |
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
@@ -159,13 +178,13 @@ with simulated reads.*
 | **Desktop window** | Works, and is an optional extra over the same engine. [What it looks like](#the-optional-window). |
 
 Honest summary of where the value is, and where it is overstated, plus what is
-worth adding next: [`ROADMAP.md`](ROADMAP.md).
+worth adding next: [`docs/project/ROADMAP.md`](docs/project/ROADMAP.md).
 
 ## What changed from the thesis version
 
 The thesis version was a single 1,640-line file with a Tkinter window, no tests,
 no CI and no command line, distributed as a Google Drive zip. A
-[Phase 1 audit](AUDIT_REPORT.md) found several defects that changed reported
+[Phase 1 audit](docs/project/AUDIT_REPORT.md) found several defects that changed reported
 results. All are fixed, each with a test that names it. The ones that mattered
 most:
 
@@ -188,7 +207,7 @@ reconstruct at 95.00–95.01% with zero tie positions. That run is what exposed 
 defect in the *new* code, where a minus-strand BLAST hit was being painted as its
 own complement.
 
-Full list: [`CHANGELOG.md`](CHANGELOG.md).
+Full list: [`docs/project/CHANGELOG.md`](docs/project/CHANGELOG.md).
 
 ## Install
 
@@ -262,7 +281,7 @@ Then check the installation:
 virusmapper doctor
 ```
 
-![virusmapper doctor, then indexing the demo catalogue](images/terminal-doctor.svg)
+![virusmapper doctor, then indexing the demo catalogue](docs/images/terminal-doctor.svg)
 
 `doctor` does not just look for the programs. It **starts** each one, then
 indexes a small sequence and searches it, so `[ok  ]` means the pair worked on
@@ -300,7 +319,7 @@ same thing explicitly and is how a stale or unreadable index is rebuilt.
 
 ### What a run does
 
-![The stages of a VirusMAPPER run, in order: 1. Read and collapse, 2. Remove host reads (optional), 3. Search, 4. Score, 5. Write the report.](images/pipeline-stages.svg)
+![The stages of a VirusMAPPER run, in order: 1. Read and collapse, 2. Remove host reads (optional), 3. Search, 4. Score, 5. Write the report.](docs/images/pipeline-stages.svg)
 
 The five names are the ones the progress lines, the PDF report and the optional
 window use; they come from one module, `virusmapper/core/stages.py`. No stage
@@ -435,7 +454,7 @@ down-weights raises a named flag on the report.
 **Read `CALL`, `IDENT`, `CONF` and the flags together.** They are printed on one
 row so that you can, and no interface shows one without the others.
 
-![The report for the bundled divergent sample](images/report-divergent.svg)
+![The report for the bundled divergent sample](docs/images/report-divergent.svg)
 
 *The top of the report for the bundled `demo_divergent` sample, which was
 simulated at 85% identity to Potato virus Y. The closing constraint paragraphs
@@ -464,7 +483,7 @@ just as evenly as the right one, which is exactly what `demo_divergent` shows.
 
 ### What an empty report means
 
-![The report for the bundled negative control](images/report-negative.svg)
+![The report for the bundled negative control](docs/images/report-negative.svg)
 
 Nothing in *this catalogue* matched. A virus that is not in the catalogue cannot
 be reported, so an empty table is not evidence that a sample is free of viruses.
@@ -479,7 +498,7 @@ PM 7/151 requires. Every record carries a `confirmation_required` field that is
 always true, and every output says so.
 
 The derivation, the thresholds and their defaults are in
-[`DATA_CONTRACT.md`](DATA_CONTRACT.md) §4.
+[`docs/project/DATA_CONTRACT.md`](docs/project/DATA_CONTRACT.md) §4.
 
 ## Test files
 
@@ -617,7 +636,7 @@ is dragged from the side panel or clicked. Settings has a switch for each of the
 two. **Files** manages VirusMAPPER's own folders, with a bin, and never touches
 any other.
 
-![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](site/media/interface-running.gif)
+![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](docs/images/window/interface-running.gif)
 
 *The three pictures under [Start here](#start-here) show the bundled
 `demo_positive` sample on each system. The Windows one was
@@ -667,10 +686,12 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 | `virusmapper/gui/` | The optional window: a local page in `web/`, the server behind it, and the run history |
 | `virusmapper/simulate/` | Read simulator, for the bundled test files; `stress.py` writes the large synthetic set |
 
-Supporting directories: `packaging/` (the portable bundle and the BLAST+
-vendoring script), `docs/` (the walkthroughs, the option reference and the
-database guide), `site/` (the project page, built by `scripts/build_site.py`),
-`testdata/` (generated), `images/` (generated), `scripts/`, `tests/`.
+Supporting directories: `packaging/` (the start script, the portable bundle and
+the BLAST+ vendoring script), `docs/` (the walkthroughs, the option reference
+and the database guide; the project's own documents in `docs/project/`; the
+pictures, all generated, in `docs/images/`), `testdata/` (generated), and four
+folders that "Download ZIP" leaves out: `tests/`, `scripts/`, `benchmarks/`
+and `site/` (the project page, built by `scripts/build_site.py`).
 
 The program never writes into its own folder. Results go to the operating
 system's data directory by default — `~/.local/share/virusmapper/results`,
@@ -711,7 +732,7 @@ The same line is meant to be held from GitHub's side by **rulesets** in the
 repository's settings, which **are not in force until they are entered there**: `master` cannot be deleted or force-pushed, accepts only a commit
 that passed every CI job, and can be updated by nothing except the promotion,
 whose key is released only after the reviewer approves. Settings are not files,
-so **[`docs/release-gate.md`](docs/release-gate.md)** gives the values, the
+so **[`docs/project/release-gate.md`](docs/project/release-gate.md)** gives the values, the
 one-time setup, what each refusal means, and how to see what is actually in
 force.
 
@@ -734,7 +755,7 @@ rather than by good intentions.
    [`docs/walkthrough-macos.md`](docs/walkthrough-macos.md), and the shared
    [`docs/arguments.md`](docs/arguments.md).
 3. **The decision records**, when a decision was taken or reversed:
-   [`DECISIONS.md`](DECISIONS.md).
+   [`docs/project/DECISIONS.md`](docs/project/DECISIONS.md).
 
 **CI enforces it.** On every push, on Windows, Linux and macOS:
 
@@ -756,7 +777,7 @@ measurement behind it; wording about results that does not come from
 `virusmapper/core/constraints.py`.
 
 The full rules, and how to run the checks before pushing, are in
-**[`CONTRIBUTING.md`](CONTRIBUTING.md)**.
+**[`docs/project/CONTRIBUTING.md`](docs/project/CONTRIBUTING.md)**.
 
 ## Licence and provenance
 
@@ -778,30 +799,30 @@ corrected. [`NOTICE`](NOTICE) says where each part of the code comes from, and
 | **The project's own code** | everything in `virusmapper/`, `tests/`, `scripts/`, `packaging/`, `site/` and `docs/`, and the documents beside this one | Written for the thesis and for this rework. `virusmapper/simulate/` and the catalogue builder (`core/genbank.py`, `core/build.py`) come from two earlier tools by the same author. This is what the MIT licence covers. |
 | **Reimplemented from the published PVDP paper** | the read-distribution statistics in `core/evidence.py`; the read collapse rule in `core/dedup.py`; the search settings in `core/blast.py`; the masking settings in `core/build.py` | The project's own code, written from the method as published (Gutiérrez et al. 2021), with the paper cited in the source. The code is not the pipeline's. Its numeric constants are credited in the next row. Host subtraction in `core/hostfilter.py` follows the pipeline's idea with thresholds of its own. |
 | **Taken from the PVDP pipeline** | three coefficients and one default, in `core/evidence.py` and `core/blast.py` | **Numeric constants only.** The full-precision coefficients of the logistic score and the template length of 21 come from PVDP's own scripts, which are under the MIT licence; [`NOTICE`](NOTICE) carries their copyright notice. No PVDP source file and no PVDP database is in this repository, and none will be without its authors' approval. The April 2020 database is described here and not distributed. |
-| **Other people's work the tool uses** | not in the repository | BLAST+ is NCBI's, in the public domain, and is fetched from NCBI when a bundle is built. The five genomes in `testdata/catalogue/`, and the two short fragments in `Databases/` left from the thesis version's demonstration, are public NCBI RefSeq records, named by accession. |
+| **Other people's work the tool uses** | not in the repository | BLAST+ is NCBI's, in the public domain, and is fetched from NCBI when a bundle is built. The five genomes in `testdata/catalogue/`, and the two short fragments in `tests/thesis_demo/` left from the thesis version's demonstration, are public NCBI RefSeq records, named by accession. |
 
 What is asked of the group's two supervisors about the copyright lines is in
-[`PROPOSAL.md`](PROPOSAL.md), and [`NOTICE`](NOTICE) says where each part comes
+[`docs/project/PROPOSAL.md`](docs/project/PROPOSAL.md), and [`NOTICE`](NOTICE) says where each part comes
 from.
 
 ## Project documents
 
 | Document | What it is |
 | --- | --- |
-| [`PROPOSAL.md`](PROPOSAL.md) | **Start here.** What was wrong, what was built, and what is being asked of the reviewers |
+| [`docs/project/PROPOSAL.md`](docs/project/PROPOSAL.md) | **Start here.** What was wrong, what was built, and what is being asked of the reviewers |
 | [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), [`CITATION.cff`](CITATION.cff) | The MIT licence, where each part of the code comes from, and how to cite the tool |
-| [`ROADMAP.md`](ROADMAP.md) | Where the value is and is not, and ranked future work |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to change this tool without breaking what keeps it maintainable |
-| [`docs/release-gate.md`](docs/release-gate.md) | How `master` is protected, and how approved work reaches it |
-| [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | The Phase 1 audit: defects, gaps, tool landscape, backlog |
-| [`DATA_CONTRACT.md`](DATA_CONTRACT.md) | Schemas, thresholds, flag vocabulary, the PVDP statistics |
+| [`docs/project/ROADMAP.md`](docs/project/ROADMAP.md) | Where the value is and is not, and ranked future work |
+| [`docs/project/CONTRIBUTING.md`](docs/project/CONTRIBUTING.md) | How to change this tool without breaking what keeps it maintainable |
+| [`docs/project/release-gate.md`](docs/project/release-gate.md) | How `master` is protected, and how approved work reaches it |
+| [`docs/project/AUDIT_REPORT.md`](docs/project/AUDIT_REPORT.md) | The Phase 1 audit: defects, gaps, tool landscape, backlog |
+| [`docs/project/DATA_CONTRACT.md`](docs/project/DATA_CONTRACT.md) | Schemas, thresholds, flag vocabulary, the PVDP statistics |
 | [`docs/own-database.md`](docs/own-database.md) | Building your own catalogue, from a ready-made NCBI search to a first run |
 | [`docs/stress-test.md`](docs/stress-test.md) | Timing a 10 GB sample on your own computer, and the plain answer about graphics cards |
 | [`docs/benchmark.md`](docs/benchmark.md) | The repeatable speed measurement behind the table in Historical notes |
-| [`DECISIONS.md`](DECISIONS.md) | Architecture decision records, including why RL is not used |
-| [`CHANGELOG.md`](CHANGELOG.md) | Everything that changed, and why |
-| [`NCBI_CLIENT.md`](NCBI_CLIENT.md) | The designed, not yet built, NCBI fetch client |
-| [`PACKAGING.md`](PACKAGING.md) | The Phase 2 packaging plan, now largely superseded by `packaging/` |
+| [`docs/project/DECISIONS.md`](docs/project/DECISIONS.md) | Architecture decision records, including why RL is not used |
+| [`docs/project/CHANGELOG.md`](docs/project/CHANGELOG.md) | Everything that changed, and why |
+| [`docs/project/NCBI_CLIENT.md`](docs/project/NCBI_CLIENT.md) | The designed, not yet built, NCBI fetch client |
+| [`docs/project/PACKAGING.md`](docs/project/PACKAGING.md) | The Phase 2 packaging plan, now largely superseded by `packaging/` |
 
 ## Historical notes
 
@@ -869,8 +890,10 @@ compared with the table above. They are kept as the historical baseline.
 **Distribution.** The thesis version was distributed as a Google Drive zip
 containing `VirusMAPPER.py`, a `Databases/` folder and two FASTQ test files, and
 required BLAST+, Magic-BLAST and Python to be installed first. The branch
-`thesis-v1.0` holds it unchanged, and `testfile_1.fastq`, `testfile_2.fastq` and
-`scripts/make_pvy_pvx_demo.py` are kept here so that it still runs. That
+`thesis-v1.0` holds it unchanged, and that is where it still runs. Its two test
+files and its two-accession catalogue are kept in `tests/thesis_demo/`, because
+tests of the current engine still read them; `scripts/make_pvy_pvx_demo.py`
+rebuilds them. That
 two-accession demo was built so its reads passed the broken read
 canonicalization, so it stopped being representative once that was fixed — which
 is why `testdata/` exists.

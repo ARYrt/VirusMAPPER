@@ -46,7 +46,7 @@ document that the outputs can drift away from.
 
 ## Why it needed more than tidying
 
-A full audit is in [`AUDIT_REPORT.md`](AUDIT_REPORT.md). The short version is
+A full audit is in [`docs/project/AUDIT_REPORT.md`](AUDIT_REPORT.md). The short version is
 that five defects changed the numbers the tool reported, and none of them were
 visible from the interface.
 
@@ -88,9 +88,9 @@ All of it on `master` and `dev`, with the thesis version kept unchanged on the
 branch `thesis-v1.0`.
 
 **The command line is now the interface.** `virusmapper run`, with every
-threshold as a documented argument. The window still opens with
-`python VirusMAPPER.py`, but it is now a front end over the same engine, running
-on a real worker thread. The engine imports no UI toolkit at all, which is what
+threshold as a documented argument. The window opens with the start files at
+the top of the folder, or with `python -m virusmapper gui`, and it is now a
+front end over the same engine. The engine imports no UI toolkit at all, which is what
 makes it testable.
 
 **The defects above are fixed**, each with a test that names it. Ties resolve to
@@ -245,7 +245,7 @@ queries under a request budget — is better solved by a throttled client with a
 cache, because a rebuild of the reference database must produce the same
 database from the same queries, and a learned policy would make that
 irreproducible. The reasoning is recorded as ADR-007 in
-[`DECISIONS.md`](DECISIONS.md). If any language-model feature is ever added it
+[`docs/project/DECISIONS.md`](DECISIONS.md). If any language-model feature is ever added it
 will be a flag that is off by default, and it will never touch a detection call.
 
 **No claim of accuracy, sensitivity or diagnostic validity.** None has been
@@ -319,9 +319,9 @@ group's own script.
    branch where the installers are built and tested on all three systems, and
    `master` as the release branch, with branch rules and a required reviewer on
    the promotion workflow so that it does not rely on anyone remembering
-   ([`docs/release-gate.md`](docs/release-gate.md)).
+   ([`docs/project/release-gate.md`](release-gate.md)).
 
-5. **Read the value-and-roadmap annex**, [`ROADMAP.md`](ROADMAP.md). It sets out
+5. **Read the value-and-roadmap annex**, [`docs/project/ROADMAP.md`](ROADMAP.md). It sets out
    the honest case for the tool — where it brings value, and where it is
    overstated or weak — and a ranked list of what is worth adding next. The
    short version: the value is in running offline on a lab computer, in
