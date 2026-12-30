@@ -174,6 +174,7 @@ people who wrote them; the command says so every time.
 ## The other commands
 
 ```bash
+virusmapper bug                # a bug report to send, with the version filled in
 virusmapper storage            # disk space VirusMAPPER takes; --json for scripts
 virusmapper doctor             # check the installation; --db PATH also verifies a catalogue
 virusmapper report DIR         # re-print a finished run; --json for the raw result

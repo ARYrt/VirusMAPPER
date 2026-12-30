@@ -94,6 +94,14 @@ Your reads never leave your computer.
 
 ---
 
+### Something went wrong?
+
+Press **Report a bug** at the foot of the side panel. Say what happened, and
+press **Write the email**: your mail program opens with the report ready, and you
+send it. No account is needed. Without a mail program, press **Copy** and paste
+it in a message. The program sends nothing itself, and it leaves file names and
+folders out. From the command line, `virusmapper bug` prints the same report.
+
 # In detail
 
 Everything below is reference: what the tool claims and does not, the command
@@ -309,6 +317,7 @@ uses a graphics card: BLAST+ runs on the processor.
 | `report` | re-print a finished run; `--pdf` writes its PDF report again |
 | `consolidate` | one PDF report and one table over several finished runs |
 | `doctor` | check the installation by actually running the tools |
+| `bug` | a bug report with the version and system filled in, to send yourself |
 | `storage` | how much disk space the program, its results and its databases take |
 | `db links` | links that open a ready-made search on NCBI's own pages, with numbered steps |
 | `db build` | build a catalogue from GenBank or FASTA files you supply |
@@ -630,7 +639,7 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 
 | Module | Responsibility |
 | --- | --- |
-| `virusmapper/cli.py` | `run`, `report`, `consolidate`, `doctor`, `db`, `benchmark`, `stress`, `simulate`, `storage`, `gui` |
+| `virusmapper/cli.py` | `run`, `report`, `consolidate`, `doctor`, `db`, `benchmark`, `stress`, `simulate`, `storage`, `bug`, `gui` |
 | `virusmapper/core/stages.py` | The five stages of a run, named once |
 | `virusmapper/core/constraints.py` | What the tool may and may not claim; the one source of that wording |
 | `virusmapper/core/seqio.py` | FASTQ and FASTA input, IUPAC-safe, streaming |

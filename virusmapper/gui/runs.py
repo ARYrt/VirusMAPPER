@@ -34,8 +34,12 @@ def inside(directory, roots):
         os.path.dirname(target) == os.path.realpath(root) for root in roots))
 
 
-def history(roots, limit=60):
-    """The most recent runs, newest first, with enough to recognise each."""
+def history(roots):
+    """Every run, newest first, with enough to recognise each.
+
+    A summary is read from the run's files once and then kept, so that a list of
+    thousands opens at once. It is read again when the run's manifest changes.
+    """
 
     found = []
     for root in roots:
@@ -45,9 +49,36 @@ def history(roots, limit=60):
             directory = os.path.join(root, name)
             manifest = os.path.join(directory, MANIFEST)
             if os.path.isfile(manifest):
-                found.append((os.path.getmtime(manifest), directory))
+                found.append((os.stat(manifest).st_mtime_ns, directory))
     found.sort(reverse=True)
-    return [summary for summary in (_summary(item[1]) for item in found[:limit]) if summary]
+    store = os.path.join(paths.cache_home(), "history-1.json")
+    try:
+        kept = _read_json(store)
+        kept = kept if isinstance(kept, dict) else {}
+    except (OSError, ValueError):
+        kept = {}
+    fresh = {}
+    for stamp, directory in found:
+        entry = kept.get(directory)
+        if not isinstance(entry, list) or len(entry) != 2 or entry[0] != stamp:
+            entry = [stamp, _summary(directory)]
+        fresh[directory] = entry
+    if fresh != kept:
+        _keep(store, fresh)
+    return [entry[1] for entry in fresh.values() if entry[1]]
+
+
+def _keep(store, value):
+    """Written beside and moved into place. Without it History is only slower."""
+
+    beside = "%s.%d" % (store, os.getpid())
+    try:
+        os.makedirs(os.path.dirname(store), exist_ok=True)
+        with open(beside, "w", encoding="utf-8") as handle:
+            json.dump(value, handle)
+        os.replace(beside, store)
+    except OSError:
+        pass
 
 
 def _summary(directory):
@@ -69,8 +100,10 @@ def _summary(directory):
             entry["identity"] = [min(low, mean), max(high, mean)]
         entry["flags"] = sorted(set(entry["flags"]) | set(record.get("flags", [])))
     inputs = manifest.get("inputs") or [{}]
+    named = paths.parse_results_folder(os.path.basename(directory))
     return {
         "directory": directory,
+        "kind": named["kind"] if named else None,
         "sample": payload.get("run", {}).get("sample")
         or os.path.basename(inputs[0].get("path") or "").split(".")[0],
         "status": manifest.get("status"),

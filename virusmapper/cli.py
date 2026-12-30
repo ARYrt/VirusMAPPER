@@ -104,6 +104,11 @@ def build_parser():
                     "results and its databases. Folders of your own are not counted.")
     space.add_argument("--json", action="store_true", help="the same as JSON")
 
+    subparsers.add_parser(
+        "bug", help="write a bug report to hand over",
+        description="Print a bug report with the version and the system filled in, and "
+                    "where to send it. Nothing is sent.")
+
     db = subparsers.add_parser("db", help="manage reference catalogues")
     db_sub = db.add_subparsers(dest="db_command", metavar="SUBCOMMAND")
     db_info = db_sub.add_parser("info", help="print a catalogue's metadata")
@@ -374,6 +379,16 @@ def command_run(args):
     else:
         sys.stdout.write(report.render_text_report(result.payload) + "\n")
         sys.stdout.write("\nResults written to %s\n" % result.directory)
+    return 0
+
+
+def command_bug(_args):
+    from virusmapper.core import bugreport
+
+    print(bugreport.render(doing="...", happened="..."))
+    print("Fill in the first two parts and send it to %s, or post it at\n%s\n"
+          "Leave out sequences and sample names. Nothing has been sent."
+          % (bugreport.EMAIL, bugreport.ISSUES))
     return 0
 
 
@@ -758,6 +773,7 @@ HANDLERS = {
     "run": command_run,
     "doctor": command_doctor,
     "storage": command_storage,
+    "bug": command_bug,
     "db": command_db,
     "report": command_report,
     "consolidate": command_consolidate,

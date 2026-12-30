@@ -18,6 +18,7 @@ import webbrowser
 
 from virusmapper import LICENCE_NOTICE, LICENCE_STATUS, __version__
 from virusmapper.core import (
+    bugreport,
     build,
     constraints,
     flags,
@@ -90,6 +91,19 @@ class Application:
     def api_storage_open(self, _query):
         desktop.reveal(paths.ensure_writable(paths.data_home()))
         return {}
+
+    def api_bug(self, _query):
+        job = self.runner.job
+        return {"template": bugreport.TEMPLATE, "email": bugreport.EMAIL,
+                "facts": bugreport.facts(
+                    error=job.error if job else None, detail=job.detail if job else None,
+                    interface="window")}
+
+    def api_bug_open(self, query):
+        """Opens a new email or issue with the report in it. The person sends it."""
+
+        address = bugreport.address(query["where"], str(query["text"]))
+        return {"opened": bool(webbrowser.open(address))}
 
     def api_job(self, _query):
         return self.runner.snapshot()

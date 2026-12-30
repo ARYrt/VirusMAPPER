@@ -7,8 +7,9 @@ const token = params.get("t") || sessionStorage.getItem("vm-token") || "";
 if (token) sessionStorage.setItem("vm-token", token);
 history.replaceState(null, "", location.pathname);
 
+const NO_FILTER = { words: "", outcome: "", database: "", since: "", kind: "" };
 const app = {
-  state: null, view: "new", job: null, result: null, chosen: null, picked: new Set(), loader: null, timer: null,
+  state: null, view: "new", job: null, result: null, chosen: null, picked: new Set(), filter: { ...NO_FILTER }, bug: { doing: "", happened: "" }, loader: null, timer: null,
   form: { paired: true, r1: null, r2: null, database: null, thresholds: {}, accepted: false, threads: "", host: null, open: false },
 };
 const $ = (id) => document.getElementById(id);
@@ -139,7 +140,10 @@ function show(name) {
   $("content").scrollTop = 0;
 }
 function frame(heading, sub, actions, ...body) {
-  $("toolbar").replaceChildren(el("div", { class: "grow" }, el("h1", {}, heading), sub ? el("div", { class: "sub" }, sub) : null), ...(actions || []));
+  // The title is centred over the column its page is laid out in.
+  const wide = { running: 860, results: 1180, about: 800 }[body[0] && body[0].className] || 1000;
+  $("toolbar").style.setProperty("--column", wide + "px");
+  $("toolbar").replaceChildren(el("div", { class: "titles" }, el("h1", {}, heading), sub ? el("div", { class: "sub" }, sub) : null), el("div", { class: "actions" }, ...(actions || [])));
   $("content").replaceChildren(...body);
 }
 
@@ -424,7 +428,7 @@ async function finished(job) {
   const still = watching && app.view === "running";
   if (job.state === "stopped") { toast(job.kind === "report" ? "Stopped. No report was written." : "Stopped. The partial run and its manifest are kept in History."); if (still) show("new"); }
   else if (job.state === "failed") {
-    if (still) frame("This did not finish", job.title, [el("button", { class: "button primary", onclick: () => show("new") }, "Back")], el("div", { class: "running" }, el("div", { class: "callout error selectable" }, job.error), el("details", { class: "card" }, el("summary", {}, "Technical details"), el("pre", { class: "mono selectable", style: "padding:0 16px 14px;white-space:pre-wrap;margin:0" }, job.detail || ""))));
+    if (still) frame("This did not finish", job.title, [el("button", { class: "button", id: "report-this", onclick: reportBug }, "Report a bug"), el("button", { class: "button primary", onclick: () => show("new") }, "Back")], el("div", { class: "running" }, el("div", { class: "callout error selectable" }, job.error), el("details", { class: "card" }, el("summary", {}, "Technical details"), el("pre", { class: "mono selectable", style: "padding:0 16px 14px;white-space:pre-wrap;margin:0" }, job.detail || ""))));
     else toast(job.error);
   } else if (job.kind === "build") {
     app.state.databases = (await call("databases")).databases; app.form.database = job.result.database.path;
@@ -515,6 +519,21 @@ function coverage(holder, profile) {
 
 /* ---------- history, databases, about ---------- */
 
+// Every filter is over what the list already holds, so it answers as one types.
+const OUTCOMES = { "": "Any result", detected: "Signal detected", weak: "Weak signal", none: "Nothing passed", unfinished: "Failed or stopped" };
+const SINCE = { "": "Any date", 1: "Last 24 hours", 7: "Last 7 days", 30: "Last 30 days", 365: "Last 12 months" };
+const KINDS = { "": "Samples and tests", RUN: "Samples only", TEST: "Tests only" };
+const PAGE = 60;
+const plain = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function chosenRuns(runs, filter) {
+  const words = plain(filter.words).split(/\s+/).filter(Boolean), oldest = filter.since ? Date.now() - filter.since * 864e5 : 0;
+  return runs.filter((run) => {
+    const calls = run.calls, unfinished = ["failed", "cancelled", "running"].includes(run.status);
+    const outcome = { "": true, detected: Boolean(calls.detected), weak: Boolean(calls.weak), none: !unfinished && !calls.detected && !calls.weak, unfinished }[filter.outcome];
+    return outcome && (!filter.kind || run.kind === filter.kind) && (!filter.database || run.database === filter.database) && (!oldest || new Date(run.started_at) >= oldest)
+      && words.every((word) => plain([run.sample, run.database, baseName(run.directory)].join(" ")).includes(word));
+  });
+}
 const viewHistory = attempt(async () => {
   const data = await call("history");
   if (app.view !== "history") return;
@@ -523,7 +542,7 @@ const viewHistory = attempt(async () => {
   const tally = () => { const n = app.picked.size; together.disabled = n < 2 || Boolean(busy()); together.textContent = n < 2 ? "One report of several" : "One report of " + n; together.title = n < 2 ? "Tick two or more results" : ""; };
   const known = new Set(data.runs.map((run) => run.directory)); for (const one of app.picked) if (!known.has(one)) app.picked.delete(one);
   tally();
-  frame("History", "Runs from this window and from the command line, in " + data.output_root, data.runs.length ? [together] : [], el("div", { class: "stack" }, data.runs.length ? el("div", { class: "card history" }, data.runs.map((run) => {
+  const runRow = (run) => {
     const bad = status[run.status];
     const tick = el("input", { type: "checkbox", disabled: Boolean(bad), checked: app.picked.has(run.directory), "aria-label": "Include " + (run.sample || "this sample") + ", " + when(run.started_at), onchange: () => { app.picked[tick.checked ? "add" : "delete"](run.directory); tally(); } });
     return el("div", { class: "run" }, el("label", { class: "tick" }, tick), el("button", { class: "row", disabled: Boolean(bad), onclick: () => openRun(run.directory) }, el("div", { class: "grow" }, el("b", {}, run.sample || "Unnamed sample"), el("div", { class: "quiet small" }, [when(run.started_at), run.database, run.interface === "cli" ? "command line" : null, bad ? run.error : null].filter(Boolean).join(", "))),
@@ -532,7 +551,73 @@ const viewHistory = attempt(async () => {
         return el("div", {}, el("span", { class: "tag " + { detected: "blue", weak: "warn" }[name] }, call.count + " " + (name === "below_threshold" ? "below threshold" : plural(call.count, name === "weak" ? "weak signal" : "signal").replace(/^\S+ /, "") + (name === "detected" ? " detected" : ""))),
           el("span", { class: "small num" }, range), call.flags.map((flag) => el("span", { class: "tag" }, flagName(flag))));
       }), !Object.keys(run.calls).length ? el("span", { class: "tag" }, "No alignment") : null, run.overridden ? el("span", { class: "tag warn" }, "Thresholds changed") : null)));
-  })) : el("div", { class: "card empty" }, el("h2", {}, "No runs yet"), el("p", {}, "Finished analyses appear here, including those you run from the command line into the same folder."), el("button", { class: "button", onclick: () => show("new") }, "Start one"))));
+  };
+  const where = "Runs from this window and from the command line, in " + data.output_root;
+  if (!data.runs.length) return frame("History", where, [], el("div", { class: "stack" }, el("div", { class: "card empty" }, el("h2", {}, "No runs yet"), el("p", {}, "Finished analyses appear here, including those you run from the command line into the same folder."), el("button", { class: "button", onclick: () => show("new") }, "Start one"))));
+
+  const filter = app.filter, databases = [...new Set(data.runs.map((run) => run.database).filter(Boolean))].sort();
+  if (filter.database && !databases.includes(filter.database)) filter.database = "";
+  const list = el("div", { class: "history-list" }), told = el("p", { class: "quiet small", id: "history-count", role: "status" });
+  const words = el("input", { type: "search", id: "history-words", placeholder: "Search sample or database", "aria-label": "Search sample or database", value: filter.words, oninput: () => { filter.words = words.value; fill(); } });
+  const choices = (key, heading, entries) => {
+    const box = el("select", { id: "history-" + key, "aria-label": heading, onchange: () => { filter[key] = box.value; fill(); } }, entries.map(([value, label]) => el("option", { value, selected: String(filter[key]) === value }, label)));
+    return box;
+  };
+  const pickers = [choices("outcome", "Result", Object.entries(OUTCOMES)), choices("database", "Database", [["", "Any database"], ...databases.map((name) => [name, name])]), choices("since", "Date", [["", SINCE[""]], ...Object.entries(SINCE).filter(([value]) => value)]), choices("kind", "Kind", Object.entries(KINDS))];
+  const clear = el("button", { class: "link", id: "history-clear", onclick: () => { Object.assign(filter, NO_FILTER); words.value = ""; for (const box of pickers) box.value = ""; fill(); words.focus(); } }, "Clear");
+  // Rows are drawn as they are scrolled to, a page at a time, under their month.
+  let found = [], drawn = 0, month = "", card = null;
+  const month_of = (run) => run.started_at ? new Date(run.started_at).toLocaleDateString([], { month: "long", year: "numeric" }) : "No date";
+  const more = () => {
+    for (const run of found.slice(drawn, drawn + PAGE)) {
+      if (!card || month_of(run) !== month) { month = month_of(run); card = el("div", { class: "card history" }); end.before(el("section", { class: "group" }, el("h2", {}, month), card)); }
+      card.append(runRow(run));
+    }
+    drawn = Math.min(found.length, drawn + PAGE); end.hidden = drawn >= found.length;
+  };
+  const end = el("button", { class: "button", id: "history-more", onclick: () => more() }, "Show more");
+  const fill = () => {
+    found = chosenRuns(data.runs, filter); drawn = 0; card = null;
+    const narrowed = Object.values(filter).some(Boolean);
+    told.textContent = narrowed ? count(found.length) + " of " + plural(data.runs.length, "run") : plural(data.runs.length, "run");
+    clear.hidden = !narrowed; list.replaceChildren(end); more();
+    if (!found.length) list.append(el("div", { class: "card empty" }, el("h2", {}, "No run matches"), el("p", {}, "Change the search or a filter, or clear them all.")));
+  };
+  frame("History", where, [together], el("div", { class: "stack" }, el("div", { class: "filters", role: "search" }, words, pickers, el("div", { class: "filters-foot" }, told, clear)), list));
+  fill();
+  const nearEnd = new IntersectionObserver((seen) => { if (!end.isConnected && !list.isConnected) nearEnd.disconnect(); else if (seen.some((one) => one.isIntersecting) && !end.hidden) more(); }, { root: $("content"), rootMargin: "400px" });
+  nearEnd.observe(end);
+});
+
+/* ---------- report a bug ---------- */
+
+// The program writes the report and opens a message with it. The person reads
+// it and sends it. Nothing leaves this computer from here.
+const reportBug = attempt(async () => {
+  const about = await call("bug"), draft = app.bug;
+  await sheet("Report a bug", (inside, footer, close) => {
+    const field = (key, heading, hint) => {
+      const box = el("textarea", { id: "bug-" + key, rows: "3", placeholder: hint, oninput: () => { draft[key] = box.value; refresh(); } }); box.value = draft[key];
+      return el("label", { class: "field" }, el("span", {}, heading), box);
+    };
+    const whole = () => about.template.replace(/\{(doing|happened|facts)\}/g, (_all, key) => key === "facts" ? about.facts : draft[key].trim() || "-");
+    const preview = el("pre", { class: "mono selectable bug-preview", id: "bug-preview" });
+    const copy = async () => { try { await navigator.clipboard.writeText(whole()); return true; } catch (error) { return false; } };
+    const open = (place) => attempt(async () => {
+      const copied = await copy(), reply = await call("bug-open", { where: place, text: whole() });
+      const by = place === "email" ? "Your mail program opens with the report. Read it and press Send." : "GitHub opens in your browser. Read it and submit it.";
+      toast(reply.opened ? by : copied ? "No program opened. The report is copied: paste it in a message to " + about.email : "No program opened. Copy the report below and send it to " + about.email);
+    });
+    const email = el("button", { class: "button primary", id: "bug-email", onclick: open("email") }, "Write the email");
+    const copier = el("button", { class: "button", id: "bug-copy", onclick: async () => { toast(await copy() ? "Copied. Paste it in a message to " + about.email : "Could not copy. Select the text below"); } }, "Copy");
+    const github = el("button", { class: "link", id: "bug-github", title: "Needs a GitHub account. Anyone can read it", onclick: open("github") }, "Post it on GitHub instead");
+    const refresh = () => { preview.textContent = whole(); for (const one of [email, copier, github]) one.disabled = !draft.happened.trim(); };
+    inside.append(field("happened", "What went wrong?", "The search stopped at the second step and showed an error"), field("doing", "What were you doing?", "I chose two files and pulled the rocket up"),
+      el("p", { class: "small" }, "Press ", el("b", {}, "Write the email"), " and your mail program opens with everything filled in. No mail program on this computer? Press ", el("b", {}, "Copy"), " and paste it in a message to ", el("span", { class: "selectable" }, about.email), "."),
+      el("details", {}, el("summary", {}, "See the whole report"), preview),
+      el("p", { class: "quiet small" }, "Nothing is sent until you send it. File names and folders are left out. Please do not add sequences or sample names."));
+    footer.append(github, el("span", { class: "grow" }), el("button", { class: "button", onclick: () => close(null) }, "Close"), copier, email); refresh();
+  });
 });
 const addDatabase = attempt(async () => {
   const paths = await pick("database", "Add an existing database");
@@ -678,5 +763,6 @@ window.addEventListener("resize", () => { clearTimeout(resizing); resizing = set
   window.VMSignature.listen(() => !busy() && !["running", "result"].includes(app.view) && !$("sheet-root").firstChild ? $("content") : null);
   app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: showMissing });
   $("storage").addEventListener("click", showStorage); measureStorage();
+  $("bug").addEventListener("click", reportBug);
   if (busy()) { show("running"); poll(); } else show("new");
 })();

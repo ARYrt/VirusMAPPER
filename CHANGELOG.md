@@ -244,6 +244,13 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
 - **More of the university's green, as a guide for the eye**: section marks, table
   heads, labels, step numbers and finished steps. It is never on a name, a call or
   a figure of a result, where it would read as healthy, and a test checks that.
+- **Report a bug**, in the side panel and as `virusmapper bug`: two questions, and
+  the version, system and last error filled in. It opens an email or a GitHub
+  issue for the person to send. Nothing is sent by the program, and file names
+  and folders are taken out.
+- **History can be searched and filtered** by result, database, date and kind. It
+  shows every run, by month; before, runs past the newest 60 were not listed.
+- Page titles are centred over their page.
 - About names Claude Code among the software used to build this version.
 - **Every threshold has an info icon** with an explanation in plain words, and
   databases are drawn as databases.

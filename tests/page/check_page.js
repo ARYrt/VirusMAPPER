@@ -119,6 +119,25 @@ const [address, shots] = process.argv.slice(2);
   await page.waitForSelector(".history .row");
   const history = await page.locator(".history").innerText();
   for (const needle of ["1 weak signal", "86.2% identity", "Below species level", "2 signals detected", "No alignment"]) assert(history.includes(needle), "History lacks " + needle);
+  // A bug report: nothing to send until something is said, and no path in it.
+  await page.click("#bug");
+  assert(await page.locator("#bug-email").isDisabled(), "an empty report was offered");
+  await page.fill("#bug-happened", "The search stopped"); await page.click(".sheet summary");
+  const bug = await page.locator("#bug-preview").innerText();
+  assert(/The search stopped/.test(bug) && /VirusMAPPER \d/.test(bug) && /BLAST\+/.test(bug) && !/\/tmp|\/home/.test(bug), bug);
+  await page.waitForTimeout(250); await shot("window-bug");
+  await page.click("#bug-email"); await page.waitForSelector("#toast:has-text('open')");
+  await page.keyboard.press("Escape");
+  // The filters: by result, by words in any order, and all cleared at once.
+  const rows = () => page.locator(".history .row").count();
+  const all = await rows();
+  await page.selectOption("#history-outcome", "weak");
+  assert.strictEqual(await rows(), 1, "the weak filter"); assert(/^1 of /.test(await page.locator("#history-count").innerText()));
+  await page.click("#history-clear"); assert.strictEqual(await rows(), all, "clearing the filters");
+  await page.fill("#history-words", "demo NEGATIVE"); assert.strictEqual(await rows(), 1, "the search");
+  await page.fill("#history-words", "no such run"); await page.waitForSelector("text=No run matches");
+  await page.click("#history-clear");
+  await page.selectOption("#history-kind", "TEST"); assert.strictEqual(await rows(), all, "the demo runs are tests"); await page.click("#history-clear");
   assert(await page.locator("#together").isDisabled(), "a joint report was offered over nothing");
   const ticks = page.locator(".run input[type=checkbox]");
   await ticks.nth(1).check(); await ticks.nth(2).check();
