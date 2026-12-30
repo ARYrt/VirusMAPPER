@@ -34,8 +34,12 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   downloaded without a yes.
 - **A folder with a space in its name works.** BLAST+ cut the name of a
   database at a space, so a copy in `VirusMAPPER-dev (2)`, or a user name with
-  a space, could not index or search. BLAST+ is now started in the folder of
-  the database and given the bare name.
+  a space, could not index or search. BLAST+ is now given a second name of the
+  folder that has no space: the short name Windows keeps for it, or elsewhere
+  a link in the temporary folder that is removed when the command ends. The
+  folder is never renamed or moved. Checked with BLAST+ 2.12, 2.16 and 2.17,
+  which do not behave alike here. A Windows disk that keeps no short names
+  gets a plain message that asks for a folder without a space.
 - **Errors are said in plain words.** Every command ends a failure with
   `Not done.` and what happened, `What to do:` and one action, and `Detail:`
   with the exact message. A run that reached its end says
