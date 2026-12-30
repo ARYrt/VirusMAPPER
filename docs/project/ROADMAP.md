@@ -196,8 +196,7 @@ nanoviruses and bipartite begomoviruses, which is to say for a real plant virus
 catalogue.
 
 **7. A database fetcher that pins and records a version.** *Three to five days.*
-Already designed in [`docs/project/NCBI_CLIENT.md`](NCBI_CLIENT.md) and not built, because
-this container cannot reach NCBI. Throttled, cached, API-key aware, with the
+Already designed in [`docs/project/NCBI_CLIENT.md`](NCBI_CLIENT.md) and not built. Throttled, cached, API-key aware, with the
 query and the fetch date recorded in the catalogue so a rebuild is reproducible.
 The value is not convenience — `db build` already works from a manual download —
 it is that the query becomes part of the record instead of living in someone's

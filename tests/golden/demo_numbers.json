@@ -1,0 +1,106 @@
+{
+  "about": "The numbers of the three bundled samples: the read totals of each run and every numeric field of every evidence record. Written by scripts/make_golden.py and compared by tests/test_contract.py. Do not edit by hand. If a change to the engine moves a number on purpose, run the script and say why in docs/project/CHANGELOG.md. The reads are simulated: these numbers say nothing about a real sample.",
+  "samples": {
+    "demo_divergent": {
+      "references": {
+        "NC_001616.1": {
+          "confidence_percent": 100.0,
+          "consensus.ambiguous_positions": 2,
+          "consensus.called_positions": 9704,
+          "consensus.coverage_percent": 99.98,
+          "consensus.identity_percent": 85.02,
+          "consensus.length": 9702,
+          "consensus.reference_length": 9704,
+          "consensus.tie_positions": 4,
+          "coverage.breadth_fraction": 0.9998,
+          "coverage.depth_max": 42,
+          "coverage.depth_mean": 23.37,
+          "coverage.depth_median": 23.0,
+          "coverage.uncovered_positions": 2,
+          "dispersion": 2.0072,
+          "evalue.best": 2.27e-42,
+          "evalue.median": 2.43e-29,
+          "evenness": 0.9934,
+          "identity.mean_percent": 86.19,
+          "position_bins": [8, 7, 7, 19, 17, 14, 23, 19, 13, 17, 27, 20, 25, 21, 18, 22, 14, 15, 16, 21, 21, 18, 23, 24, 21, 21, 21, 19, 24, 21, 18, 24, 17, 23, 20, 13, 17, 16, 16, 16, 20, 19, 17, 19, 26, 14, 21, 28, 19, 20, 28, 23, 20, 13, 33, 15, 25, 24, 21, 20, 29, 24, 13, 26, 25, 18, 23, 23, 21, 18, 22, 21, 18, 18, 21, 26, 19, 21, 19, 28, 18, 22, 22, 25, 21, 19, 23, 18, 20, 15, 26, 26, 20, 17, 31, 21, 22, 11, 15, 11],
+          "reads.rpm": 955000.0,
+          "reads.total": 2292,
+          "reads.unique": 1997
+        }
+      },
+      "run": {
+        "collapsed_reads": 2091,
+        "reads_aligned": 2292,
+        "reads_unaligned": 108,
+        "total_reads": 2400
+      }
+    },
+    "demo_negative": {
+      "references": {},
+      "run": {
+        "collapsed_reads": 1080,
+        "reads_aligned": 0,
+        "reads_unaligned": 1200,
+        "total_reads": 1200
+      }
+    },
+    "demo_positive": {
+      "references": {
+        "NC_001616.1": {
+          "confidence_percent": 100.0,
+          "consensus.ambiguous_positions": 0,
+          "consensus.called_positions": 9704,
+          "consensus.coverage_percent": 100.0,
+          "consensus.identity_percent": 97.0,
+          "consensus.length": 9676,
+          "consensus.reference_length": 9704,
+          "consensus.tie_positions": 0,
+          "coverage.breadth_fraction": 0.9971,
+          "coverage.depth_max": 42,
+          "coverage.depth_mean": 25.0,
+          "coverage.depth_median": 25.0,
+          "coverage.uncovered_positions": 28,
+          "dispersion": 1.0421,
+          "evalue.best": 1.99e-49,
+          "evalue.median": 4.38e-45,
+          "evenness": 0.9927,
+          "identity.mean_percent": 97.2,
+          "position_bins": [4, 8, 13, 16, 19, 28, 19, 18, 21, 22, 20, 23, 27, 23, 26, 27, 25, 20, 24, 28, 24, 29, 22, 27, 28, 25, 30, 24, 18, 22, 19, 19, 18, 17, 16, 21, 17, 25, 17, 22, 29, 11, 32, 17, 23, 25, 27, 20, 20, 23, 18, 17, 18, 17, 18, 22, 18, 19, 27, 15, 25, 23, 18, 17, 27, 21, 26, 22, 26, 21, 26, 18, 17, 19, 19, 17, 18, 25, 17, 20, 23, 26, 21, 28, 25, 22, 30, 26, 22, 25, 22, 23, 29, 21, 17, 19, 20, 10, 13, 5],
+          "reads.rpm": 500000.0,
+          "reads.total": 2400,
+          "reads.unique": 2116
+        },
+        "NC_011620.1": {
+          "confidence_percent": 100.0,
+          "consensus.ambiguous_positions": 0,
+          "consensus.called_positions": 6435,
+          "consensus.coverage_percent": 100.0,
+          "consensus.identity_percent": 97.0,
+          "consensus.length": 6433,
+          "consensus.reference_length": 6435,
+          "consensus.tie_positions": 0,
+          "coverage.breadth_fraction": 0.9997,
+          "coverage.depth_max": 63,
+          "coverage.depth_mean": 37.61,
+          "coverage.depth_median": 39,
+          "coverage.uncovered_positions": 2,
+          "dispersion": 1.7044,
+          "evalue.best": 1.99e-49,
+          "evalue.median": 4.38e-45,
+          "evenness": 0.9928,
+          "identity.mean_percent": 97.14,
+          "position_bins": [3, 10, 9, 14, 15, 14, 16, 24, 16, 21, 21, 19, 22, 19, 24, 23, 23, 28, 21, 18, 21, 20, 15, 16, 16, 15, 16, 20, 20, 27, 23, 19, 22, 28, 27, 28, 23, 23, 21, 25, 29, 18, 23, 22, 21, 26, 19, 21, 19, 16, 21, 21, 23, 20, 23, 14, 15, 21, 13, 15, 16, 22, 20, 25, 22, 23, 24, 27, 23, 20, 24, 20, 24, 22, 19, 23, 24, 16, 18, 21, 17, 20, 29, 19, 17, 22, 17, 22, 21, 21, 19, 20, 17, 25, 21, 17, 9, 14, 11, 5],
+          "reads.rpm": 500000.0,
+          "reads.total": 2400,
+          "reads.unique": 1981
+        }
+      },
+      "run": {
+        "collapsed_reads": 4097,
+        "reads_aligned": 4800,
+        "reads_unaligned": 0,
+        "total_reads": 4800
+      }
+    }
+  }
+}

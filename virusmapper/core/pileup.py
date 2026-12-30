@@ -178,7 +178,10 @@ def consensus_metrics(sequence):
                 "identity_percent": None, "identity_basis": "covered_positions"}
     ambiguous = sum(1 for base in sequence if base in "nN")
     covered = length - ambiguous
-    matches = sum(1 for base in sequence if base.isupper())
+    # An N is not covered, in either case. An upper-case N (a reference that
+    # holds an N itself) was counted as a match and not as covered, so the
+    # identity could be more than 100 percent.
+    matches = sum(1 for base in sequence if base.isupper() and base != "N")
     return {
         "length": length,
         "covered": covered,

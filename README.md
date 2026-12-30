@@ -197,7 +197,7 @@ with simulated reads.*
 | **Licence** | **MIT.** The [`LICENSE`](LICENSE) file was added on 30 December 2026. Its copyright lines repeat what the thesis version's source has declared since 2020 and add the author for this version. No PVDP source file or database is included. See [Licence and provenance](#licence-and-provenance) and [`NOTICE`](NOTICE). |
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
 | **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
-| **Where your data goes** | **Nowhere.** The program runs on your own computer and uploads nothing. There is no online version. |
+| **Where your data goes** | **Nowhere.** The program runs on your own computer and uploads nothing. There is no online version. BLAST+ is started with its own usage report to NCBI turned off. |
 | **Project page** | [aryrt.github.io/VirusMAPPER](https://aryrt.github.io/VirusMAPPER/) is built from `site/` on `dev`. It says at the top that this is a development version with no release, offers no download and runs nothing. |
 | **Desktop window** | Works, and is an optional extra over the same engine. [What it looks like](#the-optional-window). |
 
@@ -901,8 +901,8 @@ authorities". That does not hold as written: checking **Resolución ICA 3593 of
 any of its three categories**. The PVDP paper instead cites Colombia's **seed
 certification tolerances** — below 5% for PVX, PVS, PLRV and PVY, and 1% for
 PYVV — which is the likelier source and a different kind of instrument: a
-certification tolerance is not a quarantine listing. Which was meant is still an
-open question, and the sentence is not repeated here until it is settled.
+certification tolerance is not a quarantine listing. The thesis does not say
+which was meant, so the sentence is not repeated here.
 
 **Speed, measured.** Every row below is one run of `virusmapper benchmark` on
 one computer, and the table is built from the files in

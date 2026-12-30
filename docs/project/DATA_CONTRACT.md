@@ -1,22 +1,29 @@
-# VirusMAPPER 2.0 — Data Contract (Phase 2)
+# VirusMAPPER 2.0 — Data Contract
 
-**Status:** draft for review. **Date:** 2026-12-30. **Branch:** `dev`.
+This document describes the data that VirusMAPPER 2.0 reads and writes: the reference catalogue,
+the alignment hits, the QC flags, the per-virus evidence record, `run_manifest.json`, and the
+files of a results folder.
 
-This document locks the schemas that Phase 3 will implement: the reference catalogue, the
-alignment hits, the QC flags, the per-virus evidence record, and `run_manifest.json`. No pipeline
-code has been changed. The existing report output is untouched; the schemas below describe the
-*new* machine-readable outputs that will be written alongside it.
+**A test compares this document with a real run.** `tests/test_contract.py` runs the bundled
+samples and reads the parts of this page that follow a `contract:` mark in the page source: the
+JSON examples of sections 2, 3, 4, 4.4, 5 and 5.1, and the tables of sections 3, 4.1, 5.2 and
+5.6. A key, a column or a file that a run writes and this page does not list fails the test, and
+so does one that this page lists and a run does not write. To change what a run writes, change
+this page in the same commit. In a marked JSON example every key that is shown is written, with
+the exceptions listed under the example; `{}` and `[]` stand for a block that is described in
+another section. Section 1 is not compared with anything by a test.
 
-Settled scope for v1, per the intake form: **potato and Solanaceae first, Colombia-focused**;
+Scope of v1: **potato and Solanaceae first, Colombia-focused**;
 viroids and satellites deferred to v2 but their fields are reserved now so the schema does not
 have to break later; **RefSeq plus curated GenBank**, weak hits flagged rather than dropped;
-**local CPU** with an optional GPU path; a **modular database build script** rather than a
-bundled database.
+**local CPU**, and no graphics card is used (ADR-028); a **modular database build script** rather
+than a bundled database.
 
 ## Conventions
 
-- All schemas are JSON Schema draft 2020-12. Files are UTF-8, LF, and JSON Lines where a stream
-  of records is written.
+- The examples on this page are JSON with comments. A comment is not part of a file, and no
+  JSON Schema file is shipped. Files are UTF-8, LF, and JSON Lines where a stream of records is
+  written.
 - Every coordinate is **1-based inclusive**, matching SAM and BLAST. Any 0-based internal value
   is converted at the boundary and never written to a file.
 - Every checksum is `sha256:<hex>`.
@@ -26,7 +33,7 @@ bundled database.
   no default**, and the tool must refuse to emit them rather than guess.
 
 **Revision 3 (2026-12-30): the statistics are closed.** The paper defined the evidence statistics in
-full; the two scaling details and the parameter defaults it leaves open have since been confirmed
+full; the two scaling details and the parameter defaults it does not give have since been confirmed
 against the group's own script. Nothing in §4.2 is provisional any more, and the
 `confidence_scaling_unverified` flag is retired. See §4.2 for what changed and §4.2.1 for the two
 places this tool deliberately diverges.
@@ -45,6 +52,11 @@ reports more than 20 references is shown by name group in the reports, and `repo
 `summarised` (§5.4). All of it is still manifest version 1.2,
 which had not left the development branch, and all of it is an addition.
 
+**Revision 6 (2026-12-30): this page says what a run writes, and a test holds it to that.**
+Sections 2, 3, 4, 4.1, 4.4, 5, 5.1 and 5.2 listed keys and files as they were planned, and some
+of them were never written. They now list what is written, and section 5.6 is new. No file
+changed: only this page did. The keys that left the examples are named under each example.
+
 ---
 
 ## 1. Reference catalogue
@@ -55,7 +67,7 @@ version, no checksum, no topology and no way to tell a demo slice from a real re
 metadata only.
 
 ```jsonc
-// reference_catalogue.schema.json — one record per reference sequence
+// one record per reference sequence, in `records` of catalogue.json
 {
   "accession": "NC_001616.1",        // required, versioned NCBI accession
   "record_source": "refseq",         // refseq | genbank_curated | user
@@ -184,53 +196,68 @@ the index holds it ([Masking](../own-database.md#masking)).
 
 ## 2. Alignment hits
 
-One JSON Lines record per retained alignment, written before any aggregation. This is the first
-artefact in VirusMAPPER's history from which a result can be recomputed.
+`<sample>_hits.jsonl` holds one JSON Lines record per retained alignment, written before any
+aggregation. A result can be computed again from this file.
 
+<!-- contract:hit-record -->
 ```jsonc
 {
-  "query_id": "SEQ_1",
-  "query_multiplicity": 12,          // collapsed copies; reverse-complement canonical, per PVDP §2.3
-  "query_length": 150,
-  "query_mean_phred": 36.2,
-  "query_min_phred": 11,             // per-base minimum, which the old mean-only filter never saw
+  "query_id": "SEQ_1",               // the non-redundant sequence, named by its rank after the collapse
+  "query_multiplicity": 12,          // reads collapsed into it; reverse-complement canonical, per PVDP §2.3
   "reference": "NC_001616.1",
-  "flag": 0,                         // raw SAM FLAG, kept whole; filtering is flag & 0x100 / 0x800
   "ref_start": 1,                    // 1-based, leftmost aligned reference base
-  "ref_end": 150,
-  "cigar": "150M",                   // required, never discarded
-  "strand": "+",
-  "mapq": 60,
+  "ref_end": 150,                    // 1-based, rightmost aligned reference base
+  "strand": "+",                     // + or -
   "identity_percent": 99.3,          // from the alignment, not from case in a consensus string
-  "aligned_length": 150,
-  "mismatches": 1,
-  "gap_opens": 0,
-  "evalue": 1.2e-70,                 // null for aligners that do not report one
-  "bitscore": 271.0,
-  "aligner": "magicblast"
+  "evalue": 1.2e-70,                 // null for a search program that does not report one
+  "aligner": "dc-megablast"          // dc-megablast | magicblast
 }
 ```
 
-Changes this forces, all from `docs/project/AUDIT_REPORT.md` §3.1: the CIGAR is retained and the pileup is
-built from it; the FLAG is kept as an integer and tested bitwise instead of compared to the string
-`"256"`; per-base quality is available, so the mean-Phred-over-30 cut is no longer the only filter;
-and no per-read `blastn` subprocess is needed to recover the alignment, because the alignment is
-already here.
+**What one line stands for.** A line is one alignment of one non-redundant sequence to one
+reference. The sequence stands for `query_multiplicity` reads. With the default search
+(dc-megablast) a sequence has at most one line for a reference (`-max_hsps 1`) and lines for at
+most 50 references (`-max_target_seqs 50`), and an alignment is retained when its E-value is at
+or under `--max-evalue`. With `--aligner magicblast` an alignment is retained when it is mapped
+and is neither secondary nor supplementary. `--min-identity` is applied to the mean identity of
+a reference (§4), not to a single alignment.
+
+**A read counts for every reference it has a line for.** For one reference, `reads.unique` of
+its evidence record (§4) is the number of its lines in this file, and `reads.total` is the sum of
+`query_multiplicity` over those lines. So the sum of `reads.total` over the records can be larger
+than `run.reads_aligned` (§4.4), which counts each read once. In the three bundled samples no
+sequence has a line for two references, so there the two figures are equal.
+
+**What is not in this file.** The length of the read, its quality figures, the SAM FLAG, the
+CIGAR, the mapping quality, the aligned length, the mismatches, the gap openings and the bit score
+are not written to `<sample>_hits.jsonl`. For the default search, `<sample>_hits.tsv` beside it
+is the search program's own table and holds twelve of BLAST+'s columns and the two aligned
+strings: `qseqid`, `sseqid`, `pident`, `length`, `mismatch`, `gapopen`, `qstart`, `qend`,
+`sstart`, `send`, `evalue`, `bitscore`, `qseq`, `sseq`. The pileup is built from `qseq` and
+`sseq`, which give the same mapping of read bases to reference positions that a CIGAR gives. For
+`--aligner magicblast` the search program's own file is `<sample>.sam`: its CIGAR is kept and
+used for the pileup, and its FLAG is read as an integer and tested bitwise (`flag & 0x100`,
+`flag & 0x800`). No second search per read is made to recover an alignment.
 
 ---
 
 ## 3. QC flags
 
 A closed vocabulary. Every flag carries a stage, a severity and a count, and **every flag that
-suppresses or down-weights data must appear in the report**. The audit found four places where
-data was dropped with no record at all: single-read references (`sam.py:132`), reads overlapping
-the reference 3' end (`sam.py:178`), ties in the majority vote (`sam.py:283`), and the
-`"256"` string comparison letting combined flags through (`sam.py:41`).
+suppresses or down-weights data must appear in the report**. The audit of the thesis version found
+four places where data was dropped with no record at all: single-read references (`sam.py:132`),
+reads overlapping the reference 3' end (`sam.py:178`), ties in the majority vote (`sam.py:283`),
+and the `"256"` string comparison letting combined flags through (`sam.py:41`).
 
+The table is the vocabulary of `virusmapper/core/flags.py`: the same names, stages and
+severities. Three flags are in the vocabulary and are raised by no part of the program:
+`db_stale`, `ncbi_throttled` and `ncbi_retried`.
+
+<!-- contract:flags -->
 | Flag | Stage | Severity | Meaning |
 | --- | --- | --- | --- |
 | `input_ambiguous_bases` | input | info | IUPAC codes beyond N present; count reported, never a crash |
-| `input_quality_low` | input | warn | fraction of bases below the per-base floor |
+| `input_quality_low` | input | warn | non-redundant sequences whose mean Phred is below `--min-base-phred`; a count, and nothing is removed |
 | `input_mate_mismatch` | input | error | mates differ in compression or record count |
 | `dedup_strand_collapsed` | dedup | info | reads collapsed by reverse complement |
 | `host_filter_skipped` | host | info | no host database supplied |
@@ -241,6 +268,7 @@ the reference 3' end (`sam.py:178`), ties in the majority vote (`sam.py:283`), a
 | `ref_terminal_reads_clipped` | call | info | reads spanning the reference terminus; count given |
 | `ref_tie_position` | call | warn | positions where no base won the vote; count and positions |
 | `ref_uneven_coverage` | call | warn | coverage concentrated in few regions |
+| `ref_below_species_demarcation` | call | warn | mean identity below `--species-demarcation`: evidence of a virus in the genus, not of this species |
 | `ref_circular_wrap` | call | info | alignments wrapped across the origin |
 | `secondary_alignments_excluded` | filter | info | count excluded by `flag & 0x100` |
 | `supplementary_alignments_excluded` | filter | info | count excluded by `flag & 0x800` |
@@ -248,20 +276,46 @@ the reference 3' end (`sam.py:178`), ties in the majority vote (`sam.py:283`), a
 | `db_stale` | config | warn | catalogue older than the staleness window |
 | `ncbi_throttled` | fetch | info | requests delayed by the rate limiter |
 | `ncbi_retried` | fetch | warn | retries performed, with the status codes |
+| `confidence_scaling_unverified` | call | warn | retired, and raised by no run: kept so that a report written by an earlier build still reads back (§4.2) |
 
-`threshold_overridden` is the machine-readable half of the custom-threshold warning requested in
-the intake form: the CLI warns before running, and the flag makes the override visible on the
-report afterwards, so a result produced with non-default thresholds cannot be mistaken for a
-default one.
+`threshold_overridden` is the machine-readable half of the custom-threshold warning: the CLI
+warns before running, and the flag makes the override visible on the report afterwards, so a
+result produced with non-default thresholds cannot be mistaken for a default one.
+
+A raised flag is written as one record, in `flags` of `<sample>_results.json` and of
+`run_manifest.json`, sorted by name:
+
+<!-- contract:flag-record -->
+```jsonc
+{
+  "flag": "ref_low_breadth",
+  "stage": "call",
+  "severity": "warn",
+  "description": "breadth of coverage below the reporting floor",
+  "count": 1,                        // how many: reads, positions or references, by the flag's meaning
+  "detail": ["NC_011620.1"]          // what it was raised for: accessions, or the changed thresholds
+}
+```
+
+<!-- contract:flag-record-optional -->
+| Optional key | When it is missing |
+| --- | --- |
+| `detail` | when the flag is about the run as a whole, as `dedup_strand_collapsed` is |
+
+An evidence record (§4) carries only the names of its own flags, in its `flags` list.
 
 ---
 
 ## 4. Per-virus evidence record
 
 The replacement for `COVERAGE_FRACTION = 0.1`. A reference is **reported** whenever it has any
-retained hit; the thresholds decide its `call`, they never decide whether it is visible. That is
-the "flag weak hits instead of silent drop" default from the intake form.
+retained hit; the thresholds decide its `call`, they never decide whether it is visible. Weak
+hits are flagged, not dropped without a word.
 
+One record per reported reference, in `viruses` of `<sample>_results.json`, the reference with
+the most reads first:
+
+<!-- contract:evidence-record -->
 ```jsonc
 {
   "reference": "NC_001616.1",
@@ -270,45 +324,63 @@ the "flag weak hits instead of silent drop" default from the intake form.
   "source": {                        // what the REFERENCE's record states; never the sample. See 4.5
     "host": "Solanum tuberosum", "country": "Colombia", "segment": null
   },
-  "reads": { "unique": 418, "total": 5120, "rpm": 1678.0 },
+  "reads": {
+    "unique": 418,                   // retained alignments to this reference: its lines in the hits file (2)
+    "total": 5120,                   // the reads those sequences stand for: the sum of their multiplicities
+    "rpm": 1678.0                    // reads.total per million of run.total_reads (4.4), two decimals
+  },
   "coverage": {
-    "breadth_fraction": 0.87,        // covered positions / reference length
-    "depth_mean": 14.2,
+    "breadth_fraction": 0.87,        // covered positions / reference length, four decimals
+    "depth_mean": 14.2,              // the three depth figures are over the covered positions only
     "depth_median": 12,
     "depth_max": 96,
     "uncovered_positions": 1262
   },
   "identity": {
-    "mean_percent": 98.2,            // mean over alignments; NOT the old "Avg. Identity"
-    "median_percent": 98.6,
-    "basis": "alignment"             // states what it is measured over <- fixes AUDIT §3.1
+    "mean_percent": 98.2,            // mean over the retained alignments, two decimals; NOT the old "Avg. Identity"
+    "basis": "alignment",            // states what it is measured over
+    "below_species_demarcation": false   // true when mean_percent is under --species-demarcation
   },
   "evalue": { "median": 2.6e-43, "best": 1.1e-70 },
-  "evenness": 0.97,                  // Shannon index over 100 position bins / ln(100); see 4.2
-  "dispersion": 6.74,                // agreement of the cumulative-sum vector with uniform; see 4.2
-  "position_bins": [3, 5, 4, 4, …],  // exactly 100 integers: the cᵢ of 4.2. Sums to reads.unique. See 4.5
-  "confidence_percent": 100.0,       // empirical logistic in (E, D); see 4.2. NOT P(infection)
+  "evenness": 0.97,                  // Shannon index over 100 position bins / ln(100), four decimals; see 4.2
+  "dispersion": 6.74,                // agreement of the cumulative-sum vector with uniform, four decimals; see 4.2
+  "position_bins": [3, 5, 4, 4],     // exactly 100 integers (four are shown): the cᵢ of 4.2. See 4.5
+  "confidence_percent": 100.0,       // empirical logistic in (E, D), one decimal; see 4.2. NOT P(infection)
   "confidence_basis": "pvdp-2021-logistic",   // names the fit, so the figure is never read as a probability
   "consensus": {
-    "length": 8442,
-    "called_positions": 8442,        // MUST equal reference length; a tie emits a code, never a gap
-    "ambiguous_positions": 1262,
+    "length": 9676,                  // positions left when the uncovered ends are cut off
+    "called_positions": 9704,        // MUST equal reference_length; a tie emits a code, never a gap
+    "reference_length": 9704,
+    "ambiguous_positions": 14,       // positions of `length` with no base called
     "tie_positions": 3,
-    "sha256": "sha256:…"
+    "coverage_percent": 99.86,       // positions of `length` that have a call, as a percentage
+    "identity_percent": 97.0,        // called positions that match the reference, as a percentage
+    "identity_basis": "covered_positions"   // states what identity_percent is measured over
   },
   "call": "detected",                // detected | weak | below_threshold
-  "call_reasons": ["breadth>=0.5", "depth_median>=10", "rpm>=10"],
-  "flags": ["ref_tie_position"],
-  "confirmation_required": true      // always true; HTS detection does not establish causality
+  "call_reasons": ["breadth=0.87 (floor 0.5)", "depth_median=12 (floor 10)"],   // the floors it met
+  "call_failures": [],               // the floors it missed, in the same form; empty for `detected`
+  "is_demo_slice": false,            // true for a reference the catalogue marks as a cut-down demo record
+  "confirmation_required": true,     // always true; HTS detection does not establish causality
+  "flags": ["ref_tie_position"]      // the names of this reference's own flags (3)
 }
 ```
 
-Two invariants the audit's worst defect makes necessary. `consensus.called_positions` **must**
-equal the reference length: the current code appends nothing on a two-way tie, so `codes` shortens
-and `ScaffoldCoder.translate` pairs every later base with the wrong reference base, frame-shifting
-the rest of the consensus. And `coverage.breadth_fraction` is computed from the reference length,
-never from the length of the call list, which today silently overstates breadth whenever a tie has
-occurred.
+Every key of the example is in every record. Two keys that an earlier text of this page listed
+are not written: `identity.median_percent` and `consensus.sha256`. `call_reasons` holds lines of
+the form `breadth=0.87 (floor 0.5)`, not of the form `breadth>=0.5`.
+
+**How the call is made.** Seven floors are tried: breadth, median depth, reads, the
+read-distribution score, mean identity, RPM and evenness (§4.1). A record that meets all seven
+is `detected`. A record that misses any of them is `weak` when its breadth is at or above
+`--weak-breadth`, and `below_threshold` when it is under it. Each floor is written to
+`call_reasons` or to `call_failures` as `name=value (floor value)`.
+
+Two invariants. `consensus.called_positions` **must** equal the reference length: the thesis
+version appended nothing on a two-way tie, so its call list grew shorter than the genome and every
+later base was paired with the wrong reference base, which shifted the rest of the consensus. And
+`coverage.breadth_fraction` is computed from the reference length, never from the length of the
+call list, which in the thesis version overstated breadth whenever a tie had occurred.
 
 `confirmation_required` is fixed `true` and is rendered on every report. EPPO PM 7/151 and
 VALITEST D2.2 both hold that HTS detection must be confirmed by an independent targeted assay; a
@@ -317,8 +389,10 @@ field that cannot be switched off is the cheapest way to keep the tool honest.
 ### 4.1 Default thresholds
 
 Defaults, not science. Every one is a CLI argument, and overriding any of them raises
-`threshold_overridden` and prints a warning before the run starts.
+`threshold_overridden` and prints a warning before the run starts. The values are those of
+`Thresholds.DEFAULTS` in `virusmapper/core/evidence.py`, and a test compares this table with it.
 
+<!-- contract:thresholds -->
 | Parameter | Default | Note |
 | --- | --- | --- |
 | `--min-breadth` | 0.50 | was an unqualified 0.10, with nothing else |
@@ -326,15 +400,16 @@ Defaults, not science. Every one is a CLI argument, and overriding any of them r
 | `--min-reads` | 10 | did not exist |
 | `--min-identity` | 90.0 | did not exist |
 | `--max-evalue` | 1e-10 | did not exist |
-| `--min-base-phred` | 20 | replaces the mean-Phred-over-30 cut |
-| `--weak-breadth` | 0.10 | at or above this, below `--min-breadth` → `call: "weak"` |
+| `--min-base-phred` | 20 | a sequence whose mean Phred is under it is counted in `input_quality_low`; no read and no base is removed by it |
+| `--weak-breadth` | 0.10 | a record that misses a floor is `weak` at or above this breadth, and `below_threshold` under it |
 | `--min-confidence` | 50.0 | PVDP's `-probability` default, applied |
 | `--min-rpm` | 0.1 | PVDP's `-RPM` default, which PVDP parses and never applies |
 | `--min-evenness` | 0.5 | PVDP's `-eveness` default, which PVDP parses and never applies |
 | `--species-demarcation` | 90.0 | below this, a hit is a divergent virus in the genus |
 
-Everything between `--weak-breadth` and `--min-breadth` is reported as `weak` with its reasons,
-which is where the old tool's silent false positives lived.
+A record that misses a floor is still reported, as `weak` or `below_threshold` with its reasons.
+The thesis version reported every reference above a breadth of 0.10 with no mark, which is where
+its silent false positives lived.
 
 ### 4.2 The PVDP evidence statistics, as published
 
@@ -406,8 +481,9 @@ are RPM 0.1, counts 1, evenness 0.5, probability 50, species demarcation 90; thi
 collapsed read is not evidence and the audit found single reads being reported as detections.
 
 **Template length.** The paper gives the range 18–21 nt. PVDP's search uses **21**, so 21 is the
-default here, to keep a run comparable with the published results. It remains settable, and a
-shorter template is the more sensitive choice against a divergent target.
+default here, to keep a run comparable with the published results. It remains settable: a
+shorter template lets an alignment start from a shorter exact match, which matters for a
+divergent target.
 
 ### 4.3 Alignment parameters adopted from the paper
 
@@ -418,12 +494,30 @@ that 10% of simulated reads are still detected at **68.9%** identity under dc-me
 past the point that discards divergent isolates. These are cited measurements from the paper on
 simulated data, not VirusMAPPER measurements, and are labelled as such wherever they appear.
 
-### 4.4 The `run` block of `<sample>_results.json`
+### 4.4 `<sample>_results.json` and its `run` block
 
-`<sample>_results.json` holds `run`, `catalogue` (§1.2), `thresholds` (§4.1), `viruses` (the
-records of this section), `flags` (§3), `confirmation_required`, `constraints` (§5.1) and
-`outputs`. The `run` block says which run this is and where its reads went:
+`<sample>_results.json` holds seven keys:
 
+<!-- contract:results-json -->
+```jsonc
+{
+  "run": {},                         // which run this is and where its reads went: the block below
+  "catalogue": {},                   // the catalogue that was searched, as in the manifest (5)
+  "thresholds": {},                  // the eleven thresholds in force, by name: `parameters.resolved` of 5
+  "viruses": [],                     // the evidence records (4), the reference with the most reads first
+  "flags": [],                       // the flag records of the run (3)
+  "confirmation_required": true,     // always true
+  "constraints": {}                  // what the tool may and may not claim (5.1)
+}
+```
+
+The file holds no `outputs` key. `virusmapper run --json` prints the same object with one more
+key, `outputs`, which gives the path of each file by its kind; the files themselves are listed in
+`outputs` of the manifest (§5).
+
+The `run` block says which run this is and where its reads went:
+
+<!-- contract:results-run -->
 ```jsonc
 {
   "run_id": "a1b2c3d4e5f6",          // 12 hexadecimal characters, the same as in the manifest
@@ -436,8 +530,8 @@ records of this section), `flags` (§3), `confirmation_required`, `constraints` 
   "collapsed_reads": 4097,           // non-redundant sequences after the collapse
   "reads_aligned": 4800,             // reads with at least one retained alignment to a reference
   "reads_unaligned": 0,              // total_reads − reads removed as host − reads_aligned
-  "aligner": "dc-megablast",
-  "host_subtraction": null           // null, or the manifest's host_database record (§5)
+  "aligner": "dc-megablast",         // dc-megablast | magicblast
+  "host_subtraction": {}             // null with no host database; if not, the host_database record of 5
 }
 ```
 
@@ -478,6 +572,7 @@ recompute all three, or draw the distribution, without the hits file.
 
 One per run. Written even when the run fails, so a failure is as auditable as a result.
 
+<!-- contract:manifest -->
 ```jsonc
 {
   "manifest_version": "1.2",                 // 1.1 added `constraints` and the catalogue class;
@@ -493,41 +588,92 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
   "started_at": "2026-12-30T09:14:02-05:00",
   "finished_at": "2026-12-30T09:41:55-05:00",
   "status": "completed",                     // completed | failed | cancelled
-  "virusmapper": { "version": "2.0.0", "git_commit": "…", "interface": "cli" },
+  "virusmapper": { "version": "2.0.0", "interface": "cli" },
   "platform": { "os": "Windows-11", "arch": "x86_64", "python": "3.12.7", "cpu_count": 8, "gpu_used": false },
-  "external_tools": [                        // resolved paths and real --version output
-    { "name": "magicblast", "version": "1.7.0", "path": "…", "sha256": "sha256:…" },
-    { "name": "blastn", "version": "2.16.0+", "path": "…", "sha256": "sha256:…" }
+  "external_tools": [                        // the search program of the run and makeblastdb:
+                                             // resolved path and real -version output
+    { "name": "blastn", "version": "blastn: 2.16.0+", "path": "/usr/bin/blastn", "sha256": "sha256:…",
+      "error": "what went wrong when the program was started" }
   ],
-  "catalogue": { "catalogue_id": "vm-solanaceae-co", "version": "2026.12.0",
-                 "catalogue_class": "custom",   // custom | demo | thesis_test | legacy_table; see 1.2
-                 "catalogue_sha256": "sha256:…", "sequence_sha256": "sha256:…",
-                 "ictv_msl": "MSL41" },
-  "catalogue_mask": "none",                  // none | used | not in the index | not used by magicblast
-  "host_database": null,                     // null, or: path, name, files[{name,bytes,sha256}], parameters
-                                             // {task, min_identity_percent, min_query_coverage_percent, max_evalue},
-                                             // sequences_removed/kept, reads_removed/kept
-  "inputs": [ { "role": "R1", "path": "…", "bytes": 0, "sha256": "sha256:…", "reads": 0 } ],
-  "parameters": { "resolved": {}, "overridden": [], "defaults_version": "1.0" },
+  "catalogue": {                             // the catalogue's own metadata as it was read (1.2);
+                                             // a catalogue can carry more keys than these
+    "catalogue_id": "vm-solanaceae-co", "version": "2026.12.0",
+    "catalogue_class": "custom",             // custom | demo | thesis_test | legacy_table; see 1.2
+    "ictv_msl": "MSL41", "record_count": 412,
+    "format": "json",                        // json | legacy-tsv
+    "catalogue_sha256": "sha256:…",          // the two checksums are computed from the files
+    "sequence_sha256": "sha256:…"            // when the catalogue is read, not read from it
+  },
+  "catalogue_mask": "none",                  // none | used | not in the index | not used by magicblast; see 5.3
+  "host_database": {},                       // null with no host database; if not, the record below
+  "inputs": [ { "role": "R1", "path": "/data/plot_7_R1.fastq.gz", "reads": 1000000, "bytes": 52428800,
+                "sha256": "sha256:…" } ],     // `reads` of R1 is the count over all input files; null for R2
+  "parameters": {
+    "resolved": {                            // every threshold of 4.1, by name, with the value in force
+      "min_breadth": 0.5, "weak_breadth": 0.1, "min_depth_median": 10, "min_reads": 5,
+      "min_identity": 90.0, "max_evalue": 1e-10, "min_base_phred": 20, "min_confidence": 50.0,
+      "species_demarcation": 90.0, "min_rpm": 0.1, "min_evenness": 0.5
+    },
+    "overridden": [ { "name": "min_reads", "default": 10, "value": 5 } ],   // empty for a default run
+    "defaults_version": "1.0"
+  },
   "stages": [                                // one entry per stage, with what it dropped
-    { "name": "dedup", "started_at": "…", "duration_s": 25.6,
-      "in": 1000000, "out": 417828, "dropped": 0, "flags": ["dedup_strand_collapsed"] }
+    { "name": "dedup", "duration_s": 25.6,
+      "in": 1000000, "out": 417828, "dropped": 0, "flags": [] }
   ],
   "ncbi": { "requests": 0, "cache_hits": 0, "throttle_waits_s": 0.0, "retries": [], "api_key_used": false },
-  "outputs": [ { "path": "…_summary.tsv", "kind": "summary_tsv", "sha256": "sha256:…" } ],
+  "outputs": [ { "path": "/results/…/plot_7_summary.tsv", "kind": "summary_tsv", "bytes": 809,
+                 "sha256": "sha256:…" } ],
                                              // kinds: summary_tsv, results_json, hits_jsonl,
                                              // consensus_fasta, report_pdf
   "report_pdf": { "written": true, "name": "plot_7_report.pdf", "seconds": 0.012,
-                  "summarised": false },     // see 5.4
-  "flags": [],
+                  "summarised": false, "error": "why the file could not be written" },   // see 5.4
+  "flags": [],                               // the flag records of the run (3)
   "resources": {                             // what the run asked for and what it took; see 5.3
     "threads_requested": 8,                  // the --threads value; null when none was given
     "threads_shared": "by query",            // the virus search: one processor | by query | by database
     "threads_shared_host": null,             // the host step, the same words; null when there was none
     "peak_memory_mb": { "virusmapper": 412.6, "search_programs": null }   // null: not determined
   },
-  "error": null,
-  "constraints": { }                         // what the tool may and may not claim; see 5.1
+  "error": null,                             // null, or the message of the error that ended the run
+  "constraints": {}                          // what the tool may and may not claim; see 5.1
+}
+```
+
+<!-- contract:manifest-optional -->
+| Optional key | When it is missing |
+| --- | --- |
+| `catalogue_mask` | when the run failed before the catalogue was read |
+| `catalogue.*` | `catalogue` is `{}` when the catalogue could not be read, and can hold more keys than the example: whatever the catalogue's own metadata holds (§1.2) |
+| `external_tools[].sha256` | when the program was not found |
+| `external_tools[].error` | when the program was found and it started, which is the usual case |
+| `report_pdf.name` | when the PDF could not be written |
+| `report_pdf.seconds` | when the PDF could not be written |
+| `report_pdf.summarised` | when the PDF could not be written |
+| `report_pdf.error` | when the PDF was written, which is the usual case |
+
+`report_pdf` is `null` on a run that failed or was stopped, and `host_database` is `null` when no
+host database was given. Three keys that an earlier text of this page listed are not written:
+`virusmapper.git_commit`, `started_at` in an entry of `stages`, and a `magicblast` entry in
+`external_tools` on a run that used the default search. `<sample>_hits.tsv` and `<sample>.sam`
+are the search program's own files and are not in `outputs`.
+
+With `--host-db`, `host_database` here and `run.host_subtraction` in the results file (§4.4)
+hold the same record:
+
+<!-- contract:host-database -->
+```jsonc
+{
+  "path": "/data/potato-host",               // the stem of the BLAST database
+  "name": "potato-host",
+  "parameters": { "task": "megablast", "min_identity_percent": 90.0,
+                  "min_query_coverage_percent": 80.0, "max_evalue": 1e-10 },
+  "sequences_removed": 1903,                 // non-redundant sequences
+  "sequences_kept": 2194,
+  "reads_removed": 2308,                     // the reads those sequences stand for
+  "reads_kept": 2492,
+  "files": [ { "name": "potato-host.nsq", "bytes": 1610, "sha256": "sha256:…" } ]
+                                             // the sequence volumes of the host database
 }
 ```
 
@@ -543,8 +689,9 @@ because it is written after the manifest it prints.
 
 Nothing here is cosmetic. Pinning the tool versions, the catalogue version and checksum, the ICTV
 MSL, the resolved parameters and which of them were overridden is what makes a result
-reproducible — and it is exactly the per-step record EPPO PM 7/151 expects a report to carry. It is also the thing the current tool cannot produce at all: today a result records neither
-which database it came from nor which thresholds produced it.
+reproducible — and it is exactly the per-step record EPPO PM 7/151 expects a report to carry. It
+is also what the thesis version could not produce at all: a result of that version records
+neither which database it came from nor which thresholds produced it.
 
 ### 5.1 The `constraints` block, and where the same statements appear
 
@@ -552,6 +699,7 @@ What the tool may and may not claim is data, not prose. `virusmapper/core/constr
 only place the wording lives (ADR-018), and the block below is written into both
 `run_manifest.json` and `<sample>_results.json`:
 
+<!-- contract:constraints -->
 ```jsonc
 {
   "tool_class": "screening_triage",
@@ -565,18 +713,25 @@ only place the wording lives (ADR-018), and the block below is written into both
   "confirmation_notice": "High-throughput sequencing does not establish causality. …",
   "wet_lab_validation": false,
   "performance_metrics_stated": false,
-  "no_performance_claim": "No sensitivity, specificity, false positive rate, limit of detection or accuracy figure is stated …"
+  "no_performance_claim": "No sensitivity, specificity, false positive rate, limit of detection or accuracy figure is stated …",
+  "prohibited_metrics": ["sensitivity", "specificity", "limit of detection"]
+                                             // the words no output may put beside a figure; nine of them
 }
 ```
 
-The same statements travel with every other output, so that a file separated from its results
-folder still says what it is:
+The same statements travel with every output a person reads, so that a file separated from its
+results folder still says what it is:
 
 | Output | Carries |
 | --- | --- |
-| text report | the scope notice above the table; the catalogue's id, version and class; the four paragraphs at the foot |
-| `<sample>_summary.tsv` | three `#` comment lines ahead of the header; columns `below_species_demarcation` and `confirmation_required` |
-| `<sample>_consensus.fasta` | each header: `reads= rpm= breadth= identity= confidence_read_distribution= call= below_species_demarcation=` then `screening-not-diagnostic confirm-by-independent-assay-EPPO-PM-7/151 no-validation-no-performance-metrics` |
+| text report | the scope notice and the confirmation notice above the table; the catalogue's id, version and class; the four paragraphs at the foot |
+| `<sample>_results.json` | the `constraints` block; `confirmation_required` on the file and on every record |
+| `run_manifest.json` | the `constraints` block, on a failed run too |
+| `<sample>_summary.tsv` | three `#` comment lines ahead of the header: the scope, the confirmation notice, and what `confidence_percent` is; columns `below_species_demarcation` and `confirmation_required` |
+| `<sample>_consensus.fasta` | each header: `reads= rpm= breadth= identity= confidence_read_distribution= call=`, then `below_species_demarcation=true` only for a record below the demarcation, then `screening-not-diagnostic confirm-by-independent-assay-EPPO-PM-7/151 no-validation-no-performance-metrics` |
+| `<sample>_report.pdf` | the confirmation notice and the line on the score on every page; see 5.4 |
+| `<sample>_hits.jsonl`, `<sample>_hits.tsv`, `<sample>.sam` | nothing. They hold alignments for a program to read: no call, no score and no name of a virus. Every line of the first is one record of §2, and the other two are written by the search program itself. The manifest beside them carries the block |
+| `<sample>_nr.fasta`, `<sample>_nr_nohost.fasta` | nothing. They hold the reads of the sample and no result, and are kept only on request |
 | the depth drawing in the window | the closest reference, call, identity, flags and read-distribution score of the same record, in the same panel |
 | the window | the call, identity and flags in every row; the four paragraphs; the scope notice at the foot of every view; the same text report on request |
 
@@ -597,15 +752,32 @@ operating system's data directory when none is given):
 ```
 <out>/
   results-{kind}-{sample}-{database}-{date}-{time}-{id}/
-    <sample>_results.json      the run block (4.4), the evidence records (4) and the constraints (5.1)
-    <sample>_summary.tsv       one row per reported reference
-    <sample>_hits.jsonl        one record per retained alignment (2)
-    <sample>_hits.tsv          the search program's own table (dc-megablast; <sample>.sam for magicblast)
-    <sample>_consensus.fasta   only when a reference is called detected or weak
-    run_manifest.json          this section; written on a failed run too
 ```
 
-for example `results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3`. The name
+These are all the files a results folder can hold. `<sample>` is `run.sample` (§4.4):
+
+<!-- contract:results-folder -->
+| File | Written | What it is |
+| --- | --- | --- |
+| `run_manifest.json` | every run | section 5; written on a failed or stopped run too |
+| `<sample>_results.json` | every completed run | the run block (4.4), the evidence records (4) and the constraints (5.1) |
+| `<sample>_summary.tsv` | every completed run | one row per reported reference (5.6) |
+| `<sample>_hits.jsonl` | every completed run | one record per retained alignment (2); empty when there is none |
+| `<sample>_report.pdf` | every completed run | the PDF report (5.4); missing only when it could not be written, and the manifest then says why |
+| `<sample>_hits.tsv` | with the default search | the table BLAST+ wrote (2); empty when there is no alignment |
+| `<sample>.sam` | only with `--aligner magicblast` | the file Magic-BLAST wrote, in place of `<sample>_hits.tsv` |
+| `<sample>_consensus.fasta` | only when a reference is called `detected` or `weak` | the consensus of each such reference: upper case where it matches the reference, lower case where it differs, an IUPAC code at a tie, `n` where there is no coverage |
+| `<sample>_nr.fasta` | only with `--keep-intermediates` | the non-redundant sequences: `SEQ_<rank>`, the number of reads and the mean Phred in the header |
+| `<sample>_nr_nohost.fasta` | only with `--keep-intermediates` and `--host-db` | the same, without the sequences removed as host |
+| `<sample>_report_light.pdf` | only by `virusmapper report` | the report on white paper (5.4) |
+| `<sample>_report_full.pdf` | only by `virusmapper report` | the report with a row for every reference (5.4) |
+| `<sample>_report_full_light.pdf` | only by `virusmapper report` | both of the above |
+
+A run that fails or is stopped part-way leaves the manifest and whatever it had written by then,
+which can include `<sample>_nr.fasta`: a completed run removes that file as its last step.
+
+The folder is named, for example,
+`results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3`. The name
 is `results` and six fields, separated by hyphens:
 
 | Field | What it is | Limit |
@@ -710,8 +882,13 @@ missing key as `false`.
 - **It can never fail a run.** It is written last, after the results and the manifest. If it
   cannot be written the run stays `completed`, `report_pdf.written` is `false` with the reason,
   and no `report_pdf` entry is added to `outputs`.
-- **Its own entry is not on its own last page.** That page lists the run's files with their
-  checksums, read from the manifest as it was before the PDF existed.
+- **Its own entry is not on its own last page.** That page lists the run's other files with
+  their checksums, so a report written at the end of a run and one written again later list the
+  same files.
+- **The manifest follows a report that is written again.** `virusmapper report RUN --pdf`
+  replaces the run's own report and corrects that file's size and checksum in `outputs`. Nothing
+  else in the manifest changes. A white copy for printing and a `--full` copy have names of their
+  own and are not listed.
 - **What every page carries**: the confirmation notice (EPPO PM 7/151) and the line saying the
   score is the read-distribution score and not a probability of infection. The first page carries
   the screening notice, the results folder, the run id, the catalogue with its class, and a
@@ -801,37 +978,96 @@ not recomputed. `confirmation_required` is `true` on every row.
 
 ---
 
+### 5.6 The summary table and the text report
+
+Both show figures of the evidence records (§4) and compute nothing of their own. A test reads
+the two tables below and compares every cell of a real run with the field it names.
+
+**`<sample>_summary.tsv`** has three `#` comment lines (§5.1), then a header line, then one row
+per evidence record in the order of `viruses`. Fields are separated by tabs. The columns, in
+order:
+
+<!-- contract:summary-columns -->
+| Column | Field of the record | Written as |
+| --- | --- | --- |
+| `reference` | `reference` | text |
+| `name` | `taxonomy.name` | text |
+| `genus` | `taxonomy.genus` | text |
+| `family` | `taxonomy.family` | text |
+| `call` | `call` | text |
+| `reads` | `reads.total` | number |
+| `rpm` | `reads.rpm` | number |
+| `breadth_fraction` | `coverage.breadth_fraction` | number |
+| `depth_median` | `coverage.depth_median` | number |
+| `identity_percent` | `identity.mean_percent` | number |
+| `below_species_demarcation` | `identity.below_species_demarcation` | true or false |
+| `evenness` | `evenness` | number |
+| `dispersion` | `dispersion` | number |
+| `confidence_percent` | `confidence_percent` | number |
+| `tie_positions` | `consensus.tie_positions` | number |
+| `confirmation_required` | `confirmation_required` | true or false |
+| `flags` | `flags` | names joined by `;` |
+
+A `number` is the figure of the results file with no further rounding. `true or false` is in
+lower case. `flags` is empty when the record has none.
+
+**The text report** is what `virusmapper run` prints at its end and what `virusmapper report RUN`
+prints again from the results file. It is printed, not written to the folder. Its table has one
+row per evidence record, or one row per name group for a run that reports more than 20 references
+(§5.4). The columns, in order:
+
+<!-- contract:text-report-columns -->
+| Column | Field of the record | Shown as |
+| --- | --- | --- |
+| `ACCESSION` | `reference` | text |
+| `CLOSEST REFERENCE` | `taxonomy.name` | text, 30 characters at most |
+| `CALL` | `call` | text |
+| `READS` | `reads.total` | number |
+| `RPM` | `reads.rpm` | number |
+| `BREADTH` | `coverage.breadth_fraction` | times 100, one decimal, then % |
+| `IDENT` | `identity.mean_percent` | one decimal, then % |
+| `CONF` | `confidence_percent` | one decimal |
+
+So a breadth of `0.9971` is shown as `99.7%`, and an identity of `97.2` as `97.2%`. `IDENT` is
+`n/a` when the record has no mean identity. `CONF` is the read-distribution score, not a
+probability of infection.
+
+---
+
 ## 6. What is deliberately not in v1
 
 - **No field named `probability`.** The PVDP statistic is implemented as `confidence_percent`
   with `confidence_basis`, because the paper's own derivation shows it is an empirical logistic fit
   to twelve datasets measuring whether the hit distribution looks like a true positive — not a
-  probability that the plant is infected. Emitting it as "probability" would be the unverified
-  claim the brief forbids; emitting it as confidence, with its basis named and the paper cited, is
+  probability that the plant is infected. Written as "probability" it would be a claim that
+  nothing supports; written as confidence, with its basis named and the paper cited, it is
   accurate.
 - **Viroids and satellites** — `agent_class` and `molecule.topology` are in the schema so that
   adding them in v2 is data work, not a migration. v1 emits `"virus"` and refuses other values.
 - **Vector-borne inference** — `vectors` is metadata, displayed and never used to classify.
-- **Any AI-generated field** — deferred to Phase 3 behind a feature flag. When it arrives, every
-  such field carries its source accession or computed output and a confidence, per the brief.
+- **Any AI-generated field** — none is written. If one is added, it is behind a feature flag, and
+  every such field carries its source accession or computed output and a confidence.
 
-## 7. Open items
+## 7. What is not specified
 
-1. ~~`outputTables.py`, for the two `CS` scaling points in §4.2 and the three missing parameter
-   defaults.~~ **Closed 2026-12-30.** Both scaling points and all
-   five defaults were confirmed against the group's own script. See §4.2.
-   Still unknown from that folder: **how the reference database was annotated.** It is 37,019
-   sequences and 112,542,625 bases, built 27 April 2020, masked with DUST at window 64, level 20,
-   linker 1 plus WindowMasker at defaults, covering 2,856 species across 137 genera of which 2,893
-   accessions are RefSeq — but no build script was in the folder, so the curation criteria are not
-   recorded anywhere. `virusmapper db build` therefore records its own criteria explicitly
-   (§1.1) rather than inheriting undocumented ones. For the same reason that snapshot is
-   treated as a **thesis test database**, never as an audited reference catalogue: `db import
-   --thesis-test-db` stamps it `catalogue_class: thesis_test` (§1.2, ADR-019).
-2. Which instrument the README's "health risk" sentence meant — the ICA regulated-pest list or
-   the seed certification tolerances the paper cites.
-3. The v1 accession list itself. The group's record gives the starting set for eastern Antioquia —
-   PVS and PYVV at 100% of sampled *S. phureja* sprouts, then PLRV, PVY, PVX, PVV (Sierra Mejía et
-   al. 2020), plus PMTV (PVDP 2021). **No accession in this document has been verified against
-   NCBI**, because this environment cannot reach `eutils.ncbi.nlm.nih.gov`; `NC_001616.1` and
-   `NC_011620.1` are carried over from the repository's own demo data.
+1. **How the thesis test database was annotated.** The two scaling points of `CS` in §4.2 and
+   all five parameter defaults were confirmed on 2026-12-30 against the group's own script,
+   `outputTables.py` (§4.2). The reference database of the same folder is 37,019 sequences and 112,542,625 bases,
+   built 27 April 2020, masked with DUST at window 64, level 20, linker 1 plus WindowMasker at
+   defaults, covering 2,856 species across 137 genera of which 2,893 accessions are RefSeq. The
+   folder holds no build script, so the curation criteria are not recorded anywhere.
+   `virusmapper db build` therefore records its own criteria explicitly (§1.1) and inherits
+   none. For the same reason that snapshot is treated as a **thesis test database**, never as an
+   audited reference catalogue: `db import --thesis-test-db` stamps it
+   `catalogue_class: thesis_test` (§1.2, ADR-019).
+2. **Which instrument `regulatory.scheme` names for the potato viruses.** The README of the
+   thesis version said its set was filtered to pathogens listed as a health risk. The sentence
+   fits two instruments: the ICA list of regulated pests, and the seed certification tolerances
+   that the PVDP paper cites (§1). No source says which one was meant, so `regulatory` is empty
+   for those references.
+3. **The accession list of v1.** The group's record gives the starting set for eastern
+   Antioquia: PVS and PYVV at 100% of sampled *S. phureja* sprouts, then PLRV, PVY, PVX, PVV
+   (Sierra Mejía et al. 2020), plus PMTV (PVDP 2021). **No accession in this document has been
+   checked against NCBI.** `NC_001616.1` and `NC_011620.1` are carried over from the
+   repository's own demo data. The accessions in the examples of this page are provisional
+   until they are checked against NCBI's records.

@@ -1212,7 +1212,9 @@ def _run_record(flow, run):
     ]
     _facts(flow, pairs)
     flow.y += 5
-    outputs = manifest.get("outputs", [])
+    # The report is not on its own list: a report written at the end of a run
+    # and one written again later then show the same files.
+    outputs = [item for item in manifest.get("outputs", []) if item.get("kind") != "report_pdf"]
     if outputs:
         rows = [{"cells": [os.path.basename(str(item.get("path", ""))), item.get("kind", ""),
                            _count(item.get("bytes")),
@@ -1394,6 +1396,44 @@ def write_run_pdf(run_directory, path=None, paper="dark", created=None, full=Fal
         created = datetime.datetime.now().astimezone()
     return render_run(run, path or run_pdf_path(run, paper=paper, full=full), paper=paper,
                       created=created, full=full)
+
+
+def record_run_pdf(run_directory, path):
+    """Bring the manifest's line for a run's own PDF up to date after it was written again.
+
+    The manifest lists every file of the run with its size and checksum. A
+    report written again later is a new file, so its line is corrected, and a
+    run whose report could not be written at the time gets its line now. Only
+    that line and the ``report_pdf`` block change. Returns whether a manifest
+    was there to correct.
+    """
+
+    from virusmapper.core.catalogue import file_sha256
+
+    manifest_path = os.path.join(run_directory, "run_manifest.json")
+    if not os.path.isfile(manifest_path):
+        return False
+    with open(manifest_path, "r", encoding="utf-8") as handle:
+        document = json.load(handle)
+    name = os.path.basename(path)
+    outputs = document.setdefault("outputs", [])
+    lines = [item for item in outputs if item.get("kind") == "report_pdf"
+             and os.path.basename(str(item.get("path", ""))) == name]
+    if not lines:
+        lines = [{"path": path, "kind": "report_pdf"}]
+        outputs.append(lines[0])
+    for line in lines:
+        line["bytes"] = os.path.getsize(path)
+        line["sha256"] = file_sha256(path)
+    block = dict(document.get("report_pdf") or {})
+    block.pop("error", None)
+    block.update({"written": True, "name": name,
+                  "summarised": is_summarised(load_run(run_directory))})
+    document["report_pdf"] = block
+    with open(manifest_path, "w", encoding="utf-8") as handle:
+        json.dump(document, handle, indent=2, sort_keys=False)
+        handle.write("\n")
+    return True
 
 
 # ------------------------------------------------------- several runs

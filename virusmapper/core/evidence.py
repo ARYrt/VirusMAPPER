@@ -263,7 +263,10 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
         if pileup.wrapped:
             flags.raise_flag("ref_circular_wrap", count=pileup.wrapped,
                              detail=reference.accession)
-        if evenness_value < 0.5 and pileup.reads:
+        # The same floor as the evenness check above. It was a fixed 0.5 here,
+        # so a run with another --min-evenness passed the check and still got
+        # the flag, or failed it without one.
+        if evenness_value < thresholds["min_evenness"] and pileup.reads:
             flags.raise_flag("ref_uneven_coverage", detail=reference.accession)
 
     divergent = (

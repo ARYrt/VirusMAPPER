@@ -37,7 +37,7 @@ The reference database and the test FASTQ files are **not in the repository on `
 
 **This refactor is a genuine improvement and is the right foundation to build on.** Module boundaries are sensible, names are honest, and the docstrings are unusually candid about what the original code did. It is, however, explicitly a *behaviour-preserving* refactor: the test suite asserts the legacy behaviour, including behaviour that is wrong (see 3.1 and 5.1).
 
-**Test run in a clean container:** 18 of 20 tests pass. The 2 failures (`InterfaceTests::test_tabs_read_layout_and_file_selection`, `EntryPointTests::test_script_exposes_package_main`) are both `ModuleNotFoundError: No module named 'tkinter'` — an environment gap in the container, not a logic failure. I could not verify those two.
+**Test run in a clean container:** 18 of 20 tests pass. The 2 failures (`InterfaceTests::test_tabs_read_layout_and_file_selection`, `EntryPointTests::test_script_exposes_package_main`) are both `ModuleNotFoundError: No module named 'tkinter'` — an environment gap in the container, not a logic failure. Those two tests were not verified.
 
 ### 1.3 Inventory of what is missing from the repository
 
@@ -116,7 +116,7 @@ Current vs target, condensed:
 | Output | FASTA + TSV + PNGs | FASTA, TSV/CSV, JSON, HTML/PDF report, `run_manifest.json` |
 | Reproducibility | None | Manifest with every version, parameter and checksum; locked environment |
 | Packaging | "install Python, BLAST+, Magic-BLAST yourself", code on Drive | One installer or portable archive per OS from GitHub Releases, aligner binaries bundled, test files included |
-| Tests | 20 behaviour-preserving tests, 2 unrunnable here | Unit + integration with recorded fixtures, golden outputs, CI on all three OSes |
+| Tests | 20 behaviour-preserving tests, 2 of which need Tk to run | Unit + integration with recorded fixtures, golden outputs, CI on all three OSes |
 
 ---
 
@@ -163,7 +163,7 @@ Same function: `covered / length` and `(covered - exact_matches) / covered` both
 `sam.py:178-179`: `if (start + len(read)) > length: return`. Every read spanning the reference terminus is discarded, biasing coverage downward at the 3' end. Circular genomes (for example geminiviruses, and viroids, which are circular by definition) have no handling at all.
 
 **S3 — Viroids and satellites are not representable.**
-The reference table schema (`references.py:9-23`) has no field for molecule topology, genome type, or virus/viroid/satellite class, and the pipeline assumes linear reference coordinates throughout. Expanding scope to plant viroids and satellites — which the mission brief requires — needs a schema change, not a data addition.
+The reference table schema (`references.py:9-23`) has no field for molecule topology, genome type, or virus/viroid/satellite class, and the pipeline assumes linear reference coordinates throughout. Expanding scope to plant viroids and satellites — which the rework requires — needs a schema change, not a data addition.
 
 **S4 — No host or vector metadata model.**
 There is a single free-text `host` column, carrying `-` for both demo records. Nothing links a reference to a crop species, a family (*Solanaceae*, *Brassicaceae*, *Cucurbitaceae*, *Fabaceae*), or a vector taxon.
@@ -200,7 +200,7 @@ There is a single free-text `host` column, carrying `-` for both demo records. N
 `alignment.py:109` initialises `start_subject = 2000000` as a sentinel and returns it unchanged when nothing parses. `sam.py:203` then sets `position = start_subject - 1` and `matrix.iat[0, position]` indexes a DataFrame with `length + 10` columns. That is an unhandled exception on the Tk thread, i.e. the application dies.
 
 **S2 — `complement()` raises on any IUPAC ambiguity code except N.**
-`sequences.py:8-20` maps only `A T G C N`, upper-case. Real FASTQ contains `R Y S W K M B D H V` and, from some pipelines, lower-case bases. Each is an unhandled `KeyError` on the UI thread. The mission brief names ambiguous IUPAC bases as an edge case to verify; this is where it fails.
+`sequences.py:8-20` maps only `A T G C N`, upper-case. Real FASTQ contains `R Y S W K M B D H V` and, from some pipelines, lower-case bases. Each is an unhandled `KeyError` on the UI thread. Ambiguous IUPAC bases are a named edge case of the rework; this is where it fails.
 
 **S2 — Missing external tools are unhandled.**
 Nothing checks that `magicblast` and `blastn` are on `PATH`. `subprocess.Popen` raises `FileNotFoundError`, uncaught, from inside a Tk callback.
@@ -231,7 +231,7 @@ Nothing checks that `magicblast` and `blastn` are on `PATH`. `subprocess.Popen` 
 
 **S4 — No logging, no exit codes, no machine-readable errors.** Diagnostics are `print()` to a console the GUI user never sees, plus three `messagebox` dialogs.
 
-**S4 — No secrets are present in the repository.** I checked; this one is clean. It needs to stay clean once an NCBI API key is introduced — the key belongs in an environment variable or a user config file outside the repo, never in a committed default.
+**S4 — No secrets are present in the repository.** The audit looked for them and found none. It needs to stay that way once an NCBI API key is introduced — the key belongs in an environment variable or a user config file outside the repo, never in a committed default.
 
 **S4 — FASTA headers are not sanitized.** `reporting.py:99-148` interpolates the database `description`, `host` and `country` fields straight into the FASTA header, separated by tabs. Output filenames are built from the input basename (`sequences.py:68`) with no sanitization.
 
@@ -243,11 +243,11 @@ Nothing checks that `magicblast` and `blastn` are on `PATH`. `subprocess.Popen` 
 
 ### 4.1 What was actually found
 
-`ARYrt/Plant-Virus-Detection-Pipeline` contains **only** `README.md`, `_config.yml` and an `assets/` folder of screenshots. **There is no source code in the repository.** As with VirusMAPPER, the scripts are distributed through a Google Drive folder. I could not read, assess or reuse PVDP's implementation, only its documented behaviour.
+`ARYrt/Plant-Virus-Detection-Pipeline` contains **only** `README.md`, `_config.yml` and an `assets/` folder of screenshots. **There is no source code in the repository.** As with VirusMAPPER, the scripts are distributed through a Google Drive folder. So the audit read PVDP's documented behaviour only: its implementation was not read, assessed or reused.
 
 The paper is published: Gutiérrez P., **Rivillas A.**, Tejada D., Giraldo S., Restrepo A., Ospina M., Cadavid S., Gallo Y., Marín M. (2021) "PVDP: A portable open source pipeline for detection of plant viruses in RNAseq data. A case study on potato viruses in Antioquia (Colombia)", *Physiological and Molecular Plant Pathology*, 101604. DOI [10.1016/j.pmpp.2021.101604](https://doi.org/10.1016/j.pmpp.2021.101604).
 
-**The full text is paywalled and I could not read it from this session.** ScienceDirect served the abstract, the opening of the Introduction and the "Section snippets" fragments only. From those fragments: the plant virus database was built from the complete set of plant viral genomes in NCBI's virus genome resource, downloaded in GenBank format and converted to FASTA with headers carrying accession, species, segment, genus, family, isolate, host and PubMed ID, with taxonomy standardized to ICTV guidelines. The abstract states the pipeline was calibrated on twelve earlier potato datasets and validated on new field samples of *S. tuberosum* and *S. phureja* from eastern Antioquia, and reports viral loads in reads per million; it gives no accuracy or error-rate figures. **Not obtainable from the preview, and still required:** the definition and derivation of the "Probability" score, the evenness and residual calculations, the certainty thresholds applied in `outputTables.py`, and the database sequence count, download date and masking method. A copy of the PDF, or the `outputTables.py` source, would close all of these.
+**The full text is behind a paywall, and the audit did not read it.** ScienceDirect served the abstract, the opening of the Introduction and the "Section snippets" fragments only. From those fragments: the plant virus database was built from the complete set of plant viral genomes in NCBI's virus genome resource, downloaded in GenBank format and converted to FASTA with headers carrying accession, species, segment, genus, family, isolate, host and PubMed ID, with taxonomy standardized to ICTV guidelines. The abstract states the pipeline was calibrated on twelve earlier potato datasets and validated on new field samples of *S. tuberosum* and *S. phureja* from eastern Antioquia, and reports viral loads in reads per million; it gives no accuracy or error-rate figures. **Not in the preview, and so not known to the audit:** the definition and derivation of the "Probability" score, the evenness and residual calculations, the certainty thresholds applied in `outputTables.py`, and the database sequence count, download date and masking method. The audit expected to find all of these in the full paper or in the `outputTables.py` source.
 
 ### 4.2 PVDP's documented architecture
 
@@ -270,7 +270,7 @@ Taking PVDP's *design* rather than its code is both feasible and the right call.
 4. **The subset / top / threshold arguments**, which make a large library tractable on a laptop. Cost: low.
 5. **The HTML report.** Cost: low *if* reimplemented in Python (Jinja2 + a plot library) rather than carried over as R/RMarkdown. Requiring RStudio in a one-click installer is not compatible with "as simple as possible".
 
-Two cautions. First, the derivation of PVDP's **"Probability"** value had not been read when this audit was written. It must not be reproduced in a VirusMAPPER report until its definition is read from the paper or the source and documented, with its assumptions stated — printing an unexplained figure of one hundred under the heading "Probability", where a reader will take it for the chance that the plant is infected, is precisely the kind of unverified claim the mission brief forbids. Second, PVDP's database is dated **April 2020** (`0420v4`), the same vintage as VirusMAPPER's, so folding PVDP in does not solve the staleness problem.
+Two cautions. First, the derivation of PVDP's **"Probability"** value had not been read when this audit was written. It must not be reproduced in a VirusMAPPER report until its definition is read from the paper or the source and documented, with its assumptions stated — printing an unexplained figure of one hundred under the heading "Probability", where a reader will take it for the chance that the plant is infected, is precisely the kind of unverified claim this project forbids. Second, PVDP's database is dated **April 2020** (`0420v4`), the same vintage as VirusMAPPER's, so folding PVDP in does not solve the staleness problem.
 
 ### 4.4 Licensing blocker
 
@@ -280,7 +280,7 @@ Neither repository contains a `LICENSE` file. VirusMAPPER declares MIT in a Pyth
 
 ## 5. Where VirusMAPPER sits among current tools
 
-Research performed 2026-12-30; sources listed in section 9. Where a maintenance status could not be verified from this container, it is marked unverified.
+Research performed 2026-12-30; sources listed in section 9. Where a maintenance status was not verified, it is marked unverified.
 
 **Plant-virus-specific tools are scarce and mostly dormant.** VirusDetect (Perl, sRNA/RNA-seq, the field's de-facto reference implementation) and Kodoja (Python, MIT, Kraken + Kaiju; last release 0.0.10, 2018) are the main open-source options, and neither appears actively developed. PVDP itself is in this group. GA-VirReport (Galaxy-based, built for regulated quarantine virus and viroid screening) and the VSD toolkit are the closest existing things to a diagnostics-grade plant-virus pipeline and are worth reading before scoping Phase 2.
 
@@ -288,7 +288,7 @@ Research performed 2026-12-30; sources listed in section 9. Where a maintenance 
 
 **The usable GUIs are commercial.** CLC Genomics Workbench, Geneious and DNASTAR Lasergene are what diagnostic labs actually run; a 2024 review of HTS plant-virus diagnostics names cost as the drawback. Viroscope (2025) markets itself as a cloud solution specifically for plant virus and viroid diagnostics and is the most direct competitor to a modernized VirusMAPPER; Genome Detective and CZ ID are adjacent hosted services. Any cloud service is a non-starter for labs that may not send regulated-sample data to third parties — which is PVDP's own stated design premise and is VirusMAPPER's strongest structural advantage.
 
-**Standards exist and should shape the output format.** EPPO **PM 7/151**, "Considerations for the use of high throughput sequencing in plant health diagnostics" (version 1 approved September 2022; whether a revised version is now current should be confirmed on gd.eppo.int), and the VALITEST D2.2 guidelines on validating non-targeted techniques, both set out the same skeleton: per-step requirements, validation evidence, controls, and a separate confirmation and reporting step. Their consistent position is that HTS detection does not establish causality and must be confirmed by an independent targeted assay, with positive and negative process controls and recorded pipeline and database versions. That skeleton is a ready-made specification for `run_manifest.json` and the report schema, and adopting it costs nothing but discipline.
+**Standards exist and should shape the output format.** EPPO **PM 7/151**, "Considerations for the use of high throughput sequencing in plant health diagnostics" (version 1 approved September 2022; the audit did not check on gd.eppo.int whether a revised version is now current), and the VALITEST D2.2 guidelines on validating non-targeted techniques, both set out the same skeleton: per-step requirements, validation evidence, controls, and a separate confirmation and reporting step. Their consistent position is that HTS detection does not establish causality and must be confirmed by an independent targeted assay, with positive and negative process controls and recorded pipeline and database versions. That skeleton is a ready-made specification for `run_manifest.json` and the report schema, and adopting it costs nothing but discipline.
 
 **Positioning.** The defensible niche is a free, installable, offline-capable tool for small plant-health and seed-certification laboratories: deterministic pinned tools, a curated plant/crop/vegetable virus–viroid–satellite reference set with recorded curation decisions, and a report shaped like PM 7/151 so a result is auditable rather than merely printed — with data never leaving the machine. VirusMAPPER should not compete on virus discovery from large metagenomes, on novel classification algorithms, or on cloud scale. It should also not claim diagnostic validation it has not earned: PM 7/151 and VALITEST require validation against reference control material, which is a wet-lab programme, not a software release.
 
@@ -355,7 +355,7 @@ Research performed 2026-12-30; sources listed in section 9. Where a maintenance 
 | # | Item |
 | --- | --- |
 | 31 | Rewrite the test suite: biology-first unit tests on golden fixtures, integration tests on the shipped test files, recorded NCBI fixtures for the client |
-| 32 | Verify the edge cases the brief names: empty hits, truncated sequences, NCBI 429/503, ambiguous IUPAC bases — plus circular genomes, single-read references and non-ASCII paths |
+| 32 | Verify the named edge cases: empty hits, truncated sequences, NCBI 429/503, ambiguous IUPAC bases — plus circular genomes, single-read references and non-ASCII paths |
 | 33 | CI on Windows, Linux and macOS; build and smoke-test the installers in CI |
 | 34 | `MIGRATION_GUIDE.md` from the thesis version, `docs/project/CHANGELOG.md`, and an architecture diagram in the README |
 
@@ -371,11 +371,11 @@ This is a proposal. Nothing below has been created.
 | --- | --- |
 | `dev` | Active development. All feature work branches from and merges here. |
 | `qa` | Release candidate. Receives `dev` only when the full test matrix is green; this is where the installers are built and manually exercised on all three systems. |
-| `master` | Official release. Receives `qa` **only after Ary's explicit approval**, and every merge is tagged and attached to a GitHub Release. |
+| `master` | Official release. Receives `qa` **only after an explicit approval**, and every merge is tagged and attached to a GitHub Release. |
 
-`master` currently holds the thesis version. Before any of this takes effect, **tag the present state** — `git tag -a v1.0-thesis 206cb4d` — so the thesis baseline is permanently addressable regardless of what happens to the branch. The mission brief requires preserving working thesis baselines before destructive refactors, and this costs one command.
+`master` currently holds the thesis version. Before any of this takes effect, **tag the present state** — `git tag -a v1.0-thesis 206cb4d` — so the thesis baseline is permanently addressable regardless of what happens to the branch. The rework requires preserving working thesis baselines before destructive refactors, and this costs one command.
 
-Note on naming: the brief and earlier notes referred to `main`; this repository's default branch is in fact `master`, and the request is for `master` to be the official release branch. No rename is proposed.
+Note on naming: this repository's default branch is `master`, not `main`, and `master` is the official release branch in this model. No rename is proposed.
 
 ### 7.2 Workflows
 
@@ -390,16 +390,16 @@ Four GitHub Actions workflows:
 
 Two mechanisms, used together, because either alone can be bypassed:
 
-- **Branch protection on `master`:** no direct pushes; require a pull request; require one approving review from Ary; require the `ci.yml` and `release-candidate.yml` checks to pass; require the branch to be up to date; disallow force pushes and deletions; include administrators. (With a private repository on the Free plan, branch protection may not be available — see the open questions.)
-- **A GitHub Actions `production` environment** on the `release.yml` job, with Ary as a **required reviewer**. The release job then pauses and sends a notification, and no artifact is published until that approval is given. This mechanism works regardless of plan and is the stronger of the two, because it gates the *publish*, not just the merge.
+- **Branch protection on `master`:** no direct pushes; require a pull request; require one approving review; require the `ci.yml` and `release-candidate.yml` checks to pass; require the branch to be up to date; disallow force pushes and deletions; include administrators. (With a private repository on the Free plan, branch protection may not be available.)
+- **A GitHub Actions `production` environment** on the `release.yml` job, with a **required reviewer**. The release job then pauses and sends a notification, and no artifact is published until that approval is given. This mechanism works regardless of plan and is the stronger of the two, because it gates the *publish*, not just the merge.
 
 Promotion is therefore: `dev` → PR → `qa` (CI green, installers built and smoke-tested) → PR → `master` (review approved) → tag → `release.yml` pauses for environment approval → GitHub Release published.
 
 ---
 
-## 8. Open questions and doubts
+## 8. What the audit did not settle
 
-See the checklist delivered alongside this report. The blocking items are: the PVDP source and licence, the UI stack now that the CLI is native, the compute and API budget, the desired NCBI screening criteria, the crop and virus scope, and whether code-signing certificates are available for Windows and macOS.
+The audit left these points without an answer: the PVDP source and licence, the UI stack now that the CLI is native, the compute and API budget, the NCBI screening criteria, the crop and virus scope, and whether code-signing certificates are available for Windows and macOS.
 
 ---
 
@@ -435,4 +435,4 @@ Packaging:
 - Tauri v2 sidecar binaries — https://v2.tauri.app/develop/sidecar/
 - Bioconda — https://bioconda.github.io
 
-Items I could not verify from this session, and that should be confirmed before being relied on: current last-commit and release dates for VirusDetect, Kodoja, Virtool, geNomad, VirSorter2, CheckV and DeepVirFinder; whether EPPO PM 7/151 has been formally revised past version 1; and the exact authentication parameter name in the NCBI Datasets v2 API.
+Not verified by the audit: current last-commit and release dates for VirusDetect, Kodoja, Virtool, geNomad, VirSorter2, CheckV and DeepVirFinder; whether EPPO PM 7/151 has been formally revised past version 1; and the exact authentication parameter name in the NCBI Datasets v2 API. Each needs a check before it is relied on.

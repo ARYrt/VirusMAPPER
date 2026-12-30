@@ -1055,3 +1055,46 @@ consolidate` takes any number of runs.
 *What guards it.* `tests/test_gui.py` compares the figures with those of a run started alone.
 
 ---
+
+## ADR-037 — A base rule is held by a test, and BLAST+ is started with its usage report off
+**2026-12-30. Accepted.**
+
+The rules that make this tool what it is are each held by a test that fails when the rule is
+broken: a run opens no connection, the engine needs the standard library only, no output and no
+page states a performance figure or a diagnosis, the score is never called a probability, the data
+contract lists what a run writes, the bundled samples give the same numbers, every failure is said
+in plain words, and nothing of a laboratory is tracked. `docs/project/CONTRIBUTING.md` lists each
+rule with the test that holds it, and what no test holds.
+
+*Why.* Several of these rules were held by a sentence and by nothing else. A sentence does not
+fail when somebody breaks it. The first run of the new checks showed it: the data contract listed
+keys that no run wrote, a report written again left the manifest out of date, and BLAST+ was
+started with its usage report left on.
+
+*BLAST+'s usage report.* NCBI's BLAST+ can send a short usage report to NCBI when a search ends
+(NCBI's manual, "Configuring BLAST": <https://www.ncbi.nlm.nih.gov/books/NBK569858/>). The tool
+says that it contacts nothing during a run, so every program is started with
+`BLAST_USAGE_REPORT=false`, the switch that the manual names, whatever the user's own shell says.
+There is no option to turn the report back on.
+
+*What was checked, and what was not.* With the builds of BLAST+ 2.16.0 and 2.17.0 that were
+tried, `blastn` and `makeblastdb` say "Phone home enabled" when they are started plainly and
+"Phone home disabled" when VirusMAPPER starts them. The build of Debian and Ubuntu (2.12.0) keeps
+the report off by itself. On Linux, one small search with the report left on was watched with
+`strace` for each of the three builds, and none opened a connection, so it is not known whether a
+run of VirusMAPPER ever sent a report. NCBI's own builds for Windows and macOS were not watched.
+The tests do not watch what BLAST+ does on the network: they read how it is started and ask it
+which state it is in.
+
+*Consequences.* A number of a bundled sample cannot change without `tests/golden/demo_numbers.json`
+being written again on purpose. A new key or file in a results folder fails until the data
+contract lists it. A new sentence with a word from the lists of `tests/wording.py` fails until it
+is reworded, or until it is entered in that file as said on purpose, with the reason.
+
+*What would change it.* A measured validation study changes what may be claimed (ADR-018), and
+with it the lists of words.
+
+*What guards it.* `tests/test_base.py`, `tests/test_contract.py`, `tests/wording.py` and the
+tests that use it, and `tests/test_release_gate.py` for the thesis branch.
+
+---

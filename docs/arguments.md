@@ -1,9 +1,14 @@
 # The arguments
 
 This is the one place the options are written down. The three walkthroughs
-point here rather than each carrying their own copy, which would drift. A test
-(`tests/test_docs_sync.py`) fails the build if an option exists that this page
-does not describe, or if this page describes one that does not exist.
+point here rather than each carrying their own copy, which would drift. Two
+tests keep the page in step with the program. `tests/test_docs_sync.py` fails
+the build if this page describes an option that does not exist.
+`tests/test_contract.py` fails it if a command has an option that the part of
+this page about that command does not name, or if a default written here is
+not the default of the program. Each command has a heading with its name, and
+its options are under that heading. A default is written as `(default 10)`, as
+`dark` (the default), or in a column headed Default.
 
 On Linux and macOS the command is `./virusmapper` inside the download folder,
 or `virusmapper` once it is on your `PATH`. On Windows it is
@@ -17,6 +22,13 @@ virusmapper run --help
 > page changes that. No option turns off the confirmation notice, and no
 > threshold makes a result a diagnosis. Every reported record needs an
 > independent targeted assay (EPPO PM 7/151).
+
+## `virusmapper` — before any command
+
+| Argument | Meaning |
+| --- | --- |
+| `--version` | print the version of the program and stop |
+| `--help` | print the commands and stop. Every command has its own, as in `virusmapper run --help` |
 
 ## `run` — the four you will actually use
 
@@ -68,14 +80,16 @@ builds one.
 | --- | --- |
 | `--threads` | processors for the search and the host step, e.g. `--threads 8`. Without it they run on one processor. With it BLAST+ shares the work in the way that is faster for your database: the reads are shared out on a catalogue under about 4 million bases (BLAST+ `-mt_mode 1`, from BLAST+ 2.12), and the database is shared on a larger one. The host step shares the reads. The results are the same either way, byte for byte, and `run_manifest.json` says which was used. No option uses a graphics card: BLAST+ does not |
 | `--json` | the full result to standard output and nothing else, for scripting. The step lines are not printed |
-| `--keep-intermediates` | keep the collapsed FASTA and the raw BLAST table |
+| `--keep-intermediates` | keep the collapsed FASTA, `SAMPLE_nr.fasta`, and with a host database also `SAMPLE_nr_nohost.fasta`. The raw BLAST table, `SAMPLE_hits.tsv`, is kept in every run |
 | `--aligner` | `dc-megablast` (default) or `magicblast`, the old backend, which needs Magic-BLAST installed |
 | `--yes` | skip the confirmation prompt when a threshold is overridden, for scripts |
 
 ## `run` — the thresholds
 
 Every threshold is an argument, and overriding any of them prints a warning,
-asks you to confirm, and records the override on the report.
+asks you to confirm, and records the override on the report and in
+`parameters` of `run_manifest.json`. The defaults below are those of the
+program (`Thresholds.DEFAULTS`), and a test compares the two.
 
 | Argument | Default | What it gates |
 | --- | --- | --- |
@@ -193,13 +207,31 @@ under `Your files are in` at the end of that run's output. A folder named
 `run_<id>` by an earlier
 build is read the same way.
 
+### `doctor`
+
+Checks that the programs VirusMAPPER needs are on this computer and start.
+
+| Option | What it does |
+| --- | --- |
+| `--db` | also read this catalogue, and say how many records it has and whether a stated length differs from its sequence |
+| `--json` | print the result of the check as JSON, for scripts |
+
+### `storage`
+
+Prints the size of VirusMAPPER's own folders: the program, its results and its
+databases. Folders of your own are not counted.
+
+| Option | What it does |
+| --- | --- |
+| `--json` | print the same figures as JSON, for scripts |
+
 ### `report`
 
 | Option | What it does |
 | --- | --- |
 | `--json` | print the results file instead of the text report |
 | `--pdf` | write `SAMPLE_report.pdf` into the results folder: the same file every run already leaves there |
-| `--paper` | `dark`, as on screen (the default), or `light` for printing. The light one is written beside the dark one as `SAMPLE_report_light.pdf`, so the run's own report is kept |
+| `--paper` | `dark` (the default), as on screen, or `light` for printing. The light one is written beside the dark one as `SAMPLE_report_light.pdf`, so the run's own report is kept |
 | `--full` | for a run that reports more than 20 references. Such a run is printed, and drawn in its PDF, by *name group*: one row for the leading reference of each group of references whose names start the same. `--full` gives every reference its own row instead. With `--pdf` it is written beside the run's report as `SAMPLE_report_full.pdf` |
 
 A name group is a way to read a long list. It is made from the names in the
@@ -257,10 +289,21 @@ answer about graphics cards, is [stress-test.md](stress-test.md).
 | `--identity` | identity of the genomes the virus reads are cut from (default 97) |
 | `--background-mb` | length of the random background, in millions of bases (default 50) |
 
-`virusmapper simulate` writes Illumina-like paired FASTQ from a FASTA:
-`--fasta`, `--out-dir`, `--reads`, `--identity`, `--read-length`, `--seed`
-(the same seed gives byte-identical output) and `--pool`. It is what generated
-the bundled test files.
+### `simulate`
+
+`virusmapper simulate` writes Illumina-like paired FASTQ from a FASTA. It is
+what generated the bundled test files. A program writes every read, so such
+files show that the tool runs, and nothing about a real sample.
+
+| Option | What it does |
+| --- | --- |
+| `--fasta` | the genomes to cut the reads from (required) |
+| `--out-dir` | where to write the FASTQ files (default `.`, the folder you are in) |
+| `--reads` | read pairs for each genome (default 3000) |
+| `--identity` | identity, in percent, of the changed genome the reads are cut from (default 95) |
+| `--read-length` | length of a read, in bases (default 101) |
+| `--seed` | the same seed gives byte-identical output. Without it every call gives other reads |
+| `--pool` | write the reads of all the genomes into one pair of files |
 
 ### `gui`
 
@@ -270,7 +313,7 @@ served to this computer only, on 127.0.0.1, and no reads or results leave the ma
 | Option | What it does |
 | --- | --- |
 | `--mode` | `auto` (the default) uses the best window this computer has: a native one if `pywebview` is installed, then Edge or Chrome without its tabs, then the default browser. `window` refuses the browser tab. `browser` goes straight to it. `serve` opens nothing and prints the address |
-| `--port` | the port to use on 127.0.0.1. The default, `0`, takes any free one |
+| `--port` | the port to use on 127.0.0.1 (default `0`, which takes any free one) |
 
 The command line is the real interface and the window is a convenience;
 anything the window can do, the command line can do. The
