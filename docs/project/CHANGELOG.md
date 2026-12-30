@@ -382,6 +382,13 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   shows every run, by month; before, runs past the newest 60 were not listed.
 - Page titles are centred over their page.
 - About names Claude Code among the software used to build this version.
+- A database takes less room in the window: its name and size are on it, and its
+  description, version and folder are behind its info icon.
+- Databases are listed by name. With more than six, the list in the side panel has a
+  search box, and a new analysis shows only the chosen database.
+- The version is at the foot of the side panel, below lines that set BLAST+ and disk
+  space, the actions, and the version apart.
+- Disk space in the side panel has an info icon that says what is counted.
 - **Every threshold has an info icon** with an explanation in plain words, and
   databases are drawn as databases.
 - **The laboratory worker moves calmly.** Arms, body and feet no longer jump

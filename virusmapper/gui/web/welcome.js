@@ -93,8 +93,20 @@ function carry(node, entry) {
   return node;
 }
 function databaseShelf() {
-  const drag = app.state.settings.drag_database;
-  return el("div", { class: "shelf", id: "shelf" }, app.state.databases.filter((entry) => entry.kind !== "broken").map((entry) => carry(el("button", {
+  const drag = app.state.settings.drag_database, readable = app.state.databases.filter((entry) => entry.kind !== "broken");
+  const items = readable.map((entry) => carry(el("button", {
     class: "shelf-item" + (drag ? " drags" : ""), type: "button", "aria-pressed": String(app.form.database === entry.path), title: drag ? "Drag it onto the analysis, or click" : "Use for the analysis", onclick: () => takeDatabase(entry),
-  }, icon("database", 16), el("span", {}, el("b", {}, entry.name), el("span", {}, databaseDate(entry)))), entry)));
+  }, icon("database", 16), el("span", {}, el("b", {}, entry.name), el("span", {}, databaseDate(entry)))), entry));
+  const none = el("p", { class: "quiet small" }, "No database has that name.");
+  const find = () => {
+    const words = (app.shelfWords || "").trim().toLowerCase();
+    items.forEach((item, at) => { item.hidden = !readable[at].name.toLowerCase().includes(words); });
+    none.hidden = items.some((item) => !item.hidden);
+  };
+  const many = readable.length > MANY_DATABASES;
+  if (!many) app.shelfWords = "";
+  find();
+  return el("div", { class: "shelf", id: "shelf" },
+    many ? el("input", { type: "search", id: "shelf-words", placeholder: "Find a database", "aria-label": "Find a database", value: app.shelfWords || "", oninput: (event) => { app.shelfWords = event.target.value; find(); } }) : null,
+    el("div", { class: "shelf-list" }, ...items, none));
 }

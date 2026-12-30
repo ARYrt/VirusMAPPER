@@ -12,14 +12,15 @@
 </head>
 <body>
 <nav class="sidebar" aria-label="Main">
-  <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><b>VirusMAPPER 2.0</b><span id="version"></span></div></div>
+  <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><b>VirusMAPPER 2.0</b></div></div>
   <div class="nav-group" id="nav"></div>
   <div id="launch"></div>
   <div class="nav-foot">
     <div class="engine" id="engine"></div>
-    <button class="link storage-link" id="storage" type="button" hidden></button>
-    <button class="link storage-link" id="settings" type="button">Settings</button>
-    <button class="link storage-link" id="bug" type="button">Report a bug</button>
+    <div class="storage-line" id="storage-line" hidden><button class="link storage-link" id="storage" type="button"></button></div>
+    <div class="foot-does"><button class="link storage-link" id="settings" type="button">Settings</button>
+      <button class="link storage-link" id="bug" type="button">Report a bug</button></div>
+    <div class="version" id="version"></div>
   </div>
 </nav>
 <main>

@@ -117,6 +117,14 @@ const [address, shots] = process.argv.slice(2);
   assert(await drag([700, 400]), "a dragged database was not taken");
   assert.strictEqual(await drag([100, 700]), null, "a database let go elsewhere was taken");
   await page.locator(".shelf-item").first().click(); assert(await chosen(), "a click did not take the database");
+  // A long list: a search box beside it, and only the chosen one on the analysis.
+  const real = await page.evaluate(() => { const kept = app.state.databases; app.state.databases = [...kept, ...Array.from({ length: 24 }, (_x, i) => ({ ...kept[0], kind: "custom", name: "Potato set " + (i + 1), path: "/sets/" + (i + 1), built_at: "2026-11-05T10:00:00Z" }))]; navigation(); viewNew(); return kept; });
+  assert.strictEqual(await page.locator("#databases-card .database").count(), 1); assert.strictEqual(await page.locator(".shelf-item:visible").count(), 25);
+  await shot("window-many-databases");
+  await page.fill("#shelf-words", "SET 24"); assert.strictEqual(await page.locator(".shelf-item:visible").count(), 1);
+  await page.locator(".shelf-item:visible").click(); assert.strictEqual(await chosen(), "/sets/24"); assert.strictEqual(await page.locator("#shelf-words").inputValue(), "SET 24");
+  await page.fill("#shelf-words", "nothing"); assert(await page.isVisible("text=No database has that name."));
+  await page.evaluate((kept) => { app.state.databases = kept; navigation(); viewNew(); }, real); assert(!await page.locator("#shelf-words").count());
   await forget(); await page.click("#shelf-toggle");
   assert(!page.url().includes("t="), "the token stayed in the address");
   assert(await locked(), "a run could start with nothing chosen");
@@ -132,6 +140,8 @@ const [address, shots] = process.argv.slice(2);
   }
   await shot("window-locked");
   const [about0, start0, engine0] = await Promise.all(['.nav-item:has-text("About")', "#start", "#engine"].map((one) => page.locator(one).boundingBox()));
+  const edition = await page.locator("#version").boundingBox(), actions = await page.locator("#settings").boundingBox();
+  assert(/^Version \d/.test(await page.locator("#version").innerText()) && edition.y > actions.y && edition.y + edition.height <= 820, "the version is not at the foot of the side panel");
   assert(about0.y < start0.y && start0.y < engine0.y, "the start control is not between About and BLAST+");
 
   const divergent = await run("divergent");
@@ -201,7 +211,8 @@ const [address, shots] = process.argv.slice(2);
   await page.click("#open-pdf");
 
   await page.click('.nav-item:has-text("Databases")');
-  assert(/Not a screening database/.test((await page.locator("#content").innerText()).replace(/\s+/g, " ")), "the demo database is not labelled");
+  await page.hover(".is-demo .explains");
+  assert(/Not a screening database/.test(await page.locator("#explain").innerText()), "the demo database is not labelled");
   await notice("Databases"); await shot("window-databases");
   await page.click('button:has-text("Build new")');
   // The steps are out of the way until asked for, then stay beside the form.
@@ -281,6 +292,15 @@ const [address, shots] = process.argv.slice(2);
   await page.check(".callout input");
   assert(!await locked());
 
+  const drum = await page.locator("#databases-card .database.is-demo").boundingBox();
+  assert(drum.height <= 110, "a database takes too much room: " + drum.height);
+  await page.hover("#databases-card .is-demo .explains");
+  assert(/Not a screening database/.test(await page.locator("#explain").innerText()), "the database's description is not in its tooltip");
+  await shot("window-database-info");
+  await page.hover("#storage-line .explains");
+  const room = await page.locator("#explain").innerText(), bubble = await page.locator("#explain").boundingBox();
+  assert(/How much room VirusMAPPER takes/.test(room) && bubble.y >= 0 && bubble.y + bubble.height <= 820, "disk space is not explained");
+  await shot("window-disk-info");
   await page.click("#storage"); await page.waitForSelector(".storage-total");
   assert(/Databases and their search indexes/.test(await page.locator(".sheet").innerText()));
   await page.waitForTimeout(250); await shot("window-storage"); await page.click('.sheet footer button:has-text("Close")');

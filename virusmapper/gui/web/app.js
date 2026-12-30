@@ -7,6 +7,7 @@ const token = params.get("t") || sessionStorage.getItem("vm-token") || "";
 if (token) sessionStorage.setItem("vm-token", token);
 history.replaceState(null, "", location.pathname);
 
+const MANY_DATABASES = 6;
 const NO_FILTER = { words: "", outcome: "", database: "", since: "", kind: "" };
 const app = {
   state: null, view: "new", job: null, result: null, chosen: null, picked: new Set(), filter: { ...NO_FILTER }, bug: { doing: "", happened: "" }, loader: null, timer: null,
@@ -301,10 +302,14 @@ function databaseCard(entry, selectable, extra) {
   return el(selectable ? "label" : "div", { class: "database is-" + entry.kind + (chosen ? " chosen" : "") },
     el("span", { class: "lid" }, { demo: "To try it out", thesis_test: "Thesis test", custom: "Yours", broken: "Not readable" }[entry.kind] || "Older format"),
     selectable ? el("input", { type: "radio", name: "database", checked: chosen, disabled: broken, onchange: () => { app.form.database = entry.path; viewNew(); navigation(); } }) : null,
-    el("div", { class: "body" }, el("h3", {}, entry.name),
-      broken ? el("p", { class: "problem small" }, "Cannot be read: " + entry.note) : [
-        el("p", { class: "facts num" }, plural(entry.records, "sequence") + ", " + count(entry.bases) + " bases" + (entry.genera ? ", " + plural(entry.genera, "genus", "genera") : "")),
-        entry.description ? el("p", { class: "small" }, entry.description) : null, entry.kind === "custom" && entry.description ? null : el("p", { class: "quiet small" }, entry.note)], extra));
+    el("div", { class: "body" }, el("h3", {}, el("span", {}, entry.name), broken ? null : info(entry.name, aboutDatabase(entry))),
+      broken ? el("p", { class: "problem small" }, "Cannot be read: " + entry.note)
+        : el("p", { class: "facts num" }, plural(entry.records, "sequence") + ", " + count(entry.bases) + " bases"), extra));
+}
+function aboutDatabase(entry) {
+  const sentences = [entry.description, entry.kind === "custom" && entry.description ? null : entry.note, entry.genera ? plural(entry.genera, "genus", "genera") : null,
+    entry.version ? "Version " + entry.version + (entry.masked ? ", masked" : "") : null, "Kept in " + entry.path];
+  return sentences.filter(Boolean).map((one) => one.replace(/\.$/, "")).join(". ");
 }
 function missing() {
   const form = app.form;
@@ -339,6 +344,9 @@ function viewNew() {
         form.accepted = false; viewNew(); } })))),
     changed ? el("div", { style: "padding:0 16px 16px" }, el("label", { class: "callout check", id: "accept-thresholds" }, el("input", { type: "checkbox", checked: form.accepted, onchange: (event) => { form.accepted = event.target.checked; viewNew(); } }),
       el("span", {}, "I understand this run will not be comparable with a default run. The change is recorded on the report."))) : null);
+  // A long list lives in the side panel; here only the chosen one is shown.
+  const many = app.state.databases.filter((entry) => entry.kind !== "broken").length > MANY_DATABASES;
+  const onAnalysis = many ? app.state.databases.filter((entry) => entry.path === form.database) : app.state.databases;
   frame("New analysis", "Sequencing reads in, matches against your database out. Everything stays on this computer.", [],
     el("div", { class: "stack" },
       app.state.tools.blastn.available ? null : el("div", { class: "callout error" }, "BLAST+ was not found, so no analysis can start. Install it, or use the portable download, which carries it. Then reopen this window."),
@@ -347,7 +355,9 @@ function viewNew() {
       el("div", { class: "card", id: "reads-card" }, readsRow("r1", form.paired ? "Reads 1" : "Reads"), form.paired ? readsRow("r2", "Reads 2") : null,
         samples.length ? el("div", { class: "row" }, el("span", { class: "label" }, "Try it with"), el("div", { class: "grow", style: "display:flex;gap:18px;flex-wrap:wrap" }, samples.map((sample) => el("button", { class: "link", id: "sample-" + sample.name, title: "Simulated reads. Expected: " + sample.expected, onclick: () => useSample(sample) }, sample.name)))) : null)),
       el("section", { class: "group", id: "databases-section" }, el("h2", {}, "Database", el("span", { class: "grow" }), el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button", onclick: buildDatabase }, "Build new…")),
-        el("div", { class: "databases", id: "databases-card" }, app.state.databases.map((entry) => databaseCard(entry, true)))),
+        el("div", { class: "databases", id: "databases-card" }, onAnalysis.map((entry) => databaseCard(entry, true)),
+          many ? el("p", { class: "quiet small", id: "more-databases" }, form.database ? "" : "No database chosen. ", app.state.settings.drag_database ? "Drag one here from the list, or click it there. " : "Click one in the list. ",
+            el("button", { class: "link", onclick: () => { app.shelf = true; navigation(); $("shelf-words").focus(); } }, "Show the " + app.state.databases.length + " databases")) : null)),
       details));
   $("content").scrollTop = scroll;
   readyToLaunch();
@@ -710,10 +720,9 @@ const buildDatabase = attempt(async () => {
 function viewDatabases() {
   const thesis = app.state.databases.some((entry) => entry.kind === "thesis_test");
   frame("Databases", "A search can only find what its database holds.", [el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button primary", onclick: buildDatabase }, "Build new…")], el("div", { class: "stack" },
-    el("div", { class: "databases" }, app.state.databases.map((entry) => databaseCard(entry, false, el("div", { style: "margin-top:8px" },
-      el("p", { class: "quiet small ellipsis", title: entry.path }, entry.path), entry.version ? el("p", { class: "quiet small" }, "Version " + entry.version + (entry.masked ? ", masked" : "")) : null,
-      el("div", { style: "display:flex;gap:16px;margin-top:6px" }, entry.kind === "broken" ? null : el("button", { class: "link", onclick: () => { app.form.database = entry.path; show("new"); } }, "Use for an analysis"),
-        entry.kind === "demo" ? null : el("button", { class: "link", title: "The files stay where they are", onclick: attempt(async () => { app.state.databases = (await call("database-forget", { path: entry.path })).databases; if (app.form.database === entry.path) app.form.database = null; viewDatabases(); }) }, "Remove from list")))))),
+    el("div", { class: "databases" }, app.state.databases.map((entry) => databaseCard(entry, false,
+      el("div", { class: "database-does" }, entry.kind === "broken" ? null : el("button", { class: "link", onclick: () => { app.form.database = entry.path; show("new"); } }, "Use for an analysis"),
+        entry.kind === "demo" ? null : el("button", { class: "link", title: "The files stay where they are", onclick: attempt(async () => { app.state.databases = (await call("database-forget", { path: entry.path })).databases; if (app.form.database === entry.path) app.form.database = null; viewDatabases(); }) }, "Remove from list"))))),
     thesis ? null : el("div", { class: "callout info" }, el("b", {}, "The April 2020 thesis test database is not included. "), "It holds 37,019 sequences and 112.5 million bases, and was built for the university thesis and tested against real laboratory sequencing outputs. How it was curated is not recorded. If you have a copy, use Add existing and choose its .nin file.")));
 }
 function viewAbout() {
@@ -735,7 +744,7 @@ function viewAbout() {
 // The size of VirusMAPPER's own folders, measured again after everything that writes.
 const measureStorage = async () => {
   try { app.storage = await call("storage"); } catch (error) { return; }
-  $("storage").textContent = "Disk space: " + bytes(app.storage.total_bytes); $("storage").hidden = false;
+  $("storage").textContent = "Disk space: " + bytes(app.storage.total_bytes); $("storage-line").hidden = false;
 };
 const showStorage = attempt(async () => {
   await measureStorage(); const s = app.storage; if (!s) return;
@@ -768,6 +777,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   window.VMSignature.listen(() => !busy() && !["running", "result"].includes(app.view) && !$("sheet-root").firstChild ? $("content") : null);
   app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: showMissing });
   $("storage").addEventListener("click", showStorage); measureStorage();
+  $("storage-line").append(info("Disk space", "How much room VirusMAPPER takes on this computer: the program, your results, your databases and what is in the bin. Files you keep in other folders are not counted. Press the number to see each part."));
   $("bug").addEventListener("click", reportBug);
   $("settings").addEventListener("click", showSettings);
   if (busy()) { show("running"); poll(); } else { show("new"); if (!app.state.settings.welcomed) showWelcome(); }

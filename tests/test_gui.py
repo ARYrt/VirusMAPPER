@@ -98,10 +98,20 @@ class LibraryTests(GuiTestCase):
         self.assertNotIn(mine, [item["path"] for item in again.entries()])
         self.assertTrue(os.path.isfile(os.path.join(mine, "catalogue.json")))
 
+    def test_databases_are_listed_by_name(self):
+        found = library.Library()
+        names = ["Tomato", "potato set 10", "Potato set 2", "2026 leaves"]
+        paths = [os.path.join(self.work, str(number)) for number in range(len(names))]
+        found._save(paths)
+        found.ensure_demo = lambda: None
+        found.describe = lambda path: {"name": names[paths.index(path)]}
+        self.assertEqual([entry["name"] for entry in found.entries()],
+                         ["2026 leaves", "Potato set 2", "potato set 10", "Tomato"])
+
     def test_a_database_that_has_gone_is_shown_as_broken_not_hidden(self):
         found = library.Library()
         found._save([os.path.join(self.work, "deleted")])
-        self.assertEqual(found.entries()[-1]["kind"], "broken")
+        self.assertIn("broken", [entry["kind"] for entry in found.entries()])
 
     def test_a_database_without_a_catalogue_asks_to_be_imported(self):
         table = self.file("old.tsv", "not looked at yet\n")

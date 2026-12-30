@@ -181,7 +181,10 @@ class Library:
         for path in self._paths():
             if path not in found:
                 found.append(path)
-        return [self.describe(path) for path in found]
+        # By name, and "set 2" before "set 10": the list can grow long.
+        return sorted((self.describe(path) for path in found), key=lambda entry: [
+            (0, int(part), "") if part.isdecimal() else (1, 0, part)
+            for part in re.split(r"(\d+)", entry["name"].casefold()) if part])
 
     # -- changes ----------------------------------------------------------
 
