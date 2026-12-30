@@ -190,7 +190,8 @@ tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
 #toast { position: fixed; bottom: 66px; left: 50%; transform: translateX(-50%); z-index: 30; }
 body:has(.scrim) #toast { top: 8px; bottom: auto; }
 #toast > div { background: var(--field); color: var(--ink); border: 1px solid var(--unal); padding: 9px 17px; border-radius: 11px; box-shadow: var(--lift); max-width: 70vw; overflow-wrap: anywhere; }
-@media (max-width: 1040px) { body { grid-template-columns: 194px minmax(0,1fr); } .content, .toolbar, .notice { padding-left: 20px; padding-right: 20px; } .toolbar { grid-template-columns: 0 minmax(0,1fr) max-content; } }
+@media (max-width: 1180px) { .actions { flex-wrap: wrap; max-width: 420px; gap: 8px; } }
+@media (max-width: 1040px) { .brand { gap: 8px; padding-inline: 2px; } .brand b { font-size: 13.5px; white-space: nowrap; } body { grid-template-columns: 194px minmax(0,1fr); } .content, .toolbar, .notice { padding-left: 20px; padding-right: 20px; } .toolbar { grid-template-columns: 0 minmax(0,1fr) max-content; } }
 @media (prefers-reduced-motion: no-preference) { .sheet { animation: drop .18s ease-out; } @keyframes drop { from { transform: translateY(-14px); opacity: 0; } } }
 .workflow { display: block; width: 100%; max-width: 640px; height: auto; margin: 4px auto 0; }
 

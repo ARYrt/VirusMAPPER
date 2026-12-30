@@ -139,13 +139,14 @@ def _summary(directory):
     }
 
 
-def pdf(directory):
-    """The run's PDF report, written now if the run is older than that report."""
+def pdf(directory, paper="dark"):
+    """The run's PDF report on dark or on white, written now if it is not there yet."""
 
+    ending = "_report.pdf" if paper == "dark" else "_report_%s.pdf" % paper
     for name in sorted(os.listdir(directory)):
-        if name.endswith("_report.pdf"):
+        if name.endswith(ending):
             return os.path.join(directory, name)
-    return pdfreport.write_run_pdf(directory)
+    return pdfreport.write_run_pdf(directory, paper=paper)
 
 
 def load(directory):

@@ -5,6 +5,17 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### A robot, a printable report and a first-start message
+
+- **A robot does the laboratory work while a run is going**, in place of the
+  laboratory worker. The fifteen jobs are the same. Its moves run into each
+  other, and the page test now measures that no joint changes place or speed in
+  a jump. The drawing still says nothing about the result.
+- **"Open PDF printable version"** on the Result page opens the same report on
+  white pages, which uses less ink. It is written beside the dark one.
+- **"Start VirusMAPPER" on Windows notices when it is started from inside the
+  ZIP** and says in a small window how to extract it first.
+
 ### The terminal tells a run as a numbered story
 
 - **One form across the command line**, after the terminal output of PVDP: the

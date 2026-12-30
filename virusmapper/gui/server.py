@@ -233,7 +233,8 @@ class Application:
         return {}
 
     def api_open_pdf(self, query):
-        desktop.open_file(runs.pdf(self._run_directory(query)))
+        desktop.open_file(runs.pdf(self._run_directory(query),
+                                   "light" if query.get("print") else "dark"))
         return {}
 
     def api_consolidate(self, query):

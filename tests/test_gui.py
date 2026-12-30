@@ -466,7 +466,8 @@ class PageTests(GuiTestCase):
         done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True,
                               encoding="utf-8", timeout=180, check=False)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        mail, together, single, search, folder = opened
+        mail, together, single, printable, search, folder = opened
+        self.assertTrue(printable.endswith("_report_light.pdf"), printable)
         self.assertTrue(mail.startswith("mailto:"), mail)
         self.addCleanup(shutil.rmtree, folder, True)
         for path in (together, single):

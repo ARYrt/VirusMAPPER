@@ -141,7 +141,7 @@ const [address, shots] = process.argv.slice(2);
   await shot("window-locked");
   const [about0, start0, engine0] = await Promise.all(['.nav-item:has-text("About")', "#start", "#engine"].map((one) => page.locator(one).boundingBox()));
   const edition = await page.locator("#version").boundingBox(), actions = await page.locator("#settings").boundingBox();
-  assert(/^Version \d/.test(await page.locator("#version").innerText()) && edition.y > actions.y && edition.y + edition.height <= 820, "the version is not at the foot of the side panel");
+  assert(/^VirusMAPPER 2\.0, v\d/.test(await page.locator("#version").innerText()) && edition.y > actions.y && edition.y + edition.height <= 820, "the version is not at the foot of the side panel");
   assert(about0.y < start0.y && start0.y < engine0.y, "the start control is not between About and BLAST+");
 
   const divergent = await run("divergent");
@@ -208,7 +208,7 @@ const [address, shots] = process.argv.slice(2);
   await page.click("#open-consolidated");
   await page.keyboard.press("Escape");
   await page.locator(".history .row").first().click();
-  await page.click("#open-pdf");
+  await page.click("#open-pdf"); await page.waitForTimeout(300); await page.click("#print-pdf");
 
   await page.click('.nav-item:has-text("Databases")');
   await page.hover(".is-demo .explains");
@@ -264,7 +264,7 @@ const [address, shots] = process.argv.slice(2);
 
   await page.click('.nav-item:has-text("About")');
   const about = await page.locator("#content").innerText();
-  for (const name of ["Claude and Ary Rivillas", "Pablo Gutierrez", "Mauricio Marin", "Yuliana Gallo", "Daniel Tejada", "Andrea Restrepo", "Susana Giraldo", "COL0001119", "1101-805-62787"]) assert(about.includes(name), "About lacks " + name);
+  for (const name of ["Claude and Ary Rivillas-Torres", "Pablo Gutierrez", "Mauricio Marin", "Yuliana Gallo", "Daniel Tejada", "Andrea Restrepo", "Susana Giraldo", "COL0001119", "1101-805-62787"]) assert(about.includes(name), "About lacks " + name);
   assert(await page.locator("img.workflow").evaluate((image) => image.decode().then(() => image.naturalWidth > 0, () => false)), "the workflow diagram did not load");
   await notice("About"); await shot("window-about");
   await page.click(".signature");
@@ -305,21 +305,23 @@ const [address, shots] = process.argv.slice(2);
   assert(/Databases and their search indexes/.test(await page.locator(".sheet").innerText()));
   await page.waitForTimeout(250); await shot("window-storage"); await page.click('.sheet footer button:has-text("Close")');
 
-  // The worker in the loader moves like a person: nothing jumps between two frames.
+  // The robot moves smoothly: nothing jumps between two frames, in place or in speed.
   for (const scene of ["leaf", "vortex", "pipette", "reader", "store"]) {
     const fastest = await page.evaluate((scene) => {
       const host = document.createElement("div"); document.body.append(host);
       const api = VMLoader.mount(host, { reducedMotion: false, scene, _debug: 1 }); const worker = api._; worker.stop();
-      let before = null, top = 0;
+      let before = null, speeds = null, top = 0, jolt = 0;
       for (let i = 0; i < 1200; i++) {
         worker.update(1 / 60);
         const now = worker.pan ? null : [[worker.headX, worker.headY], ...worker.hand.map((h) => [h.x, h.y]), ...worker.hand.map((h) => [h.e[0].v, h.e[1].v])];
-        if (now && before) now.forEach((p, k) => { top = Math.max(top, Math.hypot(p[0] - before[k][0], p[1] - before[k][1]) * 60); });
+        const speed = now && before ? now.map((p, k) => [(p[0] - before[k][0]) * 60, (p[1] - before[k][1]) * 60]) : null;
+        if (speed) speed.forEach((v, k) => { top = Math.max(top, Math.hypot(...v)); if (speeds) jolt = Math.max(jolt, Math.hypot(v[0] - speeds[k][0], v[1] - speeds[k][1])); });
+        speeds = speed;
         before = now;
       }
-      api.destroy(); host.remove(); return top;
+      api.destroy(); host.remove(); return [top, jolt];
     }, scene);
-    assert(fastest < 900, scene + ": something jumps, at " + Math.round(fastest) + " a second");
+    assert(fastest[0] < 900 && fastest[1] < 260, scene + ": something jumps, at " + fastest.map(Math.round));
   }
 
   assert.deepStrictEqual(problems, []);

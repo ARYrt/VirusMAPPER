@@ -306,7 +306,7 @@ side panel, has the same switches and shows the welcome again.
    nothing. *Start without dragging*, or Enter with the rocket selected, does
    the same. If something is missing, the rocket is grey: press it and the
    window shows what to choose.
-2. **While it runs**, a laboratory worker prepares, extracts, loads and reads
+2. **While it runs**, a robot prepares, extracts, loads and reads
    samples, following the steps of the run: collapse, search, score, write. A
    tube in the rack fills for each tenth of the work. *Stop* ends the search.
 3. **The result** shows the call, the closest reference, the identity and the

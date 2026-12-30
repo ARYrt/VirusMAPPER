@@ -6,7 +6,7 @@ and the funding text from the thesis window's About tab.
 """
 
 CREDITS = {
-    "author": "Claude and Ary Rivillas",
+    "author": "Claude and Ary Rivillas-Torres",
     "contact": ["amrivillast@unal.edu.co", "github.com/ARYrt"],
     "credits": [
         "Pablo Gutierrez",
@@ -35,7 +35,7 @@ CREDITS = {
     "copyright": [
         "Copyright 2020, Biotecnologia Microbiana Research Group, "
         "Universidad Nacional de Colombia - Sede Medellín",
-        "Copyright 2026, Ary Rivillas",
+        "Copyright 2026, Ary Rivillas-Torres",
     ],
     "method": (
         "Gutiérrez P., Rivillas A., Tejada D., Giraldo S., Restrepo A., Ospina M., "
@@ -48,6 +48,7 @@ CREDITS = {
         "BLAST+ (Camacho et al. 2009, BMC Bioinformatics 10:421), NCBI, public domain",
         "Magic-BLAST (Boratyn et al. 2019, BMC Bioinformatics 20:405), NCBI",
         "Inter typeface, The Inter Project Authors, SIL Open Font License 1.1",
-        "Claude Code, Anthropic, used to build VirusMAPPER 2.0 with Ary Rivillas",
+        "Claude Code, Anthropic, used to build VirusMAPPER 2.0 with "
+        "Ary Rivillas-Torres",
     ],
 }

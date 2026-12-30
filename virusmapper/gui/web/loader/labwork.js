@@ -1,14 +1,14 @@
-/* VirusMAPPER progress loader: a lab scientist at work, in short shuffled scenes, with a rack of ten
-   tubes that fills as the real work gets done. Original artwork and animation.
+/* VirusMAPPER progress loader: a robot automates the laboratory work, in short shuffled scenes, with a
+   rack of ten tubes that fills as the real work gets done. Original artwork and animation.
    Plain script, no dependencies, no network. See README.md. */
 (function () {
   'use strict';
   var NS = 'http://www.w3.org/2000/svg';
   var STAGES = ['collapse', 'search', 'score', 'write'], ROWS = [4, 3, 2, 1], START = [0, 4, 7, 9], TOTAL = 10;
-  var FY = 285;                    // ground line of his feet
+  var FY = 288;                    // floor under its base
   var BK = 211, FR = 219;          // bench: where things in the back and in the front row stand
-  var HOME = 178, VW = 420;        // where he idles inside a scene, width of the view
-  var HIP = 96.5, UA = 38, FA = 36, PALM = 7, TH = 45, SH = 44.5, ANK = 9;
+  var HOME = 178, VW = 420;        // where it idles inside a scene, width of the view
+  var HIP = 96.5, UA = 38, FA = 36, PALM = 7, FLOW = .84;   // FLOW: a move hands over to the next one before it has quite stopped
   var uid = 0;
 
   // ---------------------------------------------------------------- maths
@@ -22,7 +22,7 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function mix(a, b, t) { return a + (b - a) * t; }
   function ss(a, b, t) { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }  // smoothstep between a and b
-  function n(v) { return round(v * 10) / 10; }
+  function n(v) { return round(v * 100) / 100; }   // a tenth of a unit is a visible step on a large screen
   function rnd(a, b) { return a + random() * (b - a); }
 
   // critically damped follower: smooth from any state, any target, any dt
@@ -31,7 +31,7 @@
     var e = exp(-w * dt), c = this.v - t, k = (this.d + w * c) * dt;
     this.d = (this.d - w * k) * e; this.v = t + (c + k) * e; return this.v;
   };
-  // underdamped spring for cloth and hair
+  // underdamped spring for the antenna
   function Sp(f, z) { this.v = 0; this.d = 0; this.k = f * f * 39.5; this.c = 2 * z * f * 6.283; }
   Sp.prototype.step = function (push, lim, dt) {
     for (var i = 0, h = dt / 3; i < 3; i++) { this.d += (-this.k * this.v - this.c * this.d + push) * h; this.v += this.d * h; }
@@ -48,32 +48,6 @@
         xy(c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6) + ' ' + xy(c[0], c[1]);
     }
     return s;
-  }
-  // tapered limb outline a-b-c with a soft joint
-  function limb(a, b, c, ra, rb, rc, ox, oy, side) {
-    var p = [], L = [], R = [], i, t, q, k = .34;
-    var m = V(mix(b.x, a.x, k), mix(b.y, a.y, k)), o = V(mix(b.x, c.x, k), mix(b.y, c.y, k));
-    p.push([a.x, a.y, ra], [mix(a.x, m.x, .6), mix(a.y, m.y, .6), mix(ra, rb, .42)]);
-    for (i = 0; i < 5; i++) {
-      t = i / 4; q = 1 - t;
-      p.push([q * q * m.x + 2 * q * t * b.x + t * t * o.x, q * q * m.y + 2 * q * t * b.y + t * t * o.y, mix(mix(ra, rb, .72), mix(rb, rc, .28), t)]);
-    }
-    p.push([mix(c.x, o.x, .5), mix(c.y, o.y, .5), mix(rb, rc, .7)], [c.x, c.y, rc]);
-    for (i = 0; i < p.length; i++) {
-      var u = p[i ? i - 1 : 0], v = p[i + 1] || p[i], dx = v[0] - u[0], dy = v[1] - u[1], l = sqrt(dx * dx + dy * dy) || 1;
-      dx /= l; dy /= l;
-      L.push([p[i][0] - dy * p[i][2] + (ox || 0), p[i][1] + dx * p[i][2] + (oy || 0)]);
-      R.unshift([p[i][0] + dy * p[i][2] + (ox || 0), p[i][1] - dx * p[i][2] + (oy || 0)]);
-    }
-    var cap = 'A' + xy(ra, ra) + ' 0 0 ', w = side < 0 ? L[0] : R[8], g;
-    if (side) { // sleeve: leave the armhole side open so it reads as sewn to the coat, not stuck on
-      dx = p[1][0] - a.x; dy = p[1][1] - a.y; l = sqrt(dx * dx + dy * dy) || 1;
-      g = xy(a.x + (w[0] - a.x) * -.1 - dx / l * ra, a.y + (w[1] - a.y) * -.1 - dy / l * ra);
-    }
-    if (side < 0) return 'M' + g + cap + '0 ' + xy(L[0][0], L[0][1]) + curve(L, 'L') + 'A' + xy(rc, rc) + ' 0 0 0 ' + xy(R[0][0], R[0][1]) + curve(R, 'L');
-    if (side > 0) return curve(L) + 'A' + xy(rc, rc) + ' 0 0 0 ' + xy(R[0][0], R[0][1]) + curve(R, 'L') + cap + '0 ' + g;
-    return curve(L) + 'A' + xy(rc, rc) + ' 0 0 0 ' + xy(R[0][0], R[0][1]) + curve(R, 'L') +
-      'A' + xy(ra, ra) + ' 0 0 0 ' + xy(L[0][0], L[0][1]) + 'Z';
   }
   // two-bone IK. The joint offset is scaled by how far the pole lies in the picture plane,
   // which is what a 3D elbow or knee looks like from the front: no flips, no pops.
@@ -102,18 +76,18 @@
   }
   function D(e, p) { set(e, 'd', p); }
   function show(e, on) { set(e, 'display', on ? 'inline' : 'none'); }
-  var HAND = '<path class="cg-skin" d="M-7-4.6C-3-5.2 0-6 4-5.6C9-5.2 13.5-4 14-1.5C14.4 1 13 4 9 5C4 6-3 5.4-7 4.6Z"/>' +
-    '<path class="cg-skin" d="M-1-4C1-8.5 5-10.5 7.2-9.3C9-8 6.5-5.5 4.5-3Z"/>' +
-    '<path class="cg-skin-line" d="M6.5-2.2L12.8-1.7M6.3 1L12.6 1.5" opacity=".75"/>';
-  var TIPS = '<path class="cg-skin" d="M-7.5-3.5h14a1.9 1.9 0 0 1 1.8 2L8 3a1.9 1.9 0 0 1-3.7.5A1.9 1.9 0 0 1 .6 4 1.9 1.9 0 0 1-3.2 3.5 1.9 1.9 0 0 1-7 2Z"/>' +
-    '<path class="cg-skin-line" d="M4.2-1V2.5M.5-1V3M-3.2-1V2.5" stroke-width=".8"/>';
-  var FIST = '<path class="cg-skin" d="M-7-4.6C-4-6 1-6.6 5-5.2C8.4-3.6 8.6 3 5.4 5.2C1 6.8-4 6-7 4.6Z"/>';
+  // One finger behind the tool, one in front of it. The hand's origin is where it grips.
+  var PALMS = '<path class="cg-joint" d="M-13-3.4H-7V3.4H-13Z"/><rect class="cg-shell-2" x="-9" y="-6.6" width="5.4" height="13.2" rx="2.2"/>';
+  var FINGER = '<path class="cg-finger" d="M-5 0H3.5L8 1.8"/>';
+  var TIPS = '<rect class="cg-pad" x="-5.6" y="-2" width="11.2" height="4" rx="2"/>';
+  // Its light: twelve soft rays, long and short in turn. Original drawing.
+  var SPARK = (function () { for (var i = 0, d = ''; i < 12; i++) { var a = i * PI / 6, r = i % 2 ? 4.4 : 6.6; d += 'M' + xy(cos(a) * 1.9, sin(a) * 1.9) + 'L' + xy(cos(a) * r, sin(a) * r); } return d; })();
 
   function build(root, id) {
     var svg = el('svg', 'cg-svg'), v = { svg: svg, lay: {}, id: id }, i;
     svg.setAttribute('viewBox', '0 58 420 240');
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Progress illustration: a scientist in a lab coat works at a laboratory bench. A rack of ten tubes beside the bench fills as the analysis advances');
+    svg.setAttribute('aria-label', 'Progress illustration: a robot automates the work at a laboratory bench. A rack of ten tubes beside the bench fills as the analysis advances');
     svg.setAttribute('focusable', 'false');
     function grad(name, stops, attrs, tag) {
       tag = tag || 'linearGradient';
@@ -123,8 +97,8 @@
     }
     var down = 'x1="0" y1="0" x2="0" y2="1"';
     el('defs', '', svg).innerHTML =
-      grad('panelL', [[0, 'var(--_coat-shade)'], [.28, 'var(--_coat)'], [.8, 'var(--_coat)'], [1, 'var(--_coat-mid)']]) +
-      grad('panelR', [[0, 'var(--_coat)'], [.45, 'var(--_coat-mid)'], [1, 'var(--_coat-shade)']]) +
+      grad('shell', [[0, 'var(--_shell-mid)'], [.3, 'var(--_shell)'], [.62, 'var(--_shell)'], [1, 'var(--_shell-shade)']]) +
+      grad('warm', [[0, 'var(--_spark)', .5], [1, 'var(--_spark)', 0]], '', 'radialGradient') +
       grad('eq', [[0, 'var(--_eq)'], [1, 'var(--_eq-2)']], down) +
       grad('cone', [[0, '#dcebff', .34], [1, '#dcebff', 0]], down) +
       grad('fog', [[0, '#eaf4ff', .5], [.5, '#dcebff', .22], [1, '#dcebff', 0]], '', 'radialGradient') +
@@ -135,65 +109,41 @@
     v.lay.w = el('g', 'cg-wall', v.world);
     v.manShadow = el('ellipse', 'cg-shadow', v.world); set(v.manShadow, 'cy', 288); set(v.manShadow, 'ry', 3.6);
     var man = el('g', '', v.world);
-    // ---- the scientist, body layer (behind trolley and pile)
-    v.lining = el('path', 'cg-lining', man);
-    v.legs = [0, 1].map(function () {
-      var g = el('g', '', man), foot = group('<path class="cg-shoe"/><path class="cg-sole"/>', g);
-      return { foot: foot, shoe: foot.childNodes[0], sole: foot.childNodes[1], leg: el('path', 'cg-leg', g), g: g };
-    });
+    // ---- the robot: base on wheels, column, body, head
+    v.base = group('<path class="cg-shell-2" d="M-21-7Q-21-17-9-17H9Q21-17 21-7V-5H-21Z"/><path class="cg-joint" d="M-24-6.5H24V-2.5H-24Z"/>' +
+      '<circle class="cg-roller" cx="-15" cy="-1.6" r="4.4"/><circle class="cg-roller" cx="15" cy="-1.6" r="4.4"/>', man);
+    v.column = el('path', 'cg-column-line', man); v.columnHi = el('path', 'cg-column-hi', man);
     v.back = el('g', '', man);
-    v.pelvis = el('path', 'cg-leg', man);
-    v.shirt = el('path', 'cg-shirt', man);
-    v.shirtTint = el('path', 'cg-shirt-tint', man);
-    v.placket = el('path', 'cg-shirt-line', man);
-    v.belt = el('path', 'cg-belt', man);
-    v.neck = el('path', 'cg-skin-2', man);
-    v.shirtCollar = el('path', 'cg-shirt-collar', man);
-    v.panels = [0, 1].map(function (k) {
-      var g = el('g', '', man), p = {};
-      p.shape = el('path', 'cg-coat', g); p.shape.setAttribute('fill', 'url(#' + id + (k ? 'panelR' : 'panelL') + ')');
-      p.fold = el('path', 'cg-fold', g); p.pocket = el('path', 'cg-coat', g); p.pocket.setAttribute('fill', 'var(--_coat)');
-      p.flap = el('path', 'cg-seam', g);
-      return p;
-    });
-    v.buttons = [0, 1, 2].map(function () { var b = el('ellipse', 'cg-button', man); set(b, 'ry', 1.9); return b; });
-    v.pen = el('path', 'cg-pen', man);
-    v.breast = el('path', 'cg-coat', man); v.breast.setAttribute('fill', 'var(--_coat)');
-    v.lapelU = [0, 1].map(() => el('path', 'cg-lapel-shadow', man));
-    v.lapels = [0, 1].map(function () { var l = el('path', 'cg-coat', man); l.setAttribute('fill', 'var(--_coat)'); return l; });
+    v.neck = el('path', 'cg-neck', man);
+    v.torso = group('<path class="cg-joint" d="M-10-6H10V8H-10Z"/><path class="cg-rib" d="M-10-1H10M-10 3.5H10"/>' +
+      '<path class="cg-shell" fill="url(#' + id + 'shell)" d="M-12-59H12Q23-59 22-47L18.5-10Q17.6-2 10-2H-10Q-17.6-2-18.5-10L-22-47Q-23-59-12-59Z"/>' +
+      '<g><path class="cg-panel-line" d="M-13-17H13"/><circle class="cg-led" cx="-9" cy="-11.5" r="1.5"/><path class="cg-slot" d="M-3-11.5H10"/>' +
+      '<circle r="17" cy="-37" fill="url(#' + id + 'warm)"/><circle class="cg-dial" cy="-37" r="10.4"/><g><path class="cg-spark" d="' + SPARK + '"/></g></g>', man);
+    v.chest = v.torso.childNodes[3]; v.warm = v.chest.childNodes[3]; v.spark = v.chest.childNodes[5];
 
-    // ---- head
     var h = v.head = el('g', '', man);
-    v.hairBack = el('path', 'cg-hair', h);
-    v.earB = [0, 1].map(() => group('<ellipse class="cg-skin-2" rx="3.4" ry="4.8"/>', h));
-    v.face = group('<path class="cg-skin" d="M-15.5-8C-15.5-20 15.5-20 15.5-8C15.7 1 14.5 8 10.5 13C7.5 16.7 4 18.5 0 18.5S-7.5 16.7-10.5 13C-14.5 8-15.7 1-15.5-8Z"/>', h);
-    v.earF = [0, 1].map(() => group('<ellipse class="cg-skin" rx="3.6" ry="5"/><path class="cg-skin-line" d="M-1-2.2C1.5-2.5 1.5 1.5-.5 2"/>', h));
-    v.temple = el('path', 'cg-temple', h);
-    v.nose = el('path', 'cg-skin-line', h);
-    v.mouth = el('path', 'cg-mouth', h);
-    v.eyes = [0, 1].map(() => group('<ellipse class="cg-eye" rx="2.1" ry="2.9"/><circle r=".75" cx=".7" cy="-1" fill="#fff"/>', h));
-    v.lens = el('path', 'cg-lens', h);
-    v.glint = el('path', 'cg-glint', h);
-    v.brows = [0, 1].map(() => el('path', 'cg-brow', h));
-    v.hairFront = el('path', 'cg-hair', h);
-    v.hairLine = el('path', 'cg-hair-line', h);
+    v.antenna = group('<path class="cg-stem2" d="M0 0V-9"/><circle class="cg-bead" cy="-11" r="3"/>', h);
+    v.ears = group('<rect class="cg-joint" x="-23.5" y="-6" width="7" height="12" rx="3"/><rect class="cg-joint" x="16.5" y="-6" width="7" height="12" rx="3"/>', h);
+    group('<rect class="cg-shell" fill="url(#' + id + 'shell)" x="-20.5" y="-16.5" width="41" height="32" rx="13"/>', h);
+    v.face = group('<rect class="cg-screen" x="-15.5" y="-11.5" width="31" height="21.5" rx="8.5"/><path class="cg-shine" d="M-11-6.5Q-9.500-9-6-9"/>', h);
+    v.eyes = [0, 1].map(() => group('<rect class="cg-eye" x="-2.5" y="-3.7" width="5" height="7.4" rx="2.5"/>', v.face));
+    v.mouth = el('path', 'cg-mouth', v.face);
 
-    // ---- bench, then what stands on it, his arms, what he holds, and what stands in front of that
+    // ---- bench, then what stands on it, its arms, what it holds, and what stands in front of that
     v.bench = group('<path class="cg-top" d="M-30 204H450V223H-30Z"/><path class="cg-top-hi" d="M-30 204.6H450"/>' +
       '<path class="cg-edge" d="M-30 222.5H450V229.5H-30Z"/><path class="cg-under" d="M-30 229.5H450V234H-30Z"/>', v.world);
     ['b', 'm', 'a', 'h', 'n', 't', 'f'].forEach(function (k) { v.lay[k] = el('g', '', v.world); });
     v.arms = [0, 1].map(function () {
       var g = el('g', '', v.back), a = { g: g, layer: v.back };
-      a.hand = group('<g>' + HAND + '</g><g>' + FIST + '</g>', g); a.open = a.hand.childNodes[0]; a.fist = a.hand.childNodes[1];
-      a.base = el('path', 'cg-sleeve-base', g);
-      a.top = el('path', 'cg-sleeve-top', g);
-      a.fold = el('path', 'cg-fold', g);
-      a.cuff = el('path', 'cg-coat', g); a.cuff.setAttribute('fill', 'var(--_coat-mid)');
+      a.hand = group('<g>' + FINGER + '</g><g>' + FINGER + '</g><g>' + PALMS + '</g>', g); a.f0 = a.hand.childNodes[0]; a.f1 = a.hand.childNodes[1];
+      a.edge = el('path', 'cg-arm-edge', g); a.fill = el('path', 'cg-arm', g); a.hi = el('path', 'cg-arm-hi', g);
+      a.elbow = group('<circle class="cg-joint" r="6.2"/><circle class="cg-ring" r="3"/>', g);
+      a.shoulder = group('<circle class="cg-shell-2" r="8.6"/><circle class="cg-ring" r="4"/>', g);
       return a;
     });
     v.tips = [0, 1].map(() => group(TIPS, v.lay.n));
 
-    // ---- the progress rack, on a small trolley that rolls along with him
+    // ---- the progress rack, on a small trolley that rolls along with it
     v.cart = group('<ellipse class="cg-shadow" cy="293" rx="34" ry="3.4"/><path class="cg-metal-line" d="M-27 229V286M27 229V286"/>' +
       '<path class="cg-wood-2" d="M-29 262H29V266H-29Z"/><g opacity=".85">' + BOX(-14, 262) + '</g>' +
       '<path class="cg-wood" d="M-33 226H33a2 2 0 0 1 2 2V230a2 2 0 0 1-2 2H-33a2 2 0 0 1-2-2V228a2 2 0 0 1 2-2Z"/>', svg);
@@ -232,7 +182,7 @@
   S.q = (it, cls) => it.e.querySelector('.' + cls);
   S.kill = function (it) { if (it.e.parentNode) it.e.parentNode.removeChild(it.e); this.items.splice(this.items.indexOf(it), 1); };
   S.amb = function (f) { this.ambs.push(f); };
-  S.dur = function (d, k) { return (.26 + d / 300) * this.tempo * rnd(.92, 1.1) * (k || 1); };
+  S.dur = function (d, k) { return (.36 + d / 270) * this.tempo * (k || 1); };
   S.tw = function (o, to, d, delay, arc) { this.L.tw(o, to, d, delay, arc); return d; };
   S.late = function (need) { return this.t + need > this.len; };   // is there still time for more?
   S.see = function (x, y) { this.eye = typeof x === 'number' ? { x: x, y: y } : x; this.eyeDy = typeof x === 'number' ? 0 : y || 0; };
@@ -245,7 +195,7 @@
   S.hd = function (k, x, y, d, arc, flat) {
     var h = this.H[k], l = hypot(x + this.X - h.x, y - h.y); d = d || this.dur(l); h.mode = 'act'; h.idle = false; h.flat = flat;
     if (h.low && y > 186) arc = max(arc || 0, 34);
-    if (arc === undefined) { // go round the front of his own shoulder, not through it
+    if (arc === undefined) { // go round the front of its own shoulder, not through it
       var c = this.L.b.x + (k ? 19 : -19), a = (c - h.x) / (x + this.X - h.x || 1), at = mix(h.y, y, a); arc = a > .1 && a < .9 && at > 112 && at < 172 ? at - 178 : min(16, l * .1);
     }
     this.tw(h, { x: x + this.X, y: y }, d, 0, arc); return d;
@@ -263,19 +213,15 @@
   S.rest = function (k, x) { var d = this.hd(k, x === undefined ? this.bx + (k ? 36 : -36) + rnd(-4, 4) : x, 206 + rnd(-1, 2)); this.H[k].idle = true; return d; };
   S.hang = function (k) { this.L.hang(k, .5 * this.tempo); return .3; };
   S.off = function (k, x) { return this.rest0[k] ? this.rest(k, x) : this.hang(k); };
-  // wait, but like a person: glances, a weight shift, a hand to the glasses. free: hands that may move
+  // wait, but not frozen: a look at the rack or along the bench, a small glide. free: hands that may move
   S.idle = function* (d, free, at) {
-    var self = this, L = this.L, end = this.t + d, k, r, a = at || this.eye, bx = this.bx, last = -1; free = free || [];
+    var end = this.t + d, k, r, a = at || this.eye, bx = this.bx, last = -1; free = free || [];
     while (this.t < end - .25) {
-      r = any(free.length ? [0, 1, 1, 2, 3, 4, 5, 7, 7, 8, 8] : [0, 1, 1, 2, 3]); if (r === last) r = (r + 1) % (free.length ? 9 : 4); last = r; k = free[floor(random() * free.length)];
-      var lx = L.headX - this.X, ly = L.headY;
-      if (r === 0) { this.see(374, 210); yield rnd(.8, 1.3); this.see(a); }
-      else if (r === 1) { this.bx = bx + rnd(-9, 9); this.see(a); yield rnd(.9, 1.5); }
-      else if (r === 2) { this.see(rnd(60, 330), rnd(72, 100)); yield rnd(.5, .9); this.see(a); }
-      else if (r === 3) { this.roll = rnd(-5, 5); this.see(a); yield rnd(.6, 1.1); }
-      else if (r === 4) { yield this.hd(k, lx + (k ? 17 : -17), ly + 5); yield this.tw(L.hand[k], { y: ly + 1 }, .16); yield .12; yield this.off(k); }
-      else if (r === 5) { yield this.hd(k, lx + (k ? 9 : -9), ly + 23, 0, 4); this.see(a); yield rnd(.7, 1.3); yield this.off(k); }
-      else if (r === 7) { yield this.hd(k, bx + (k ? 27 : -27), 183); this.see(a); yield rnd(.7, 1.2); yield this.off(k); }
+      r = any(free.length ? [0, 1, 2, 3, 4, 4] : [0, 1, 2, 3]); if (r === last) r = (r + 1) % 4; last = r; k = free[floor(random() * free.length)];
+      if (r === 0) { this.see(374, 210); yield rnd(.9, 1.4); this.see(a); }
+      else if (r === 1) { this.bx = bx + rnd(-10, 10); this.see(a); yield rnd(1, 1.6); }
+      else if (r === 2) { this.see(rnd(60, 330), rnd(80, 110)); yield rnd(.7, 1.1); this.see(a); }
+      else if (r === 3) { this.roll = rnd(-7, 7); this.see(a); yield rnd(.8, 1.2); this.roll = 0; }
       else { this.see(a); yield this.off(k); yield rnd(.3, .7); }
     }
     this.roll = 0; this.bx = bx; this.see(a);
@@ -307,13 +253,12 @@
     this.fill = []; for (i = 0; i < TOTAL; i++) this.fill.push({ v: 0, on: 0 }); this.fillAt = 0;
     this.movers = []; this.past = []; this.seen = {}; this.pan = null; this.leave = 0; this.cam = 0; this.cart = new Ch(0); this.roll = 0;
     this.blinkAt = 1.4; this.blink = 0; this.b = { x: HOME, vx: 0 };
-    this.c = {}; var s = { x: HOME, yaw: 0, hyaw: 0, lean: 0, crouch: 0, nod: 0, roll: 0, gx: 0, gy: 0, tip: 0, hipx: 0, sag: 0 };
+    this.c = {}; var s = { x: HOME, yaw: 0, hyaw: 0, lean: 0, crouch: 0, nod: 0, roll: 0, gx: 0, gy: 0, sag: 0, base: HOME };
     for (i in s) this.c[i] = new Ch(s[i]);
-    this.hand = [0, 1].map(function (k) { return { k: k, x: HOME + (k ? 26 : -26), y: 221, mode: 'hang', u: 1, d: 1, fx: 0, fy: 0, low: true, it: null }; });
-    this.feet = [0, 1].map(function (k) { return { x: HOME + (k ? 10 : -10), y: 0, yaw: k ? .3 : -.3, t: 1, sx: 0, d: .2, rot: 0 }; });
-    this.tail = [new Sp(1.7, .3), new Sp(1.95, .3)]; this.tuft = new Sp(2.6, .28); this.pvx = 0; this.breath = 0;
+    this.hand = [0, 1].map(function (k) { return { k: k, x: HOME + (k ? 26 : -26), y: 221, mode: 'hang', u: 1, low: true, wx: 0, wy: 0, rx: new Ch(k ? 26 : -26), ry: new Ch(221), it: null, shut: new Ch(0) }; });
+    this.tuft = new Sp(2.2, .3); this.pvx = 0; this.breath = 0;
     this.headX = HOME; this.headY = 102; clearTimeout(this.timer); this.timer = 0;
-    this.hipY = undefined; this.hurry = 5.5; this.pose();
+    this.hurry = 5.5; this.pose();
     this.scene = this.newScene(this.choose(), 0);
     // begin inside the action, never with an empty wait
     var k = SCENES[this.scene.name].pre * rnd(.8, 1.15); this.quiet = true; for (i = 0; i < k / .03; i++) self.update(.03); this.quiet = false; this.time = 0; this.since = 0;
@@ -400,7 +345,8 @@
   // ---- movement: minimum-jerk from whatever speed the thing already has, so any move can be cut short
   L.tw = function (o, to, d, delay, arc) {
     if (!o.$t) o.$t = {}; if (!o.$v) o.$v = {};
-    for (var k in to) o.$t[k] = { b: to[k], d: max(.02, d), t: -(delay || 0), arc: k === 'y' ? arc || 0 : 0 };
+    var slow = (o.$v && o.wx !== undefined) || o.held ? .2 : .02;   // an arm never twitches: short moves run into each other
+    for (var k in to) o.$t[k] = { b: to[k], d: max(k === 'x' || k === 'y' || k === 'r' ? slow : .02, d), t: -(delay || 0), arc: k === 'y' ? arc || 0 : 0 };
     if (this.movers.indexOf(o) < 0) this.movers.push(o);
   };
   L.advance = function (dt) {
@@ -408,7 +354,7 @@
       var o = this.movers[i], live = 0, k, w, u, e, x;
       for (k in o.$t) {
         w = o.$t[k]; w.t += dt; live = 1; if (w.t <= 0) continue;
-        if (w.a === undefined) { w.a = o[k]; w.v = clamp((o.$v[k] || 0) * w.d, -30, 30); }
+        if (w.a === undefined) { w.a = o[k]; w.v = clamp((o.$v[k] || 0) * w.d, -60, 60); }
         u = min(1, w.t / w.d); e = u * u * u * (10 - 15 * u + 6 * u * u);
         x = u >= 1 ? w.b : w.a + (w.b - w.a) * e + w.v * (u - u * u * u * (6 - 8 * u + 3 * u * u)) - w.arc * sin(PI * e);
         o.$v[k] = u >= 1 ? 0 : (x - o[k]) / dt; o[k] = x; if (u >= 1) delete o.$t[k];
@@ -418,14 +364,14 @@
   };
   L.take = function (k, it, g) {
     var h = this.hand[k], p; if (!it.held) { it.held = 0; it.hx = it.x; it.hy = it.y; it.hr = it.r; if (!it.keep) this.v.lay.h.appendChild(it.e); }
-    p = this.scene.grip(it, g); h.ox = h.x - p.x - it.sc.X; h.oy = h.y - p.y; if (h.$t) h.$t = {}; it.held++; h.it = it; h.g = g || it.g; h.mode = 'act';
+    p = this.scene.grip(it, g); h.ox = new Ch(h.x - p.x - it.sc.X); h.oy = new Ch(h.y - p.y); h.ox.d = h.wx - (it.$v && it.$v.x || 0); h.oy.d = h.wy - (it.$v && it.$v.y || 0); if (h.$t) h.$t = {}; it.held++; h.it = it; h.g = g || it.g; h.mode = 'act';
   };
   L.drop = function (k) {
-    var h = this.hand[k], it = h.it; if (!it) return; h.it = null; it.held--; if (h.$v) h.$v = {};
+    var h = this.hand[k], it = h.it; if (!it) return; h.it = null; it.held--; h.$t = {};
     if (!it.held && !it.keep && it.e.parentNode) this.v.lay[it.l].appendChild(it.e);
   };
-  L.hang = function (k, d) { var h = this.hand[k]; if (h.mode === 'hang') return; h.$t = {}; h.mode = 'hang'; h.u = 0; h.d = d; h.fx = h.x - this.b.x; h.fy = h.y; h.flat = undefined; };
-  // Put everything held back where it was, whatever he was doing.
+  L.hang = function (k, d) { var h = this.hand[k]; if (h.mode === 'hang') return; h.$t = {}; h.mode = 'hang'; h.u = 0; h.rx = new Ch(h.x - this.b.x); h.ry = new Ch(h.y); h.rx.d = h.wx - this.b.vx; h.ry.d = h.wy; h.flat = undefined; };
+  // Put everything held back where it was, whatever it was doing.
   L.setDown = function (d) {
     var s = this.scene, H = this.hand, self = this, l; if (!s) return;
     H.forEach(function (h) { if (h.it && !h.it.keep) { l = hypot(h.it.x - h.it.hx, h.it.y - h.it.hy); d = max(d, min(.6, l / 300)); } });
@@ -474,7 +420,7 @@
     if (s.down !== undefined) { s.down -= dt; if (s.down <= 0) { s.down = undefined; H.forEach(function (h) { self.drop(h.k); }); if (d && !this.pan) this.stand(); } }
     if (go && !d && this.leave <= 0) {
       s.t += dt; s.w -= dt;
-      for (g = 0; s.gen && s.w <= 0 && g < 60; g++) { var r = s.gen.next(); if (r.done) { s.gen = s.t < 4.9 && !s.more ? s.idle(5.6 - s.t) : null; s.more = 1; } else s.w += max(0, r.value || 0); }
+      for (g = 0; s.gen && s.w <= 0 && g < 60; g++) { var r = s.gen.next(); if (r.done) { s.gen = s.t < 4.9 && !s.more ? s.idle(5.6 - s.t) : null; s.more = 1; } else s.w += max(0, r.value || 0) * FLOW; }
       if (!this.pan && !this.quiet && !this.leave) {
         if (!s.gen && s.w <= 0) this.depart(false);
         else if (this.stage >= 0 && !this.only && SCENES[s.name].stage !== STAGES[this.stage] && s.made < this.stage && this.since > 1.3 && this.time - this.stageAt > .55) this.depart(true);
@@ -506,7 +452,7 @@
       h = H[k]; w = sqrt(max(300, 5900 - (h.y - 146) * (h.y - 146))); sg = k ? 19 : -19; if (!h.it && h.idle && !(h.$t && h.$t.x) && abs(h.x - sg - b.x) > w - 4) { this.hang(k, .5); continue; }
       far = max(far, abs(h.x - sg - b.x) - w);
     }
-    this.hurry += (5.5 + clamp(far + 6, 0, 24) * .55 - this.hurry) * (1 - exp(-12 * dt));
+    this.hurry += (5.5 + clamp(far + 6, 0, 24) * .3 - this.hurry) * (1 - exp(-12 * dt));
     var vx = (b.x - ox) / dt, ax = clamp((vx - this.pvx) / dt, -5000, 5000); this.pvx = vx; b.vx = mix(b.vx, vx, 1 - exp(-30 * dt));
     P.yaw = dir ? dir * .6 : clamp(((look ? look.x - b.x : 0) * .45 + mid * .5) / 170, -.46, .46) + s.yw;
     var yaw = C.yaw.to(P.yaw, 7, dt); C.lean.to(P.lean + (dir ? dir * 5 : clamp(mid * .07, -5, 5)), 6, dt); C.sag.to(fail ? 4 * ss(.4, 1.2, this.doneT) : 0, 5, dt);
@@ -524,21 +470,22 @@
     var low = 0; for (k = 0; k < 2; k++) if (H[k].mode !== 'hang') low = max(low, H[k].y - 200);
     C.crouch.to(clamp(low, 0, 20), 6, dt);
     this.breath += dt * (fail ? 1.5 : 1.7);
-    this.tail[0].step(-ax * .55 - vx * .9, 13, dt); this.tail[1].step(-ax * .5 - vx * .8, 13, dt); this.tuft.step(-ax * .35 - C.nod.d * 3, 6, dt);
-    this.walk(dt, yaw); this.pose();
+    this.tuft.step(-ax * .3 - C.nod.d * 3, 14, dt); C.base.to(b.x, 36, dt); this.pose();
 
     // hands
     for (k = 0; k < 2; k++) {
-      h = H[k]; var sh = this.sh[k], other = this.feet[1 - k]; sg = k ? 1 : -1;
-      if (h.it) { var near = exp(-14 * dt); h.ox *= near; h.oy *= near; p = s.grip(h.it, h.g); h.x = p.x + h.it.sc.X + h.ox; h.y = p.y + h.oy; }
-      else if (h.mode === 'hang') {
-        var sw = clamp((other.x - b.x) * .45, -20, 20) * clamp(abs(b.vx) / 120, 0, 1);
-        h.u = min(1, h.u + dt / h.d); var hu = h.u * h.u * (3 - 2 * h.u);
-        h.x = mix(b.x + h.fx, sh.x + sg * 7 * cos(yaw) - 3 * yaw + sw, hu); h.y = mix(h.fy, sh.y + 78.5 - abs(sw) * .25, hu) - (h.fy > 184 ? 30 : 6) * sin(PI * h.u);
-      }
-      // The elbow hangs from the shoulder, near the ribs, and follows the hand with some weight of its own.
+      h = H[k]; var sh = this.sh[k]; sg = k ? 1 : -1; h.shut.to(h.it && h.it.tip !== 'n' ? 1 : 0, 16, dt);
+      var free = !h.$t || !h.$t.x && !h.$t.y;
+      if (h.it) { p = s.grip(h.it, h.g); h.x = p.x + h.it.sc.X + h.ox.to(0, 14, dt); h.y = p.y + h.oy.to(0, 14, dt); }
+      else if (h.mode === 'hang') { // back to its side, up over the edge of the bench first
+        h.u += dt; w = mix(3, 7, ss(0, .4, h.u)); h.x = b.x + h.rx.to(sh.x - b.x + sg * 7 * cos(yaw) - 3 * yaw - clamp(b.vx * .045, -14, 14), w, dt);
+        h.y = h.ry.to(sh.y + (h.u < .2 && h.low === false ? 40 : 78.5), w, dt);
+      } else if (free) { p = exp(-14 * dt); h.x += h.wx * dt * p; h.y += h.wy * dt * p; }   // it comes to rest, it does not stop dead
+      p = h.at || h; h.wx = (h.x - p.x) / dt; h.wy = (h.y - p.y) / dt; h.at = V(h.x, h.y);
+      if (free || h.it || h.mode === 'hang') h.$v = { x: h.wx, y: h.wy };
+      // The elbow hangs from the shoulder, near the ribs, and follows the hand smoothly.
       var j = ik(sh, V(h.x, h.y), UA, FA + PALM, sg * .42 * cos(yaw) - yaw * .4, .95).j, E = h.e || (h.e = [new Ch(j.x - sh.x), new Ch(j.y - sh.y)]);
-      E[0].to(j.x - sh.x, 15, dt); E[1].to(j.y - sh.y, 15, dt);
+      E[0].to(j.x - sh.x, 13, dt); E[1].to(j.y - sh.y, 13, dt);
       if (h.mode === 'hang' ? h.y < 202 : false) h.low = true; else if (h.mode !== 'hang' && h.y < 203) h.low = false;
     }
     this.cart.to(this.cam, 13, dt);
@@ -547,33 +494,12 @@
   // at rest after finish() or fail(): both hands on the bench
   L.stand = function () { var s = this.scene; s.gen = null; s.bx = HOME; if (this.done.kind === 'finish') { this.hang(0, .5); this.hang(1, .56); } else { s.hd(0, HOME - 34, 206, .5); s.hd(1, HOME + 35, 207, .56); } };
 
-  // ---- feet: planted until a step is due, so they cannot slide
-  L.walk = function (dt, yaw) {
-    var b = this.b, F = this.feet, k, sp = abs(b.vx), lead = clamp(b.vx * .14, -52, 52), sd = sp > 330 ? .105 : sp > 150 ? .15 : .3, worst = -1, err = 0;
-    for (k = 0; k < 2; k++) {
-      var f = F[k], sg = k ? 1 : -1; f.home = b.x + sg * (11.5 * cos(yaw) + 1) + this.c.hipx.v * -.3;
-      if (f.t < 1) {
-        f.t = min(1, f.t + dt / f.d); var u = f.t, tx = f.home + lead; f.d = min(f.d, sd);
-        f.x = mix(f.sx, tx, u * u * (3 - 2 * u)); f.y = sin(PI * u) * f.up; f.rot = sin(PI * 2 * u) * f.up * 1.6 * (b.vx < 0 ? -1 : 1) * (sp > 60 ? 1 : .2);
-        f.yaw += (clamp(yaw * 1.5 + sg * .28, -1, 1) - f.yaw) * (1 - exp(-18 * dt));
-      } else {
-        f.y = 0; f.rot = 0; var e = abs(f.home + lead * .6 - f.x) + (sp < 60 && abs(f.yaw - clamp(yaw * 1.5 + sg * .28, -1, 1)) > .8 ? 24 : 0);
-        if (e > err) { err = e; worst = k; }
-      }
-    }
-    var lim = sp > 60 ? 15 : F[0].x > F[1].x - 14 ? 5 : 17;
-    // a step to the side is two steps: the other foot comes along
-    if (this.other !== undefined && sp < 90 && F[1 - this.other].t >= 1) { var o = F[this.other]; if (o.t >= 1 && abs(o.home - o.x) > 5) { worst = this.other; err = 99; } this.other = undefined; }
-    if (worst >= 0 && err > lim && (F[1 - worst].t >= 1 || (sp > 200 && F[1 - worst].t > (sp > 330 ? .5 : .75)))) { this.other = err < 99 && sp < 90 ? 1 - worst : undefined; F[worst].t = 0; F[worst].sx = F[worst].x; F[worst].d = sd; F[worst].up = err > 90 ? 4 : clamp(3 + err * .2, 4, 11); }
-  };
-
   // ---- skeleton from channels
   L.pose = function () {
-    var C = this.c, b = this.b, k, yaw = C.yaw.v, hy = HIP - C.crouch.v * .92 - C.sag.v * .3 + C.tip.v, m = 87.5;
-    for (k = 0; k < 2; k++) { var f = this.feet[k], dx = min(56, abs(f.x - b.x - (k ? 8 : -8))); hy = min(hy, ANK + f.y + sqrt(m * m - dx * dx) + C.tip.v); }
-    this.hipY = this.hipY === undefined ? hy : mix(this.hipY, hy, .35);
+    var C = this.c, b = this.b, yaw = C.yaw.v;
+    this.hipY = HIP - C.crouch.v * .92 - C.sag.v * .5;
     var la = (C.lean.v + C.crouch.v * .16 * (yaw < 0 ? -1 : 1) * min(1, abs(yaw) * 2)) * PI / 180;
-    this.hp = V(b.x + C.hipx.v - sin(la) * 9, FY - this.hipY); this.sn = sin(la); this.cs = cos(la);
+    this.la = la; this.hp = V(b.x - sin(la) * 9, 285 - this.hipY); this.sn = sin(la); this.cs = cos(la);
     this.br = sin(this.breath) * .5 + .5; var lift = this.br * 1.1 - C.sag.v * .75;
     this.sh = [this.T(-19 * cos(yaw) + yaw * 2, 45.5 + lift), this.T(19 * cos(yaw) + yaw * 2, 45.5 + lift)]; this.lift = lift;
     var N = this.nk = this.T(yaw * 2.5, 60 + this.br * .6 - C.sag.v * .25), ha = this.ha = C.lean.v * .45 + C.roll.v + C.nod.v * .35 * clamp(C.hyaw.v * 2, -1, 1), hr = ha * PI / 180, up = 25 - max(0, C.nod.v) * .25;
@@ -583,94 +509,28 @@
 
   // ---------------------------------------------------------------- drawing
   L.render = function () {
-    var v = this.v, C = this.c, b = this.b, S = this, yaw = C.yaw.v, k, i, hp = this.hp, cosy = cos(yaw), siny = sin(yaw);
-    var fw = 1 - .1 * abs(siny);
-    // point on the torso: height, half-width there, angle round the body (0 = straight ahead)
-    function X(w, a) { return w * sin(clamp(a + yaw, -1.5, 1.5)); }
-    function T(h, w, a) { var p = S.T(X(w, a), h + (h > 40 ? S.lift : 0)); return [p.x, p.y]; }
-    function E(h, x) { var p = S.T(x, h + (h > 40 ? S.lift : 0)); return [p.x, p.y]; }
-
-    // legs
-    var legs = [0, 1].map(function (k) {
-      var f = S.feet[k], sg = k ? 1 : -1, hip = V(hp.x + sg * 8 * cosy, hp.y + 2), tip = C.tip.v;
-      var an = V(f.x + f.rot * .12, FY - ANK - f.y - tip), s = ik(hip, an, TH, SH, clamp(yaw * 1.6, -1, 1) + sg * .28 * cosy, 0);
-      var rot = f.rot + (tip > .5 ? tip * 2.2 * (f.yaw < 0 ? -1 : 1) : 0) + (s.e.x - an.x) * 1.5;
-      return { hip: hip, knee: s.j, an: s.e, rot: rot, yaw: f.yaw };
-    });
-    legs.forEach(function (l, k) {
-      var g = v.legs[k], a = -7 - 9 * max(0, -l.yaw), z = 7 + 9 * max(0, l.yaw), far = (k ? 1 : -1) * yaw > .15;
-      D(g.leg, limb(l.hip, l.knee, V(l.an.x, l.an.y - 2.5), 10.4, 8, 6.6)); set(g.leg, 'class', far ? 'cg-leg-far' : 'cg-leg');
-      D(g.shoe, 'M' + n(a) + ' 8.5C' + n(a - .5) + ' 3 ' + n(a * .55 - 2) + ' 1-5.5-3H5.5C' + n(z * .55 + 2) + ' 1 ' + n(z + .5) + ' 3 ' + n(z) + ' 8.5Z');
-      D(g.sole, 'M' + n(a + .5) + ' 8.3H' + n(z - .5)); move(g.foot, l.an.x, l.an.y, l.rot);
-    });
-
-    // coat hem: hangs from the hips, follows through, and is pushed out by the thighs
-    var hemH = -34 + C.crouch.v * .1, hem = [], out = [-26 * fw, 26 * fw], cut = [-.66, .66];
-    for (k = 0; k < 2; k++) {
-      var sg = k ? 1 : -1, sw = this.tail[k].v, hy = hp.y - hemH, leg = legs.map(function (l) { var u = clamp((hy - l.hip.y) / max(6, l.knee.y - l.hip.y), 0, 1); return mix(l.hip.x, l.knee.x, u) - hp.x; });
-      var push = k ? max(leg[0], leg[1]) + 10 : min(leg[0], leg[1]) - 10, o = k ? max(out[1] + sw, min(push, 40)) : min(out[0] + sw, max(push, -40));
-      var inn = X(25, cut[k]) + sw * 1.15; inn = k ? min(inn, o - 3) : max(inn, o + 3);
-      hem[k] = { o: o, i: inn, y: hemH + abs(sw) * .22, sg: sg };
-    }
-    if (hem[0].i > hem[1].i - 2) { var mid = (hem[0].i + hem[1].i) / 2; hem[0].i = mid - 1; hem[1].i = mid + 1; }
-    var lx = (hem[0].o + hem[1].o) / 2;
-    D(v.lining, curve([E(6, -17), E(-8, -20 * fw), E(hem[0].y + 1, hem[0].o + 1.5)]) + 'L' + pt(E(hem[0].y + 1.5, lx - 2.2)) + 'L' + pt(E(-14, lx * .5)) + 'L' + pt(E(hem[1].y + 1.5, lx + 2.2)) + curve([E(hem[1].y + 1, hem[1].o - 1.5), E(-8, 20 * fw), E(6, 17)], 'L') + 'Z');
-
-    // shirt and trouser top
-    D(v.pelvis, curve([E(5, -17 * fw), E(-4, -18.5 * fw), E(-13, -16 * fw)]) + curve([E(-13, 16 * fw), E(-4, 18.5 * fw), E(5, 17 * fw)], 'L') + 'Z');
-    var sd = curve([E(60, -7), E(54, -18 * fw), E(42, -19 * fw), E(22, -16 * fw), E(2, -17 * fw)]) + curve([E(2, 17 * fw), E(22, 16 * fw), E(42, 19 * fw), E(54, 18 * fw), E(60, 7)], 'L') + 'Z';
-    D(v.shirt, sd); D(v.shirtTint, sd);
-    D(v.placket, curve([T(56, 10, 0), T(40, 19, 0), T(22, 17, 0), T(3, 17, 0)]));
-    D(v.belt, curve([E(2.5, -17 * fw), E(1.5, 0), E(2.5, 17 * fw)]));
-    var nb = this.nk, hx = this.headX, hyy = this.headY;
-    D(v.neck, limb(V(hx - C.hyaw.v * 3, hyy + 8), V(mix(hx, nb.x, .5) - C.hyaw.v * 1.5, mix(hyy + 8, nb.y, .5)), V(nb.x, nb.y - 4), 6.8, 6.8, 6.6));
-    D(v.shirtCollar, 'M' + [T(63, 8.5, -1), T(54, 14, -.45), T(56, 10, 0), T(54, 14, .45), T(63, 8.5, 1), T(57, 8, 0)].map(pt).join('L') + 'Z');
-
-    // coat fronts
-    for (k = 0; k < 2; k++) {
-      sg = k ? 1 : -1; var pn = v.panels[k], H = hem[k], q = function (h, w, a) { var e = w * fw, x = X(w, sg * a); x = sg > 0 ? min(x, e - 1.5) : max(x, -e + 1.5); return E(h, x); };
-      var top = [E(63, sg * 7.5), E(58.5, sg * 14 * fw), E(53, sg * 22 * fw), E(42, sg * 21.5 * fw), E(22, sg * 18.5 * fw), E(4, sg * 20.5 * fw), E(-14, mix(sg * 22.5 * fw, H.o, .35)), E(H.y, H.o)];
-      var inner = [E(H.y - .5, H.i), q(-14, 23, .53), q(4, 21, .45), q(22, 19, .39), q(42, 21.5, .34), q(58, 12, .4), E(63, sg * 7.5)];
-      D(pn.shape, curve(top) + 'Q' + xy(E(H.y - 2.5, (H.o + H.i) / 2)[0], E(H.y - 2.5, 0)[1]) + ' ' + pt(inner[0]) + curve(inner, 'L') + 'Z');
-      var vis = abs(H.o - H.i), near = clamp((vis - 7) / 9, 0, 1);
-      set(pn.fold, 'opacity', n(near * .95));
-      D(pn.fold, curve([E(1, mix(sg * 20 * fw, X(21, sg * .45), .3)), E(-14, mix(H.o, H.i, .38) * .94), E(H.y + 5, mix(H.o, H.i, .36))]) + curve([E(20, sg * 15.5 * fw), E(15, sg * 11 * fw + yaw * 2)]) + curve([E(17, sg * 16 * fw), E(11, sg * 13 * fw + yaw * 2)]));
-      // lower pocket
-      var pa = [T(1, 21.5, sg * .72), T(1, 21.5, sg * 1.3), T(-17, 24, sg * 1.27), T(-17, 24, sg * .76)].map((p, i) => i > 1 ? [p[0] + S.tail[k].v * .5, p[1]] : p);
-      show(pn.pocket, near > .15); show(pn.flap, near > .15);
-      D(pn.pocket, poly(pa) + 'Z');
-      D(pn.flap, 'M' + pt([mix(pa[0][0], pa[3][0], .22), mix(pa[0][1], pa[3][1], .22)]) + 'L' + pt([mix(pa[1][0], pa[2][0], .22), mix(pa[1][1], pa[2][1], .22)]));
-      // lapel with notch
-      var under = v.lapelU[k], lp = [E(64, sg * 6), T(56.5, 17, sg * .98), T(50.5, 19.5, sg * .72), T(49.5, 21.5, sg * .98), T(36, 21.5, sg * .72), T(21, 19, sg * .4), T(40, 21.2, sg * .33), T(56, 12.5, sg * .38)];
-      D(under, 'M' + lp.slice(2, 6).map((p, i) => xy(p[0] + (i < 3 ? sg * 1.6 : 0), p[1] + 2.6)).join('L') + 'Z');
-      D(v.lapels[k], poly(lp) + 'Z');
-    }
-    v.buttons.forEach(function (e, i) { var h = 15 - i * 11, a = -.62 - i * .02, p = T(h, h < 4 ? 21.5 : 19.5, a); set(e, 'cx', n(p[0] + (i === 2 ? S.tail[0].v * .25 : 0))); set(e, 'cy', n(p[1])); set(e, 'rx', n(.5 + 1.5 * cos(clamp(a + yaw, -1.5, 1.5)))); });
-    // breast pocket and its pen (the pen leaves the pocket while he writes)
-    var bp = [T(37, 21.5, .6), T(37, 21.5, 1.18), T(25.5, 19.8, 1.16), T(25.5, 19.8, .62)], seen = yaw < .32;
-    show(v.breast, seen); show(v.pen, seen);
-    D(v.breast, poly(bp) + 'Z');
-    var p0 = T(43, 21.8, .82), p1 = T(33, 21.5, .84); D(v.pen, 'M' + pt(p0) + 'L' + pt(p1));
-
+    var v = this.v, C = this.c, S = this, yaw = C.yaw.v, k, hp = this.hp, bx = C.base.v, t = this.time;
+    var cy = FY - 14, mid = V(mix(hp.x, bx, .55), mix(hp.y, cy, .5)), col = 'M' + xy(hp.x, hp.y + 2) + 'Q' + xy(mid.x, mid.y) + ' ' + xy(bx, cy);
+    move(v.base, bx, FY); D(v.column, col); D(v.columnHi, col);
+    move(v.torso, hp.x, hp.y - this.lift, this.la * 57.3); move(v.chest, yaw * 9, 0, 0, 1 - .12 * abs(sin(yaw)), 1);
+    move(v.spark, 0, -37, t * 14 % 360); fade(v.warm, .55 + .3 * sin(t * 1.7));
+    var nk = this.T(yaw * 2.5, 56); D(v.neck, 'M' + xy(nk.x, nk.y) + 'L' + xy(this.headX, this.headY + 8));
     this.renderHead();
 
     // arms
     for (k = 0; k < 2; k++) {
-      sg = k ? 1 : -1; var A = v.arms[k], h = this.hand[k], sh = this.sh[k], lay = h.low ? v.back : v.lay.a;
+      var A = v.arms[k], h = this.hand[k], sh = this.sh[k], lay = h.low ? v.back : v.lay.a;
       if (A.layer !== lay) { A.layer = lay; lay.appendChild(A.g); }
-      var el_ = V(sh.x + h.e[0].v, sh.y + h.e[1].v), e = V(h.x, h.y), rl = hypot(e.x - sh.x, e.y - sh.y), rm = (UA + FA + PALM) * 1.12; if (rl > rm) e = V(sh.x + (e.x - sh.x) / rl * rm, sh.y + (e.y - sh.y) / rl * rm);
-      var l = hypot(e.x - el_.x, e.y - el_.y) || 1, ux = (e.x - el_.x) / l, uy = (e.y - el_.y) / l;
+      var j = V(sh.x + h.e[0].v, sh.y + h.e[1].v), e = V(h.x, h.y), rl = hypot(e.x - sh.x, e.y - sh.y), rm = (UA + FA + PALM) * 1.6; if (rl > rm) e = V(sh.x + (e.x - sh.x) / rl * rm, sh.y + (e.y - sh.y) / rl * rm);
+      var l = hypot(e.x - j.x, e.y - j.y) || 1, ux = (e.x - j.x) / l, uy = (e.y - j.y) / l;
       h.miss = hypot(e.x - h.x, e.y - h.y);
-      var wr = V(e.x - ux * PALM * 1.15, e.y - uy * PALM * 1.15);
-      D(A.base, limb(sh, el_, wr, 9, 7.6, 6.6, 0, 0, sg)); D(A.top, limb(sh, el_, V(wr.x - ux * 2, wr.y - uy * 2), 7.2, 5.8, 4.7, -.8, -.9));
-      var bend = clamp(1 - (hypot(wr.x - sh.x, wr.y - sh.y) - 40) / 32, 0, 1), dx = (sh.x + wr.x) / 2 - el_.x, dy = (sh.y + wr.y) / 2 - el_.y, dl = hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-      set(A.fold, 'opacity', n(bend)); D(A.fold, 'M' + xy(el_.x + dx * 9 - dy, el_.y + dy * 9 + dx) + 'l' + xy(-dx * 4 - dy * 3, -dy * 4 + dx * 3) + 'M' + xy(el_.x + dx * 9 + dy, el_.y + dy * 9 - dx) + 'l' + xy(-dx * 4 + dy * 3, -dy * 4 - dx * 3));
-      var px = -uy, py = ux, c0 = V(wr.x - ux * 4.5, wr.y - uy * 4.5), c1 = V(wr.x + ux * 1.2, wr.y + uy * 1.2);
-      D(A.cuff, 'M' + xy(c0.x + px * 6.9, c0.y + py * 6.9) + 'L' + xy(c1.x + px * 7, c1.y + py * 7) + 'Q' + xy(c1.x + ux * 1.6, c1.y + uy * 1.6) + ' ' + xy(c1.x - px * 7, c1.y - py * 7) + 'L' + xy(c0.x - px * 6.9, c0.y - py * 6.9) + 'Q' + xy(c0.x + ux * 1.6, c0.y + uy * 1.6) + ' ' + xy(c0.x + px * 6.9, c0.y + py * 6.9) + 'Z');
+      var arm = 'M' + xy(sh.x, sh.y) + 'L' + xy(j.x, j.y) + 'L' + xy(e.x - ux * 13, e.y - uy * 13);
+      D(A.edge, arm); D(A.fill, arm); D(A.hi, arm); move(A.elbow, j.x, j.y); move(A.shoulder, sh.x, sh.y);
       var ang = h.flat !== undefined && !h.it ? h.flat : atan2(uy, ux) * 57.3;
-      h.ang = h.ang === undefined ? ang : h.ang + (((ang - h.ang + 540) % 360) - 180) * .4; move(A.hand, e.x, e.y, h.ang, 1, k ? -1 : 1);
-      var it = h.it, tp = it && it.tip !== 'n'; show(A.open, !it || it.tip === 'n'); show(A.fist, tp); show(v.tips[k], tp && !it.keep);
-      if (tp) { var side = it.tip === 'w' || it.tip === 'p'; move(v.tips[k], e.x, e.y + (side ? 0 : 1.5), side ? it.r + (k ? 90 : -90) : it.r * .5, .78, (side && !k ? 1 : 1) * .82); }
+      h.ang = h.ang === undefined ? ang : h.ang + (((ang - h.ang + 540) % 360) - 180) * .3; move(A.hand, e.x, e.y, h.ang);
+      var gap = mix(5.4, 2.6, h.shut.v); move(A.f0, 0, -gap, 0, 1, 1); move(A.f1, 0, gap, 0, 1, -1);
+      var it = h.it, tp = it && it.tip !== 'n'; show(v.tips[k], tp && !it.keep);
+      if (tp) { var side = it.tip === 'w' || it.tip === 'p'; move(v.tips[k], e.x, e.y + (side ? 0 : 1.5), side ? it.r : it.r * .5); }
     }
     // the scene
     [this.scene, this.old].forEach(function (s) {
@@ -680,41 +540,20 @@
       });
     });
     set(v.world, 'transform', 'translate(' + n(-this.cam) + ')'); set(v.bench, 'transform', 'translate(' + n(this.cam) + ')');
-    set(v.manShadow, 'cx', n((this.feet[0].x + this.feet[1].x) / 2)); set(v.manShadow, 'rx', n(24 + abs(this.feet[0].x - this.feet[1].x) * .35));
+    set(v.manShadow, 'cx', n(bx)); set(v.manShadow, 'rx', 31);
     var lag = clamp((this.cam - this.cart.v) * .22, -9, 9); move(v.cart, 382 - lag, 0);
     v.wheels.forEach(function (w) { move(w, w._x, 288, (S.cam - lag) / 4.6 * 57.3 % 360); });
     this.fill.forEach(function (f, i) { if (f.p !== f.v) { f.p = f.v; D(v.tubes[i], liquid(f.v)); fade(v.tubes[i].nextSibling, .35 + .65 * f.v); } });
   };
 
   L.renderHead = function () {
-    var v = this.v, C = this.c, hy = C.hyaw.v * .95, nod = C.nod.v, sy = sin(hy), cy = cos(hy), py = nod * .32, k, tf = this.tuft.v;
-    function F(r, a) { return r * sin(clamp(a + hy, -1.55, 1.55)); }
+    var v = this.v, C = this.c, hy = C.hyaw.v, py = C.nod.v * .3, k, wide = 1 - .1 * abs(hy);
     move(v.head, this.headX, this.headY, this.ha);
-    var bk = -3.4 * sy;
-    D(v.hairBack, curve([[bk + 1, 15], [bk - 11 + tf * .25, 13], [bk - 18.8, 4], [bk - 19.4, -9], [bk - 11, -22], [bk + 2, -25], [bk + 13, -21], [bk + 19.4, -8], [bk + 18.6, 4], [bk + 11 + tf * .25, 13], [bk - 1, 15]]) + 'Z');
-    move(v.face, 3 * sy, 0, 0, 1 - .05 * abs(sy), 1);
-    for (k = 0; k < 2; k++) {
-      var s = k ? 1 : -1, nr = clamp(-s * hy * 2.6 + .12, 0, 1); move(v.earB[k], s * 16 * cy + 1.5 * sy, 1 - py * .5, 0, 1, 1);
-      show(v.earF[k], nr > .12); move(v.earF[k], s * 15.8 * cy + 1.2 * sy, 1 - py * .5, 0, s * max(.3, nr), 1);
-    }
-    var y0 = -1.5 + py, op = this.blink > 0 ? abs(this.blink / .075 - 1) : 1, gx = C.gx.v * 2 * (1 - .6 * abs(sy)), gy = C.gy.v * 1.7;
-    for (k = 0; k < 2; k++) {
-      s = k ? 1 : -1; var ex = F(14.8, s * .46), nar = clamp(cos(s * .46 + hy) * 1.15, .5, 1);
-      move(v.eyes[k], ex + gx, y0 + gy, 0, nar, max(.12, op)); var by = y0 - 8.2 + gy * .35;
-      var q = C.sag.v * .16 * s; D(v.brows[k], 'M' + xy(ex - 3.6 * nar, by + .6 + q) + 'Q' + xy(ex, by - 1.3) + ' ' + xy(ex + 3.6 * nar, by + .6 - q));
-    }
-    var nx = F(15.6, 0) * 1.05; D(v.nose, 'M' + xy(nx - .4, y0 + 2.5) + 'q' + n(1 + 2 * (sy > -.1 ? 1 : -1)) + ' 3.2 ' + n(sy > -.1 ? -1.2 : 1.2) + ' 3.9');
-    var mx = F(11, 0), mw = 4.1 * (1 - .18 * abs(sy)), sm = 1.7 - C.sag.v * .28, my = 11.2 + py; D(v.mouth, 'M' + xy(mx - mw, my) + 'Q' + xy(mx, my + sm * 1.6) + ' ' + xy(mx + mw, my));
-    // wrap-round safety glasses
-    var a = F(16.4, -.98), z = F(16.4, .98), m = F(16.6, 0), t = y0 - 5.4, d = y0 + 4.6;
-    D(v.lens, 'M' + xy(a, t + .6) + 'Q' + xy(m, t - 1) + ' ' + xy(z, t + .6) + 'Q' + xy(z + .5, d) + ' ' + xy(mix(m, z, .52), d + .3) + 'Q' + xy(m, d - 3.4) + ' ' + xy(mix(m, a, .52), d + .3) + 'Q' + xy(a - .5, d) + ' ' + xy(a, t + .6) + 'Z');
-    D(v.glint, 'M' + xy(mix(a, m, .16), t + 4.6) + 'L' + xy(mix(a, m, .36), t + 2.2));
-    var tl = ''; if (hy > .06) tl = 'M' + xy(a, t + 2) + 'L' + xy(-15.8 * cy + 1.2 * sy, y0 - 2); if (hy < -.06) tl = 'M' + xy(z, t + 2) + 'L' + xy(15.8 * cy + 1.2 * sy, y0 - 2);
-    D(v.temple, tl || 'M0 0');
-    // swept fringe
-    var hl = (a, y) => [clamp(F(16.8, a) + 1.5 * sy, -15.7, 15.7), y + py * .6], L1 = bk * .4;
-    D(v.hairFront, curve([hl(-1.25, 0), [L1 - 18.6, -7], [L1 - 15.6, -18.5], [L1 - 5 + tf * .2, -26.6], [L1 + 7 + tf * .35, -26.8], [L1 + 16.5, -18.5], [L1 + 18.4, -7], hl(1.25, 0)]) + curve([hl(1.25, 0), hl(1.05, -7), hl(.62, -13.2), hl(.2, -14.6)], 'L') + curve([hl(.2, -14.6), hl(-.35, -10.6), hl(-.85, -8.6), hl(-1.1, -6), hl(-1.25, 0)], 'L') + 'Z');
-D(v.hairLine, curve([[L1 + 5 * cy + 5 * sy, -17.5], [L1 - 2 + 4 * sy, -21.5], [L1 - 9 + 3 * sy, -20.5]]));
+    move(v.antenna, -hy * 4, -16, this.tuft.v * 1.6); move(v.ears, -hy * 3, 0);
+    move(v.face, hy * 5.5, py, 0, wide, 1);
+    var open = (this.blink > 0 ? abs(this.blink / .075 - 1) : 1) * (1 - .11 * C.sag.v);
+    for (k = 0; k < 2; k++) move(v.eyes[k], (k ? 6.4 : -6.4) + C.gx.v * 2.6, -1.6 + C.gy.v * 1.8, 0, 1, max(.1, open));
+    D(v.mouth, 'M-2.6 6Q0 ' + n(7.8 - C.sag.v * .4) + ' 2.6 6'); fade(v.mouth, .8);
   };
 
   // ---------------------------------------------------------------- props
@@ -1109,7 +948,7 @@ D(v.hairLine, curve([[L1 + 5 * cy + 5 * sy, -17.5], [L1 - 2 + 4 * sy, -21.5], [L
         s.see(kx, 205); s.hd(0, kx - 16, 200, .45, undefined, 62); yield s.hd(1, kx + 16, 200, .5, undefined, 118);
         for (var b = some(2, 5); b-- && !s.late(1);) {
           var k = some(6, 13), up = {}, c = min(cur, 6); up['l' + c] = 1; s.tw(u, up, k * .135); s.see(random() < .55 ? { x: mx - 20, y: 104 } : { x: kx, y: 205 }); yield* burst(k); yield s.tw(u, up, .12); if (cur < 6) cur++;
-          var z = random(); if (z < .3) { s.see(mx - 10, 100); yield rnd(.4, 1); } else if (z < .5) { yield* s.grab(1, mouse); s.see(mx, 104); yield s.go(mouse, 252 + rnd(-8, 9), FR + rnd(-3, 1), 0, .35, 0); yield rnd(.2, .5); s.put(1); yield s.hd(1, kx + 16, 200, 0, undefined, 118); } else if (z < .62) { s.see(mx, 100); yield s.hd(1, s.L.headX - s.X + 9, s.L.headY + 23); yield rnd(.4, 1); yield s.hd(1, kx + 16, 200, 0, undefined, 118); }
+          var z = random(); if (z < .3) { s.see(mx - 10, 100); yield rnd(.4, 1); } else if (z < .5) { yield* s.grab(1, mouse); s.see(mx, 104); yield s.go(mouse, 252 + rnd(-8, 9), FR + rnd(-3, 1), 0, .35, 0); yield rnd(.2, .5); s.put(1); yield s.hd(1, kx + 16, 200, 0, undefined, 118); } else if (z < .62) { s.see(mx, 100); yield rnd(.5, 1); yield s.hd(1, kx + 16, 200, 0, undefined, 118); }
         }
         s.off(0); s.off(1); yield* s.idle(rnd(.3, 1.4), [0, 1], { x: mx, y: 104 });
       }();
@@ -1130,7 +969,7 @@ D(v.hairLine, curve([[L1 + 5 * cy + 5 * sy, -17.5], [L1 - 2 + 4 * sy, -21.5], [L
           s.tw(u, up, .1); ln++; var z = random();
           if (left && ln > 4 || (left > 1 && ln > 2 && z < .18)) { yield s.go(pen, nx + 44, 190, 30); yield s.hd(0, nx + 32, 203); s.tw(fl, { a: 1 }, .7); yield s.hd(0, nx - 32, 203, .7, 24); var no = {}; for (i = 0; i < 5; i++) no['l' + i] = 0; Object.assign(u, no); u.$t = {}; fl.a = 0; ln = 0; }
           else if (z < .55) { yield s.go(pen, nx + 28, 188, 36); s.see(110, 195); yield rnd(.4, .9); if (random() < .4) { yield* s.grab(0, any(T)); var t = s.H[0].it; yield s.go(t, nx - 70, 160, 6); s.see(t, -10); yield rnd(.4, .8); yield s.go(t, t.hx, t.hy, 0); s.put(0); s.rest(0, nx - 38); } }
-          else if (z < .7) { yield s.go(pen, s.L.headX - s.X + 14, s.L.headY + 32, 60); s.see(rnd(240, 320), 90); yield rnd(.5, 1); }
+          else if (z < .7) { yield s.go(pen, s.L.headX - s.X + 34, 176, 40); s.see(rnd(240, 320), 90); yield rnd(.5, 1); }
           if (left > 0 && ln > 4) ln = 4;
         }
         yield s.go(pen, pen.hx, pen.hy, pen.hr); s.put(1); s.off(1); s.off(0); yield rnd(.2, .7);

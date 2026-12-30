@@ -13,7 +13,10 @@ import glob
 import os
 import re
 import shlex
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -221,6 +224,26 @@ class ReadmeTests(DocTestCase):
         with open(os.path.join(REPO, "Start VirusMAPPER.bat"), "rb") as handle:
             script = handle.read()
         self.assertEqual(script.count(b"\n"), script.count(b"\r\n"))
+
+    def test_started_from_inside_the_zip_it_says_to_extract_first(self):
+        """Windows then unpacks the start file alone, so that is what this runs."""
+
+        source = os.path.join(REPO, "Start VirusMAPPER.bat")
+        with open(source, encoding="ascii") as handle:
+            script = handle.read()
+        self.assertLess(script.index("Extract All"), script.index("py -3"))
+        self.assertIn("MessageBox", script)
+        if os.name != "nt":
+            return
+        with tempfile.TemporaryDirectory() as folder:
+            alone = shutil.copy(source, folder)
+            # With an argument it prints the message and opens no window.
+            done = subprocess.run(["cmd", "/c", "call", alone, "--check"], text=True,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, timeout=60, check=False)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("Extract All", done.stdout)
+        self.assertNotIn("Python", done.stdout)
 
     def test_it_excludes_performance_claims_explicitly(self):
         for term in ("sensitivity", "false positive rate", "limit of detection"):

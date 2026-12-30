@@ -686,7 +686,7 @@ is dragged from the side panel or clicked. Settings has a switch for each of the
 two. **Files** manages VirusMAPPER's own folders, with a bin, and never touches
 any other.
 
-![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](docs/images/window/interface-running.gif)
+![The window during a real run: a robot prepares samples while the tubes in a rack fill as the work is done](docs/images/window/interface-running.gif)
 
 *The three pictures under [Start here](#start-here) show the bundled
 `demo_positive` sample on each system. The Windows one was

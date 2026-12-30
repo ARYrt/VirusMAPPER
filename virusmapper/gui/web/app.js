@@ -474,6 +474,7 @@ function viewResult() {
   const kind = data.catalogue.catalogue_class === "demo" ? "Potato demo" : data.catalogue.catalogue_id || "unnamed database";
   const more = [el("button", { class: "button", onclick: attempt(async () => { await navigator.clipboard.writeText((await call("text", { directory: run.directory })).text); toast("The text report is on the clipboard"); }) }, "Copy report"),
     el("button", { class: "button", id: "open-pdf", onclick: attempt(() => call("open-pdf", { directory: run.directory })) }, "Open PDF report"),
+    el("button", { class: "button", id: "print-pdf", title: "The same report on white pages, which uses less ink", onclick: attempt(() => call("open-pdf", { directory: run.directory, print: true })) }, "Open PDF printable version"),
     el("button", { class: "button", onclick: attempt(() => call("reveal", { directory: run.directory })) }, "Open folder")];
   frame(data.run.sample, count(data.run.total_reads) + " reads against " + kind + ", " + when(run.finished_at), more, el("div", { class: "results" },
     el("p", { class: "headline" }, headline(records)),
@@ -769,7 +770,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   try { app.state = await call("state"); } catch (error) {
     $("content").replaceChildren(el("div", { class: "card empty" }, el("h2", {}, "This window has lost its program"), el("p", {}, "Close it and open VirusMAPPER again. (" + error.message + ")"))); return;
   }
-  $("version").textContent = "Version " + app.state.version;
+  $("version").textContent = "VirusMAPPER 2.0, v" + app.state.version;
   const blast = app.state.tools.blastn;
   $("engine").classList.toggle("missing", !blast.available);
   $("engine").append(el("i"), el("span", { class: "ellipsis" }, blast.available ? (blast.version || "BLAST+").replace("blastn: ", "BLAST+ ") : "BLAST+ not found"));
