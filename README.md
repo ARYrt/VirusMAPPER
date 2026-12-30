@@ -80,8 +80,8 @@ virus Y but are too different to be called that species, and the window says so.
 2. Under **Database**, press **Build new…**. The database that comes with the
    program has five potato viruses and is only for trying it out. The window
    shows how to get sequences from NCBI.
-3. Pull the rocket up. Results are kept under **History**. **Open PDF report** on a
-   result gives a file to share, and ticking several in History makes one report
+3. Pull the rocket up. Results are kept under **History**. The **Report** tab of a
+   result shows the full report, **Open PDF** gives a file to share, and ticking several in History makes one report
    of them all.
 
 Your reads never leave your computer.

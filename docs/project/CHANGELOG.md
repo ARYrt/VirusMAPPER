@@ -5,6 +5,17 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### The report is read inside the window
+
+- **A bar over the result stays in place** while the page scrolls. It holds the
+  tabs *Overview* and *Report*, the databases of the analysis, and the buttons
+  to copy, print, open the folder and open the PDF.
+- **The Report tab shows the pages of the PDF**, with zoom, the page number, and
+  dark or white pages. The joined report over several databases is read in the
+  same way.
+- The window draws the pages itself from the PDF, in `gui/preview.py`. No package
+  is added, and it works offline.
+
 ### Up to four databases for one analysis in the window
 
 - **New analysis has slots for databases.** Drag a database from the side panel
