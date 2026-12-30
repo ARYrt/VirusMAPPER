@@ -501,6 +501,14 @@ merge is `--ff-only`, so a promotion can never rewrite `master`. The workflow
 refuses to run if the environment has no reviewer configured, so the gate cannot
 quietly become a no-op.
 
+The same line is held from GitHub's side by **rulesets** in the repository's
+settings: `master` cannot be deleted or force-pushed, accepts only a commit
+that passed every CI job, and can be updated by nothing except the promotion,
+whose key is released only after the reviewer approves. Settings are not files,
+so **[`docs/release-gate.md`](docs/release-gate.md)** gives the values, the
+one-time setup, what each refusal means, and how to see what is actually in
+force.
+
 ## Maintenance and contributions
 
 **This tool is co-maintained, and that is a design requirement, not a hope.** It
@@ -551,6 +559,7 @@ The full rules, and how to run the checks before pushing, are in
 | [`PROPOSAL.md`](PROPOSAL.md) | **Start here.** What was wrong, what was built, and what is being asked of the reviewers |
 | [`ROADMAP.md`](ROADMAP.md) | Where the value is and is not, and ranked future work |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to change this tool without breaking what keeps it maintainable |
+| [`docs/release-gate.md`](docs/release-gate.md) | How `master` is protected, and how approved work reaches it |
 | [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | The Phase 1 audit: defects, gaps, tool landscape, backlog |
 | [`DATA_CONTRACT.md`](DATA_CONTRACT.md) | Schemas, thresholds, flag vocabulary, the PVDP statistics |
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records, including why RL is not used |

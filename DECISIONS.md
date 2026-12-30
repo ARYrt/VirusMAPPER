@@ -299,6 +299,31 @@ around.
 *What would change it.* Nothing. The required reviewer has to be configured in repository settings
 for the gate to exist at all, which is the one part of this that is not in the repository.
 
+*Amended 2026-12-30: the branch is locked from GitHub's side as well, and the workflow was changed
+to agree with the lock.* The workflow was the only thing standing in front of `master`; a direct
+push by anyone or anything with write access went around it. Three rulesets now hold the line
+(`.github/rulesets/`, entered under Settings, Rulesets). On `master`, one that nobody bypasses
+forbids deletion and force pushes and accepts only a commit that has passed all six CI jobs, and a
+second restricts updates to a deploy key. They are two because a bypass covers every rule of the
+ruleset it is on, and the promotion must be let past the update restriction and nothing else.
+`dev` and `qa` get the lighter rule: no deletion, no force push.
+
+Writing the rules to match the workflow found two faults in the workflow. It pushed with the
+built-in Actions token, which a personal repository cannot exempt from a ruleset, so any rule
+strict enough to matter would have refused the promotion itself. And it could not be started at
+all: GitHub runs a workflow by hand only when its file is on the default branch or it has run
+before, and `master` does not hold it until the first promotion. Asking GitHub to start it was
+answered "Not Found". So the push is now made with the deploy key, held as a secret of the
+`release` environment and therefore released only after the reviewer approves, the Actions token
+has no write permission, and a change to the workflow file runs it once, promoting nothing, so
+that it can be started from `qa`.
+
+Rejected: requiring a pull request into `master`, the usual way to protect a branch. Merging a pull
+request always writes a new commit, so `master` would never be the commit that was tested, which
+is the property the fast-forward exists to keep. Rejected: letting the administrator role bypass,
+which is one click and would leave the maintainer's own mistaken push as open as it is today.
+`docs/release-gate.md` has the values, the one-time setup and every refusal.
+
 ---
 
 ## ADR-016 — PVDP's unapplied thresholds are applied, and that is called an improvement

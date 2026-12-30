@@ -5,9 +5,13 @@ name: Release bundles
 # is unsigned and each walkthrough documents what that operating system shows
 # the user on first run. See docs/walkthrough-*.md and PACKAGING.md.
 #
-# The repository is private and nothing is redistributed until the licence
+# No licence has been granted yet and nothing is redistributed until that
 # question is settled, so this runs only when it is asked to run, and it marks
 # the release as a draft. Publishing the draft is a separate human step.
+#
+# It can be started by hand only once master holds this file, which is after
+# the first promotion (docs/release-gate.md). That order is intended: there is
+# nothing to release before then.
 
 on:
   workflow_dispatch:

@@ -1,0 +1,31 @@
+{
+  "name": "master: history kept, tested commits only",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/master"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {"type": "deletion"},
+    {"type": "non_fast_forward"},
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {"context": "ubuntu-latest / Python 3.10", "integration_id": 15368},
+          {"context": "ubuntu-latest / Python 3.13", "integration_id": 15368},
+          {"context": "windows-latest / Python 3.9", "integration_id": 15368},
+          {"context": "windows-latest / Python 3.13", "integration_id": 15368},
+          {"context": "macos-latest / Python 3.9", "integration_id": 15368},
+          {"context": "macos-latest / Python 3.13", "integration_id": 15368}
+        ]
+      }
+    }
+  ]
+}

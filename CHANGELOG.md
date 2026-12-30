@@ -125,6 +125,30 @@ broken the download: the test files and documentation were placed where the
 walkthrough's commands could not find them, and the window could not start
 from a bundle because it imported a library the bundle excluded.
 
+### The gate in front of `master`
+
+- **`master` is now locked from GitHub's side, not only by the workflow.** Three
+  rulesets, kept as files in `.github/rulesets/` and entered in the repository's
+  settings: `master` cannot be deleted or force-pushed and accepts only a commit
+  that passed all six CI jobs; nothing may update it except a deploy key; `dev`
+  and `qa` cannot be deleted or rewritten. `docs/release-gate.md` is the account.
+- **Fixed — the promotion workflow could not be started.** It runs only by
+  hand, and GitHub starts a workflow by hand only when its file is on the
+  default branch or it has run before. `master` does not hold it, so asking
+  GitHub to start it was answered "Not Found". A change to the file now runs it
+  once, promoting nothing, which is enough for it to be started from `qa`.
+- **Fixed — the promotion would have been refused by any rule strict enough to
+  matter.** It pushed with the built-in Actions token, which a personal
+  repository cannot exempt from a ruleset. It now pushes with a deploy key held
+  as a secret of the `release` environment, so the key is released only after
+  the reviewer approves, and the Actions token has no write permission at all.
+- The promotion must be started from `qa`, promotes the commit it was started
+  on and not whatever `qa` has become since, and says before anyone is asked to
+  approve if `master` cannot be fast-forwarded.
+- `tests/test_release_gate.py` keeps the CI jobs, the ruleset files, the
+  workflow and the document in agreement. **None of the path has run end to end
+  yet**: the first promotion is its first real test, and the document says so.
+
 ### Project page
 
 - **The GitHub Pages site is rebuilt.** It used to be the thesis version's
