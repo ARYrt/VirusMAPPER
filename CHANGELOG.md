@@ -5,6 +5,38 @@
 The rework. The thesis version is tagged `v1.0-thesis` and `master` still holds
 it unchanged.
 
+### Change of approach — local only, inside the institution
+
+Decided by the thesis author on 30 December 2026 (ADR-024).
+
+- **Sequence data does not leave the laboratory's computers.** A fixed rule,
+  no longer a question put to anyone. It is stated in the README, the
+  proposal, the roadmap, the contributing rules and on the project page.
+- **The hosted service is withdrawn.** The page on a personal website, the
+  personal cloud account behind it and the trial budget on that account are
+  dropped as a plan, not left as an option awaiting approval. Nothing of it
+  was ever built. `HOSTED_SERVICE.md` is now a short notice saying so.
+- **`LAB_CLOUD.md` replaces it**: a proposal, for the two supervisors, for
+  computing the laboratory itself would own, on resources the university
+  controls and under its official accounts, with the laboratory deciding who
+  may submit. Nothing built. It asks what the university offers and what its
+  rules for data say, because neither is known to this project, and it puts
+  three cheaper answers first, one of them a workstation in the room.
+- Two corrections carried into it. A one-day storage rule does not delete after
+  24 hours: it acts at the first midnight UTC after an object is a day old, so
+  the honest promise is **within two days**, and each job now deletes the
+  reads it was given when it ends. And there is **one** monthly limit, 25
+  dollars as a first figure, where the withdrawn text gave two.
+- **The project's own code is intended to be MIT; no licence file yet.** The
+  thesis source has declared MIT since 2020 and names the research group at
+  the university as copyright holder. Whose name the licence file should
+  carry is now a question for the supervisors, in `PROPOSAL.md` and
+  `PVDP_REVIEW_QUESTIONS.md` §1b, with what each source declares laid out as
+  evidence. Until the file lands no licence is formally granted.
+- The README gains **Licence and provenance**: which parts are the project's
+  own, which are reimplemented from the published PVDP paper, and that nothing
+  is taken from the pipeline.
+
 ### What the tool may claim
 
 Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
@@ -33,9 +65,8 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   built for the thesis, by the thesis author's account exercised then against
   real laboratory NGS outputs, curation provenance undocumented, not an audited
   reference catalogue.
-- **Nothing goes live at actuallysmart.dev/virusmapper until both teachers
-  approve.** Written as a precondition at the top of `HOSTED_SERVICE.md`, as a
-  decision asked of them in `PROPOSAL.md`, and in the README status.
+- A hosted page was first gated on both teachers' approval and then
+  **withdrawn altogether**; see "Change of approach" below.
 - Added `CONTRIBUTING.md`: co-maintenance as a rule, with what a change must
   update and what is not accepted.
 
@@ -368,8 +399,11 @@ from a bundle because it imported a library the bundle excluded.
 
 ### Not done, deliberately
 
-- No `LICENSE` file, and no PVDP code or database is included. The detection
-  statistics are reimplemented from the published paper with citation. See
-  `PVDP_REVIEW_QUESTIONS.md`.
+- No `LICENSE` file yet, and no PVDP code or database is included. The
+  project's own code is intended to be MIT; the file waits on the laboratory
+  confirming the name on its copyright line. The detection statistics are
+  reimplemented from the published paper with citation. See the README's
+  "Licence and provenance" and `PVDP_REVIEW_QUESTIONS.md`.
+- No hosted version. Sequence data does not leave the laboratory's computers.
 - No language-model or reinforcement-learning feature. See `DECISIONS.md`
   ADR-007.

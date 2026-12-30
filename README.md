@@ -40,10 +40,11 @@ mock-up.*
 | | |
 | --- | --- |
 | **Under review** | By Pablo Gutiérrez and Mauricio Marín. Nothing reaches `master` without their approval. [`PROPOSAL.md`](PROPOSAL.md) is the document to read. |
-| **Licence** | **None yet.** `LICENSE.txt` exists in the group's own PVDP copies and is MIT, copyright the Universidad Nacional de Colombia sede Medellín and the Universidad CES. No `LICENSE` file is added here until Pablo confirms, so **nothing here is licensed for redistribution yet**. |
+| **Licence** | **Intended: MIT, for the project's own code. Not yet granted.** The thesis version's source has declared `__license__ = "MIT"` since 2020. Whose name goes on the copyright line is being confirmed by the laboratory, and **until a `LICENSE` file lands no licence is formally granted**: read and try the code, do not redistribute it. Nothing taken from PVDP is included. See [Licence and provenance](#licence-and-provenance). |
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
 | **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
-| **Hosted page** | **Not built, and not to be switched on without approval.** A page at actuallysmart.dev/virusmapper is proposed in [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md). Nothing goes live there until Pablo and Mauricio have approved it. |
+| **Where data goes** | **Nowhere. Sequence data does not leave the laboratory's computers.** The tool is installed and run where the data is; there is no hosted version and there will not be one outside the institution. An earlier proposal for a page on a personal website is withdrawn. |
+| **Laboratory-owned computing** | **A proposal, nothing built.** If the laboratory ever wants more computing than a bench computer has, [`LAB_CLOUD.md`](LAB_CLOUD.md) sets out what it would take on resources the university controls, and asks whether it is wanted at all. |
 | **Project page** | [aryrt.github.io/VirusMAPPER](https://aryrt.github.io/VirusMAPPER/) is built from `site/` on this branch. It says at the top that the project is in review, offers no download and runs nothing. |
 | **Desktop window** | Works, and is an optional extra. A redesigned interface is being built separately, so it is not pictured here. |
 | **`master`** | Still holds the thesis version, unchanged. |
@@ -552,6 +553,32 @@ measurement behind it; wording about results that does not come from
 The full rules, and how to run the checks before pushing, are in
 **[`CONTRIBUTING.md`](CONTRIBUTING.md)**.
 
+## Licence and provenance
+
+**The project's own code is intended to be open source under the MIT licence.**
+That is what the thesis version's source has declared since 2020. **No licence
+is formally granted yet**, because the repository has no `LICENSE` file, and it
+has none because one thing is still open: whose name goes on the copyright
+line. The thesis source names Ary Rivillas as author and the Biotecnología
+Microbiana research group of the Universidad Nacional de Colombia, Sede
+Medellín, as copyright holder. Whether the copyright sits with the author, the
+university or both is for the laboratory to confirm, and a wrong name on a
+licence is worse than a short wait. Until the file lands: read the code, try
+it, and do not redistribute it.
+
+**Which parts are which.**
+
+| Part | Where | What it is |
+| --- | --- | --- |
+| **The project's own code** | everything in `virusmapper/`, `tests/`, `scripts/`, `packaging/`, `site/` and `docs/`, and the documents beside this one | Written for the thesis and for this rework. `virusmapper/simulate/` and the catalogue builder (`core/genbank.py`, `core/build.py`) come from two earlier tools by the same author. This is what the MIT intention covers. |
+| **Reimplemented from the published PVDP paper** | the read-distribution statistics in `core/evidence.py`; the read collapse rule in `core/dedup.py`; the search settings in `core/blast.py`; the masking settings in `core/build.py` | The project's own code, written from the method as published (Gutiérrez et al. 2021), with the paper cited in the source. Nothing was copied. The pipeline's scripts were later read, in the group's own copies, only to settle numeric constants the paper prints ambiguously or rounded; the constants are facts about the method, and the code around them is not the pipeline's. Host subtraction in `core/hostfilter.py` follows the pipeline's idea with thresholds of its own. |
+| **Taken from the PVDP pipeline** | nowhere | **Nothing.** No PVDP source file and no PVDP database is in this repository, and none will be without its authors' approval. The April 2020 database is described here and not distributed. |
+| **Other people's work the tool uses** | not in the repository | BLAST+ is NCBI's, in the public domain, and is fetched from NCBI when a bundle is built. The five genomes in `testdata/catalogue/`, and the two short fragments in `Databases/` left from the thesis version's demonstration, are public NCBI RefSeq records, named by accession. |
+
+What is asked of the group's two supervisors about the licence is in
+[`PROPOSAL.md`](PROPOSAL.md), and the detail in
+[`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
+
 ## Project documents
 
 | Document | What it is |
@@ -567,7 +594,7 @@ The full rules, and how to run the checks before pushing, are in
 | [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) | The open questions for PVDP's principal author |
 | [`NCBI_CLIENT.md`](NCBI_CLIENT.md) | The designed, not yet built, NCBI fetch client |
 | [`PACKAGING.md`](PACKAGING.md) | The Phase 2 packaging plan, now largely superseded by `packaging/` |
-| [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md) | A proposal for an optional hosted page. **Nothing built, and nothing goes live without the teachers' approval** |
+| [`LAB_CLOUD.md`](LAB_CLOUD.md) | A proposal for computing the laboratory itself would own, for heavy jobs. **Nothing built.** It replaces a withdrawn proposal for a hosted page |
 
 ## Historical notes
 

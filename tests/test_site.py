@@ -69,7 +69,10 @@ class StatusTests(BuiltSite):
 
     def test_it_says_there_is_no_online_version_and_no_licence(self):
         self.assertIn("This page runs nothing and accepts no data", self.text)
-        self.assertIn("Nothing here is licensed for redistribution", self.text)
+        self.assertIn("Sequence data does not leave the laboratory's computers", self.text)
+        self.assertIn("There is none and there will not be one", self.text)
+        self.assertIn("Intended: MIT, for the project's own code. Not yet granted", self.text)
+        self.assertIn("nothing here is licensed for redistribution", self.text)
 
     def test_it_does_not_mention_the_hosted_proposal_as_if_it_existed(self):
         self.assertNotIn("actuallysmart", self.page)
