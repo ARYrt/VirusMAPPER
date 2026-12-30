@@ -452,6 +452,7 @@ async function finished(job) {
     await sheet("The report is ready", (inside, footer, close) => {
       inside.append(el("p", {}, job.title + ". It is a PDF, with the same figures as a table beside it."), el("p", { class: "quiet small selectable" }, job.result.directory), ...(job.result.warnings || []).map((line) => el("p", { class: "callout" }, line)));
       footer.append(el("button", { class: "button", onclick: () => close(null) }, "Close"), el("button", { class: "button", onclick: attempt(() => call("consolidated-open", { folder: true })) }, "Open folder"),
+        el("button", { class: "button", id: "print-consolidated", title: "The same report on white pages, which uses less ink", onclick: attempt(() => call("consolidated-open", { print: true })) }, "Open PDF printable version"),
         el("button", { class: "button primary", id: "open-consolidated", onclick: attempt(() => call("consolidated-open", {})) }, "Open PDF"));
     });
   } else {

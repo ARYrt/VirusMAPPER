@@ -317,6 +317,52 @@ class RunTests(GuiTestCase):
             engine = sum(depth) / len(depth)
             self.assertAlmostEqual(sum(drawn["depth"]) / 100, engine, delta=0.02 * engine)
 
+    def test_a_joint_report_on_white_joins_the_folder_of_the_dark_one(self):
+        chosen = [pipeline.run(r1=reads(name, 1), r2=reads(name, 2), database=self.demo,
+                               output_root=self.out).directory
+                  for name in ("positive", "negative")]
+        application = server.Application(output_root=self.out)
+        with self.assertRaisesRegex(ValueError, "no longer at hand"):
+            application.api_consolidated_open({"print": True})
+        application.api_consolidate({"directories": chosen})
+        job = self.finish(application.runner)
+        self.assertEqual(job["state"], "done", job["detail"])
+        made = job["result"]
+        before = {name: self.content(made["directory"], name)
+                  for name in os.listdir(made["directory"])}
+        beside = sorted(os.listdir(self.out))
+        light = os.path.join(made["directory"], "consolidated_report_light.pdf")
+
+        results = runs._results_file(chosen[0])
+        original = self.content(results)
+        with open(results, "ab") as handle:
+            handle.write(b"\n")
+        with mock.patch.object(server.desktop, "open_file") as opener:
+            with self.assertRaisesRegex(ValueError, "changed since"):
+                application.api_consolidated_open({"print": True})
+            opener.assert_not_called()
+            self.assertEqual(sorted(os.listdir(made["directory"])), sorted(before))
+            with open(results, "wb") as handle:
+                handle.write(original)
+            application.api_consolidated_open({"print": True})
+            # Asked again, it opens the file already there.
+            with mock.patch.object(runs.pdfreport, "write_consolidated") as writer:
+                application.api_consolidated_open({"print": True})
+                writer.assert_not_called()
+            self.assertEqual(opener.call_args_list, [mock.call(light)] * 2)
+        self.assertEqual(self.content(light)[:5], b"%PDF-")
+        self.assertNotEqual(self.content(light), before["consolidated_report.pdf"])
+        self.assertEqual(sorted(os.listdir(made["directory"])),
+                         sorted([*before, os.path.basename(light)]))
+        for name, content in before.items():
+            self.assertEqual(self.content(made["directory"], name), content, name)
+        self.assertEqual(sorted(os.listdir(self.out)), beside)
+
+    @staticmethod
+    def content(*parts):
+        with open(os.path.join(*parts), "rb") as handle:
+            return handle.read()
+
     def test_only_one_job_runs_at_a_time(self):
         self.start("positive")
         with self.assertRaises(jobs.Busy):
@@ -466,11 +512,13 @@ class PageTests(GuiTestCase):
         done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True,
                               encoding="utf-8", timeout=180, check=False)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        mail, together, single, printable, search, folder = opened
+        mail, together, white, single, printable, search, folder = opened
         self.assertTrue(printable.endswith("_report_light.pdf"), printable)
+        self.assertEqual(white, os.path.join(os.path.dirname(together),
+                                             "consolidated_report_light.pdf"))
         self.assertTrue(mail.startswith("mailto:"), mail)
         self.addCleanup(shutil.rmtree, folder, True)
-        for path in (together, single):
+        for path in (together, white, single):
             with open(path, "rb") as handle:
                 self.assertEqual(handle.read(5), b"%PDF-")
         self.assertEqual(search, ncbi_links.PRESETS[0]["url"])

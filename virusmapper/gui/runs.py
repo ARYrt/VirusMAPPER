@@ -6,6 +6,8 @@ the same here as one started from the window.
 
 import json
 import os
+import tempfile
+from datetime import datetime
 
 from virusmapper.core import paths, pdfreport, report
 
@@ -147,6 +149,28 @@ def pdf(directory, paper="dark"):
         if name.endswith(ending):
             return os.path.join(directory, name)
     return pdfreport.write_run_pdf(directory, paper=paper)
+
+
+def consolidated_pdf(made):
+    """A joint report on white, written beside the dark one if it is not there yet.
+
+    The engine writes a whole folder each time, so it is given one to throw
+    away and only the PDF is kept.
+    """
+
+    target = os.path.join(made["directory"], "consolidated_report_light.pdf")
+    if os.path.exists(target):
+        return target
+    record = _read_json(made["json"])
+    with tempfile.TemporaryDirectory(dir=made["directory"]) as spare:
+        light = pdfreport.write_consolidated(
+            [run["directory"] for run in record["runs"]], out_directory=spare, paper="light",
+            title=record["title"], created=datetime.fromisoformat(record["written_at"]))
+        if _read_json(light["json"])["runs"] != record["runs"]:
+            raise ValueError("a result has changed since this report was written. "
+                             "Make the report again to print it")
+        os.replace(light["pdf"], target)
+    return target
 
 
 def load(directory):

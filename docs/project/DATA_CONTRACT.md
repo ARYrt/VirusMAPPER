@@ -758,6 +758,9 @@ searches nothing again.
 | `consolidated_table.tsv` | the companion table, one row per sample and reference; `#` comment lines at the top carry the constraints |
 | `consolidated.json` | every run that went in, the rows, the warnings, and the `constraints` block of §5.1 |
 
+The window's "Open PDF printable version" adds `consolidated_report_light.pdf` to that folder, the
+same report on white. It is not made if a results file has changed since the report was written.
+
 When the runs name more than 20 references between them, the reference-by-run table of the PDF
 becomes a name-group-by-run table: a cell is the group's leading reference in that run (§5.4),
 with its accession and the number of references the group has there. A run that reports more
