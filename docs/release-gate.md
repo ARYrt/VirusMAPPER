@@ -161,7 +161,7 @@ deploy keys as a kind and cannot name one key.
 | `qa has nothing master does not already have` | There is nothing to promote. | Nothing. |
 | `master has commits qa does not` | A fast-forward is impossible. | Rebase `qa` on `master`. This should never happen while ruleset 2 is active. |
 | `no 'release' environment` or `has no required reviewer` | Section 2, step 1 is missing. | Do it. The gate refuses to exist without a reviewer. |
-| `CI is not uniformly green`, or `no CI check runs found` | A CI job failed, was cancelled, is still running, or never ran on that commit. | Wait, or fix it on `dev` and move `qa` again. |
+| `CI is not uniformly green`, or `no CI check runs found` | A CI job failed, was cancelled, is still running, or never ran on that commit. | Wait, or fix it on `dev` and move `qa` again. If GitHub itself cancelled a job because it had no machine free, which it reports as "The job was not acquired by Runner" and which happens to the macOS jobs, open the CI run and choose **Re-run failed jobs**. |
 | `no PROMOTE_DEPLOY_KEY secret` | Section 2, steps 3 and 4 are missing. | Do them, then start again. |
 | `GH013: Repository rule violations` on the push | GitHub's own rules refused what the workflow accepted. | Read which rule it names. It means this page and the settings disagree; fix whichever is wrong. |
 
