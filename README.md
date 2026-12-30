@@ -9,6 +9,8 @@
 > an independent targeted assay, as EPPO PM 7/151 asks.
 > [What it can and cannot tell you](#scope-and-disclaimer).
 
+![Caution. Licence: intended MIT, not yet granted. Until the file lands: read the code, try it, and do not redistribute it.](images/licence-caution.svg)
+
 ## Start here
 
 You need no commands and no account. Three steps: get it, open it, try the
