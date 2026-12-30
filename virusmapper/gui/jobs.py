@@ -10,7 +10,7 @@ import threading
 import time
 import traceback
 
-from virusmapper.core import pipeline
+from virusmapper.core import pdfreport, pipeline
 from virusmapper.core.evidence import Thresholds
 from virusmapper.core.tools import RunStopped
 
@@ -109,7 +109,7 @@ class Runner:
         try:
             job.result = work(job)
             state = "done"
-        except RunStopped:
+        except (RunStopped, pdfreport.Stopped):
             state = "stopped"
         except Exception as error:  # reported to the page, never swallowed
             job.error = str(error) or error.__class__.__name__
@@ -144,3 +144,13 @@ class Runner:
             return {"database": make(lambda message: setattr(job, "message", message))}
 
         return self._start(Job("build", name), work)
+
+    def start_report(self, directories):
+        """One report over several finished runs."""
+
+        def work(job):
+            return pdfreport.write_consolidated(
+                directories, progress=lambda message, *_: setattr(job, "message", str(message)),
+                stop=job.stop_requested.is_set)
+
+        return self._start(Job("report", "Report on %d samples" % len(directories)), work)

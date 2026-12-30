@@ -48,7 +48,7 @@
 <path d="M460 640V652H650V664" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
 <path d="M71.0 668H253.0L229.0 716H47.0Z" fill="#262e3f" stroke="#4a5672" stroke-width="1.5" stroke-linejoin="round"/>
 <text x="150" y="689" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Report</text>
-<text x="150" y="706" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="middle">text</text>
+<text x="150" y="706" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="middle">PDF and text</text>
 <path d="M321.0 668H503.0L479.0 716H297.0Z" fill="#262e3f" stroke="#4a5672" stroke-width="1.5" stroke-linejoin="round"/>
 <text x="400" y="689" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Tables</text>
 <text x="400" y="706" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="middle">TSV and JSON</text>

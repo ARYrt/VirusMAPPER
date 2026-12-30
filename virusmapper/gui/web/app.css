@@ -211,3 +211,10 @@ tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
 /* the university's green, along the edges */
 .sidebar { box-shadow: inset 0 3px 0 var(--unal); }
 .about-head { border-top: 3px solid var(--unal); }
+
+/* the author's mark */
+.about-head { flex-wrap: wrap; } .about-head .who { flex: 1; min-width: 280px; }
+.signature { flex: none; padding: 0; border: 2px solid var(--accent-2); border-radius: 50%; overflow: hidden; width: 152px; height: 152px; background: #0a1020; cursor: pointer; }
+.signature canvas { display: block; } .signature-words { flex-basis: 100%; margin: 0; color: var(--unal); text-align: right; } .signature-words:empty { display: none; }
+.signature-rain { position: fixed; z-index: 5; pointer-events: none; }
+.guide-steps { display: grid; gap: 10px; } .preset input { margin-top: 3px; } .preset + .preset { margin-top: -4px; } .guide-steps p { margin: 0; }

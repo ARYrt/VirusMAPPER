@@ -8,7 +8,7 @@ if (token) sessionStorage.setItem("vm-token", token);
 history.replaceState(null, "", location.pathname);
 
 const app = {
-  state: null, view: "new", job: null, result: null, chosen: null, loader: null, timer: null,
+  state: null, view: "new", job: null, result: null, chosen: null, picked: new Set(), loader: null, timer: null,
   form: { paired: true, r1: null, r2: null, database: null, thresholds: {}, accepted: false, threads: "", host: null, open: false },
 };
 const $ = (id) => document.getElementById(id);
@@ -263,7 +263,7 @@ function viewNew() {
   const details = el("details", { class: "card", id: "options", open: form.open, ontoggle: (event) => { form.open = event.target.open; } }, el("summary", {}, "Options", changed ? el("span", { class: "tag warn" }, plural(changed, "threshold") + " changed") : null),
     el("div", { class: "row" }, el("span", { class: "label" }, "Results"), el("div", { class: "grow ellipsis", title: app.state.output_root }, app.state.output_root),
       el("button", { class: "button", onclick: attempt(async () => { const p = await pick("folder", "Where should results go?"); if (p) { app.state.output_root = p[0]; viewNew(); } }) }, "Choose…")),
-    el("div", { class: "row" }, el("span", { class: "label" }, "Processors"), el("div", { class: "grow quiet" }, "Of " + app.state.threads + " on this computer. Left empty, BLAST decides."),
+    el("div", { class: "row" }, el("span", { class: "label" }, "Processors"), el("div", { class: "grow quiet" }, "Of " + app.state.threads + " on this computer. Left empty, one is used. More is faster on a large sample and slows other programs meanwhile. The search cannot use a graphics card."),
       el("input", { type: "number", min: "1", max: String(app.state.threads), value: form.threads, "aria-label": "Processors", onchange: (event) => { form.threads = event.target.value; } })),
     el("div", { class: "row" }, el("span", { class: "label" }, "Host reads"), el("div", { class: "grow" }, form.host ? el("div", { class: "ellipsis", title: form.host.path }, "Removed first, against " + form.host.name) : el("span", { class: "quiet" }, "Not removed. For a real plant sample, choose a BLAST database of the plant.")),
       form.host ? el("button", { class: "link", onclick: () => { form.host = null; viewNew(); } }, "Clear") : null,
@@ -320,13 +320,15 @@ function viewRunning() {
   updateRunning();
 }
 function viewBuilding() {
-  frame("Building " + app.job.title, "", [el("span", { class: "quiet num", id: "clock" })], el("div", { class: "running" }, el("div", { class: "card empty" }, el("h2", { id: "build-message" }, "Reading the sequences"), el("p", {}, "This uses the files you chose and nothing from the internet."))));
+  const together = app.job.kind === "report";
+  const stop = together ? el("button", { class: "button", onclick: attempt(async () => { app.job = await call("stop"); }) }, "Stop") : null;
+  frame((together ? "" : "Building ") + app.job.title, "", [el("span", { class: "quiet num", id: "clock" }), stop].filter(Boolean), el("div", { class: "running" }, el("div", { class: "card empty" }, el("h2", { id: "build-message" }, together ? "Reading the results" : "Reading the sequences"), el("p", {}, together ? "Every sample keeps its call, identity and flags together." : "This uses the files you chose and nothing from the internet."))));
 }
 function updateRunning() {
   const job = app.job;
   if (app.view !== "running" || !job) return;
   if ($("clock")) $("clock").textContent = duration(job.seconds);
-  if (job.kind === "build") { if ($("build-message") && job.message) $("build-message").textContent = job.message[0].toUpperCase() + job.message.slice(1); return; }
+  if (job.kind !== "run") { if ($("build-message") && job.message) $("build-message").textContent = job.message[0].toUpperCase() + job.message.slice(1); return; }
   if ($("stop")) { $("stop").disabled = job.stopping || job.state !== "running"; $("stop").textContent = job.stopping ? "Stopping…" : "Stop"; }
   $("steps").replaceChildren(...job.stages.map((step) => el("div", { class: "step" + (step.done ? " done" : step.seconds !== null ? " now" : "") }, el("b", {}, el("i"), STEPS[step.name]), el("span", { class: "num" }, stepText(step)))));
   if (app.loader && job.state === "running") {
@@ -348,13 +350,20 @@ async function finished(job) {
   const watching = app.view === "running";
   if (watching && app.loader) await (job.state === "done" ? app.loader.finish() : app.loader.fail());
   const still = watching && app.view === "running";
-  if (job.state === "stopped") { toast("Stopped. The partial run and its manifest are kept in History."); if (still) show("new"); }
+  if (job.state === "stopped") { toast(job.kind === "report" ? "Stopped. No report was written." : "Stopped. The partial run and its manifest are kept in History."); if (still) show("new"); }
   else if (job.state === "failed") {
     if (still) frame("This did not finish", job.title, [el("button", { class: "button primary", onclick: () => show("new") }, "Back")], el("div", { class: "running" }, el("div", { class: "callout error selectable" }, job.error), el("details", { class: "card" }, el("summary", {}, "Technical details"), el("pre", { class: "mono selectable", style: "padding:0 16px 14px;white-space:pre-wrap;margin:0" }, job.detail || ""))));
     else toast(job.error);
   } else if (job.kind === "build") {
     app.state.databases = (await call("databases")).databases; app.form.database = job.result.database.path;
     toast(job.title + " is ready"); if (still) show("databases");
+  } else if (job.kind === "report") {
+    app.picked.clear(); if (still) show("history");
+    await sheet("The report is ready", (inside, footer, close) => {
+      inside.append(el("p", {}, job.title + ". It is a PDF, with the same figures as a table beside it."), el("p", { class: "quiet small selectable" }, job.result.directory), ...(job.result.warnings || []).map((line) => el("p", { class: "callout" }, line)));
+      footer.append(el("button", { class: "button", onclick: () => close(null) }, "Close"), el("button", { class: "button", onclick: attempt(() => call("consolidated-open", { folder: true })) }, "Open folder"),
+        el("button", { class: "button primary", id: "open-consolidated", onclick: attempt(() => call("consolidated-open", {})) }, "Open PDF"));
+    });
   } else {
     await openRun(job.result.directory, still);
     if (!still) toast(job.title + " has finished");
@@ -374,6 +383,7 @@ function viewResult() {
   const run = app.result; const data = run.payload; const records = data.viruses;
   const kind = data.catalogue.catalogue_class === "demo" ? "Potato demo" : data.catalogue.catalogue_id || "unnamed database";
   const more = [el("button", { class: "button", onclick: attempt(async () => { await navigator.clipboard.writeText((await call("text", { directory: run.directory })).text); toast("The text report is on the clipboard"); }) }, "Copy report"),
+    el("button", { class: "button", id: "open-pdf", onclick: attempt(() => call("open-pdf", { directory: run.directory })) }, "Open PDF report"),
     el("button", { class: "button", onclick: attempt(() => call("reveal", { directory: run.directory })) }, "Open folder")];
   frame(data.run.sample, count(data.run.total_reads) + " reads against " + kind + ", " + when(run.finished_at), more, el("div", { class: "results" },
     el("p", { class: "headline" }, headline(records)),
@@ -437,14 +447,19 @@ const viewHistory = attempt(async () => {
   const data = await call("history");
   if (app.view !== "history") return;
   const status = { failed: "Failed", cancelled: "Stopped", running: "Unfinished" };
-  frame("History", "Runs from this window and from the command line, in " + data.output_root, [], el("div", { class: "stack" }, data.runs.length ? el("div", { class: "card history" }, data.runs.map((run) => {
+  const together = el("button", { class: "button primary", id: "together", onclick: attempt(async () => { app.job = await call("consolidate", { directories: [...app.picked] }); show("running"); poll(); }) });
+  const tally = () => { const n = app.picked.size; together.disabled = n < 2 || Boolean(busy()); together.textContent = n < 2 ? "One report of several" : "One report of " + n; together.title = n < 2 ? "Tick two or more results" : ""; };
+  const known = new Set(data.runs.map((run) => run.directory)); for (const one of app.picked) if (!known.has(one)) app.picked.delete(one);
+  tally();
+  frame("History", "Runs from this window and from the command line, in " + data.output_root, data.runs.length ? [together] : [], el("div", { class: "stack" }, data.runs.length ? el("div", { class: "card history" }, data.runs.map((run) => {
     const bad = status[run.status];
-    return el("button", { class: "row", disabled: Boolean(bad), onclick: () => openRun(run.directory) }, el("div", { class: "grow" }, el("b", {}, run.sample || "Unnamed sample"), el("div", { class: "quiet small" }, [when(run.started_at), run.database, run.interface === "cli" ? "command line" : null, bad ? run.error : null].filter(Boolean).join(", "))),
+    const tick = el("input", { type: "checkbox", disabled: Boolean(bad), checked: app.picked.has(run.directory), "aria-label": "Include " + (run.sample || "this sample") + ", " + when(run.started_at), onchange: () => { app.picked[tick.checked ? "add" : "delete"](run.directory); tally(); } });
+    return el("div", { class: "run" }, el("label", { class: "tick" }, tick), el("button", { class: "row", disabled: Boolean(bad), onclick: () => openRun(run.directory) }, el("div", { class: "grow" }, el("b", {}, run.sample || "Unnamed sample"), el("div", { class: "quiet small" }, [when(run.started_at), run.database, run.interface === "cli" ? "command line" : null, bad ? run.error : null].filter(Boolean).join(", "))),
       bad ? el("span", { class: "tag bad" }, bad) : el("div", { class: "outcome" }, Object.keys(CALLS).filter((name) => run.calls[name]).map((name) => {
         const call = run.calls[name]; const range = call.identity ? [...new Set(call.identity.map((v) => v.toFixed(1)))].join(" to ") + "% identity" : "identity unknown";
         return el("div", {}, el("span", { class: "tag " + { detected: "blue", weak: "warn" }[name] }, call.count + " " + (name === "below_threshold" ? "below threshold" : plural(call.count, name === "weak" ? "weak signal" : "signal").replace(/^\S+ /, "") + (name === "detected" ? " detected" : ""))),
           el("span", { class: "small num" }, range), call.flags.map((flag) => el("span", { class: "tag" }, flagName(flag))));
-      }), !Object.keys(run.calls).length ? el("span", { class: "tag" }, "No alignment") : null, run.overridden ? el("span", { class: "tag warn" }, "Thresholds changed") : null));
+      }), !Object.keys(run.calls).length ? el("span", { class: "tag" }, "No alignment") : null, run.overridden ? el("span", { class: "tag warn" }, "Thresholds changed") : null)));
   })) : el("div", { class: "card empty" }, el("h2", {}, "No runs yet"), el("p", {}, "Finished analyses appear here, including those you run from the command line into the same folder."), el("button", { class: "button", onclick: () => show("new") }, "Start one"))));
 });
 const addDatabase = attempt(async () => {
@@ -472,7 +487,7 @@ async function importDatabase(source) {
 }
 const buildDatabase = attempt(async () => {
   if (busy()) throw new Error("Another job is running. Wait for it to finish, or stop it.");
-  let draft = { name: "", description: "", query: "", files: [], metadata: null, mask: false, include_unverified: false };
+  let draft = { name: "", description: "", query: "", files: [], metadata: null, mask: false, include_unverified: false, preset: app.state.ncbi.presets[0].id, guide: app.state.databases.every((entry) => entry.kind === "demo") };
   for (;;) {
     // Choosing files opens another sheet, so the answers so far are carried over.
     const reply = await sheet("Build a database", (inside, footer, close) => {
@@ -484,7 +499,19 @@ const buildDatabase = attempt(async () => {
       const [query, queryField] = TEXT_FIELD("How the sequences were chosen", "For example the NCBI search. In two years this is the only record of it.", { value: draft.query });
       const mask = el("input", { type: "checkbox", checked: draft.mask }); const unverified = el("input", { type: "checkbox", checked: draft.include_unverified });
       const chooser = (kind, heading, text, label) => el("div", { class: "field" }, el("span", {}, heading), el("p", { class: "quiet small" }, text), el("div", {}, el("button", { class: "button", onclick: () => close({ draft: now(), pick: kind }) }, label)));
-      inside.append(nameField, chooser("sequences", "Sequence files", draft.files.length ? draft.files.map(baseName).join(", ") : "GenBank or FASTA. On NCBI Nucleotide: Send to, File, GenBank. This program fetches nothing.", "Choose files…"), descriptionField, queryField,
+      const guide = app.state.ncbi; const steps = el("div", { class: "guide-steps" });
+      const lesson = () => {
+        const one = guide.presets.find((entry) => entry.id === draft.preset);
+        steps.replaceChildren(...[el("div", {}, el("button", { class: "button primary", id: "ncbi-open", title: one.url, onclick: attempt(async () => { await call("ncbi-open", { id: one.id }); if (!query.value.trim() || guide.presets.some((entry) => entry.query === query.value)) query.value = one.query; toast("The search is opening in your browser"); }) }, "Open this search on " + one.site)),
+          one.tested ? null : el("p", { class: "callout" }, guide.untested), el("ol", {}, one.steps.map((step) => el("li", {}, step))), one.narrowing.length ? el("p", { class: "small" }, "To narrow the list: " + one.narrowing.join(" ")) : null, el("p", { class: "quiet small" }, one.format_note), ...guide.good_to_know.slice(1).map((line) => el("p", { class: "quiet small" }, line))].filter(Boolean));
+      };
+      lesson();
+      inside.append(el("details", { class: "card guide", open: draft.guide, ontoggle: (event) => { draft.guide = event.target.open; } }, el("summary", {}, "First time? Get the sequences from NCBI"), el("div", { class: "guide-body" },
+        el("p", { class: "quiet small" }, "Four ready-made searches on NCBI's own pages. Nothing is fetched by this program, and no account is needed."),
+        guide.presets.map((one) => el("label", { class: "preset" }, el("input", { type: "radio", name: "preset", value: one.id, checked: one.id === draft.preset, onchange: () => { draft.preset = one.id; lesson(); } }),
+          el("div", { class: "grow" }, el("b", {}, one.title), el("p", { class: "quiet small" }, one.note)))),
+        steps)),
+        nameField, chooser("sequences", "Sequence files", draft.files.length ? draft.files.map(baseName).join(", ") : "GenBank or FASTA. On NCBI Nucleotide: Send to, File, GenBank. This program fetches nothing.", "Choose files…"), descriptionField, queryField,
         chooser("table", "Metadata table, optional", draft.metadata ? baseName(draft.metadata) : "States what FASTA files do not: names, genus, family, and which genomes are circular.", "Choose table…"),
         el("label", { class: "check" }, mask, el("span", {}, "Mask repeats and low-complexity regions", el("span", { class: "quiet small", style: "display:block" }, "Changes what the search can find. Recorded in the database."))),
         el("label", { class: "check" }, unverified, el("span", {}, "Keep records NCBI marked UNVERIFIED", el("span", { class: "quiet small", style: "display:block" }, "Left out by default, and named in the database."))));
@@ -508,17 +535,17 @@ function viewDatabases() {
     thesis ? null : el("div", { class: "callout info" }, el("b", {}, "The April 2020 thesis test database is not included. "), "It holds 37,019 sequences and 112.5 million bases, and was built for the university thesis and tested against real laboratory sequencing outputs. How it was curated is not recorded. If you have a copy, use Add existing and choose its .nin file.")));
 }
 function viewAbout() {
-  const c = app.state.credits;
+  const c = app.state.credits; const signature = window.VMSignature.mark();
   const text = (heading, ...body) => el("div", { class: "card text selectable" }, el("h3", {}, heading), ...body);
   frame("About", "", [], el("div", { class: "about" },
-    el("div", { class: "card about-head" }, el("img", { src: "icon.svg", width: "84", height: "84", alt: "" }), el("div", {}, el("h2", {}, "VirusMAPPER"), el("p", { class: "quiet" }, "Version " + app.state.version + ". Reference-guided detection of plant viruses in sequencing reads."), el("p", {}, "Written by ", el("b", {}, c.author)), el("p", { class: "quiet small" }, c.contact.join(", ")))),
+    el("div", { class: "card about-head" }, el("img", { src: "icon.svg", width: "84", height: "84", alt: "" }), el("div", { class: "who" }, el("h2", {}, "VirusMAPPER"), el("p", { class: "quiet" }, "Version " + app.state.version + ". Reference-guided detection of plant viruses in sequencing reads."), el("p", {}, "Written by ", el("b", {}, c.author)), el("p", { class: "quiet small" }, c.contact.join(", "))), signature.button, signature.words),
     text("How it works", el("img", { class: "workflow", src: "workflow.svg", alt: "Sequencing reads are read and collapsed. If a host database is chosen, host reads are removed. The rest are searched with BLAST+ against a virus database. The aligned reads are scored for consensus, coverage, identity and flags, and a report, tables and consensus sequences are written. Every record then needs an independent targeted assay." })),
     text("Credits", el("div", { class: "people" }, c.credits.map((n) => el("span", {}, n)))),
     text("Research group", el("p", {}, c.group), el("p", { class: "quiet" }, c.institution)),
     text("Financed by", el("p", {}, c.funding.slice(0, -1).join(", ") + " and " + c.funding[c.funding.length - 1] + ". " + c.agreement + "."), el("p", {}, "Project: “" + c.project + "” (" + c.project_code + ").")),
     text("Method", el("p", {}, c.method), el("p", { class: "quiet" }, "doi:" + c.method_doi)),
     text("What this tool does not tell you", ["scope", "detection_meaning", "confidence_is", "confirmation_notice", "no_performance_claim"].map((key) => el("p", {}, app.state.constraints[key]))),
-    text("Software", c.software.map((n) => el("p", { class: "quiet" }, n))), el("p", { class: "quiet small", style: "text-align:center" }, c.copyright)));
+    text("Software", c.software.map((n) => el("p", { class: "quiet" }, n))), el("div", { class: "callout" }, app.state.licence.join(" ")), el("p", { class: "quiet small", style: "text-align:center" }, c.copyright)));
 }
 
 /* ---------- start ---------- */
@@ -536,6 +563,7 @@ window.addEventListener("resize", () => { clearTimeout(resizing); resizing = set
   $("engine").classList.toggle("missing", !blast.available);
   $("engine").append(el("i"), el("span", { class: "ellipsis" }, blast.available ? (blast.version || "BLAST+").replace("blastn: ", "BLAST+ ") : "BLAST+ not found"));
   app.job = app.state.job;
+  window.VMSignature.listen(() => !busy() && !["running", "result"].includes(app.view) && !$("sheet-root").firstChild ? $("content") : null);
   app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: () => show("new") });
   if (busy()) { show("running"); poll(); } else show("new");
 })();

@@ -26,7 +26,7 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
 
-from virusmapper.core import constraints, pipeline, report, tools  # noqa: E402
+from virusmapper.core import constraints, ncbi_links, pipeline, report, tools  # noqa: E402
 from virusmapper.core.tools import RunStopped  # noqa: E402
 from virusmapper.gui import desktop, jobs, library, runs, server, window  # noqa: E402
 
@@ -153,6 +153,24 @@ class ServerTests(GuiTestCase):
 
         self.assertEqual(self.ask("POST", "/api/state", host="evil.example:80")[0], 403)
         self.assertEqual(self.ask("GET", "/", host="evil.example")[0], 403)
+
+    def test_only_a_search_this_program_carries_is_opened(self):
+        with mock.patch.object(server.webbrowser, "open") as browser:
+            status = self.ask("POST", "/api/ncbi-open", {"id": "https://x.example"})[0]
+            self.assertEqual(status, 400)
+            browser.assert_not_called()
+
+    def test_a_run_is_known_by_its_manifest_and_not_by_its_name(self):
+        for name, wanted in (("run_abc", True), ("results-TEST-any-name", True), ("mine", False)):
+            folder = os.path.join(self.application.output_root, name)
+            os.makedirs(folder)
+            if wanted:
+                with open(os.path.join(folder, "run_manifest.json"), "w") as handle:
+                    handle.write("{}")
+            self.assertEqual(runs.inside(folder, [self.application.output_root]), wanted)
+            status = self.ask("POST", "/api/consolidate", {"directories": [folder] * 2})[0]
+            if not wanted:
+                self.assertEqual(status, 400)
 
     def test_only_the_page_folder_is_served(self):
         self.assertEqual(self.ask("GET", "/")[0], 200)
@@ -401,6 +419,12 @@ class PageTests(GuiTestCase):
     def test_the_page_in_a_real_browser(self):
         if not os.environ.get("VIRUSMAPPER_PAGE_TEST") and not playwright_ready():
             self.skipTest("Node with Playwright is not installed")
+        # What the page asks this computer to open is noted and not opened.
+        opened = []
+        for target, name in ((server.desktop, "open_file"), (server.webbrowser, "open")):
+            patch = mock.patch.object(target, name, side_effect=opened.append)
+            patch.start()
+            self.addCleanup(patch.stop)
         served = server.Server(
             server.Application(output_root=os.path.join(self.work, "out"))).start()
         self.addCleanup(served.server_close)
@@ -413,6 +437,11 @@ class PageTests(GuiTestCase):
         done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True,
                               encoding="utf-8", timeout=180, check=False)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        together, single, search = opened
+        for path in (together, single):
+            with open(path, "rb") as handle:
+                self.assertEqual(handle.read(5), b"%PDF-")
+        self.assertEqual(search, ncbi_links.PRESETS[0]["url"])
 
 
 if __name__ == "__main__":

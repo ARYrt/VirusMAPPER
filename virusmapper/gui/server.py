@@ -14,9 +14,19 @@ import socketserver
 import threading
 import time
 import urllib.parse
+import webbrowser
 
-from virusmapper import __version__
-from virusmapper.core import constraints, flags, hostfilter, paths, report, seqio, tools
+from virusmapper import LICENCE_NOTICE, LICENCE_STATUS, __version__
+from virusmapper.core import (
+    constraints,
+    flags,
+    hostfilter,
+    ncbi_links,
+    paths,
+    report,
+    seqio,
+    tools,
+)
 from virusmapper.core.evidence import Thresholds
 from virusmapper.gui import desktop, runs
 from virusmapper.gui.credits import CREDITS
@@ -66,7 +76,9 @@ class Application:
                 for name, (_stage, severity, description) in flags.VOCABULARY.items()
             },
             "credits": CREDITS,
+            "licence": [LICENCE_STATUS, LICENCE_NOTICE],
             "constraints": constraints.as_record(),
+            "ncbi": ncbi_searches(),
             "job": self.runner.snapshot(),
         }
 
@@ -189,7 +201,43 @@ class Application:
         desktop.reveal(self._run_directory(query))
         return {}
 
+    def api_open_pdf(self, query):
+        desktop.open_file(runs.pdf(self._run_directory(query)))
+        return {}
+
+    def api_consolidate(self, query):
+        chosen = [self._run_directory({"directory": one}) for one in query["directories"]]
+        if len(chosen) < 2:
+            raise ValueError("choose at least two results")
+        self.runner.start_report(chosen)
+        return self.runner.snapshot()
+
+    def api_consolidated_open(self, query):
+        """The report just made, as a file or as its folder."""
+
+        made = self.runner.job.result if self.runner.job else None
+        if self.runner.busy or self.runner.job is None or self.runner.job.kind != "report" \
+                or not made:
+            raise ValueError("that report is no longer at hand. It is in its folder")
+        if query.get("folder"):
+            desktop.reveal(made["directory"])
+        else:
+            desktop.open_file(made["pdf"])
+        return {}
+
     # -- databases --------------------------------------------------------
+
+    def api_ncbi_open(self, query):
+        """Opens one of the ready-made searches in the person's own browser.
+
+        Only an address this program carries, never one the page sends.
+        """
+
+        for preset in ncbi_links.PRESETS:
+            if preset["id"] == query["id"]:
+                webbrowser.open(preset["url"])
+                return {}
+        raise ValueError("no such search")
 
     def api_database_add(self, query):
         try:
@@ -221,6 +269,24 @@ class Application:
 
     def api_databases(self, _query):
         return {"databases": self.library.entries()}
+
+
+def ncbi_searches():
+    """The ready-made searches, each with what to do on the page it opens."""
+
+    return {
+        "untested": ncbi_links.UNTESTED,
+        "good_to_know": ncbi_links.GOOD_TO_KNOW,
+        "presets": [dict(
+            {key: entry[key] for key in ("id", "site", "title", "url", "query", "note", "tested")},
+            steps=["If the page opens without the filters set, set them by hand. "
+                   + entry["by_hand"], *ncbi_links.DOWNLOAD[entry["site"]],
+                   "Come back here and choose that file under Sequence files."],
+            narrowing=ncbi_links.NARROWING if entry["site"] == ncbi_links.NCBI_VIRUS else (),
+            format_note=ncbi_links.FORMAT_NOTE[entry["site"]].replace(
+                "with --metadata", "in a metadata table below"),
+        ) for entry in ncbi_links.PRESETS],
+    }
 
 
 def find_mate(path):

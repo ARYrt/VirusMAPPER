@@ -236,6 +236,7 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   shown in green, which would read as "healthy".
 - A new icon, a plant whose bloom is a virus particle, in green. Drawn for this
   tool; it uses no emblem of the university.
+- The author's mark in About, a double helix in a rain of bases.
 - About shows how a run works, as a diagram of this tool's own steps.
 - In History, tick several results and make one report of them. Each result has
   *Open PDF report*.

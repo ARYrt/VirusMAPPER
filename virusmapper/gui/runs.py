@@ -7,9 +7,11 @@ the same here as one started from the window.
 import json
 import os
 
-from virusmapper.core import paths, report
+from virusmapper.core import paths, pdfreport, report
 
 MAX_BINS = 1200
+# What makes a folder a run, whatever it is called: the names have changed once.
+MANIFEST = "run_manifest.json"
 
 
 def _results_file(directory):
@@ -28,7 +30,7 @@ def inside(directory, roots):
     """True when ``directory`` is a run folder directly under one of ``roots``."""
 
     target = os.path.realpath(directory)
-    return (os.path.basename(target).startswith("run_") and any(
+    return (os.path.isfile(os.path.join(target, MANIFEST)) and any(
         os.path.dirname(target) == os.path.realpath(root) for root in roots))
 
 
@@ -41,8 +43,8 @@ def history(roots, limit=60):
             continue
         for name in os.listdir(root):
             directory = os.path.join(root, name)
-            manifest = os.path.join(directory, "run_manifest.json")
-            if name.startswith("run_") and os.path.isfile(manifest):
+            manifest = os.path.join(directory, MANIFEST)
+            if os.path.isfile(manifest):
                 found.append((os.path.getmtime(manifest), directory))
     found.sort(reverse=True)
     return [summary for summary in (_summary(item[1]) for item in found[:limit]) if summary]
@@ -50,7 +52,7 @@ def history(roots, limit=60):
 
 def _summary(directory):
     try:
-        manifest = _read_json(os.path.join(directory, "run_manifest.json"))
+        manifest = _read_json(os.path.join(directory, MANIFEST))
         results = _results_file(directory)
         payload = _read_json(results) if results else {}
     except (OSError, ValueError):
@@ -81,6 +83,15 @@ def _summary(directory):
     }
 
 
+def pdf(directory):
+    """The run's PDF report, written now if the run is older than that report."""
+
+    for name in sorted(os.listdir(directory)):
+        if name.endswith("_report.pdf"):
+            return os.path.join(directory, name)
+    return pdfreport.write_run_pdf(directory)
+
+
 def load(directory):
     """The result payload plus the parts of the manifest the window shows."""
 
@@ -88,7 +99,7 @@ def load(directory):
     if results is None:
         raise FileNotFoundError("this run wrote no results: " + directory)
     payload = _read_json(results)
-    manifest = _read_json(os.path.join(directory, "run_manifest.json"))
+    manifest = _read_json(os.path.join(directory, MANIFEST))
     for record in payload["viruses"]:
         # The sentence every other interface prints, in the same words.
         record["note"] = report.below_demarcation_note(record)
