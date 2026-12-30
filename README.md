@@ -2,7 +2,7 @@
 
 **Find out which known plant viruses the reads from your sequencer match. On your own computer, offline.**
 
-![The command line reporting two matching references in one bundled sample and a weak, distant match in another, then the same engine in the window on Windows, Linux and macOS: a run being started, the laboratory animation, a weak result with its identity and flags, and the databases](docs/images/window/teaser.gif)
+![VirusMAPPER 2.0 in five steps along one line of light: identical reads are grouped, 4,800 to 4,097 different ones; BLAST+ searches your database on your own computer; the depth along Potato virus Y and Potato virus X; each call with its identity and flags; and the report. It ends with: Screening, not a diagnosis. Confirm every result with an independent assay](docs/images/window/opening.gif)
 
 > **Screening, not a diagnostic.** VirusMAPPER says that reads match a
 > reference. It does not say that a plant is infected. Confirm every result with
@@ -699,6 +699,8 @@ current without breaking old results — is in
 **[`docs/own-database.md`](docs/own-database.md)**.
 
 ## The optional window
+
+![The command line reporting two matching references in one bundled sample and a weak, distant match in another, then the same engine in the window on Windows, Linux and macOS: a run being started, the laboratory animation, a weak result with its identity and flags, and the databases](docs/images/window/teaser.gif)
 
 `virusmapper gui` opens a window over the same engine. It shows the same calls,
 identity and flags together, and the same notice on every view. It names the

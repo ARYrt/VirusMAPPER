@@ -16,6 +16,13 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - The window draws the pages itself from the PDF, in `gui/preview.py`. No package
   is added, and it works offline.
 
+### A new opening for the README
+
+- **An animation of 43 seconds follows one sample** from its reads to its report.
+  The figures come from a real run of the bundled sample `demo_positive`.
+  `scripts/make_opening.js` draws it. The recording of the real window moved
+  down, to the section about the window.
+
 ### Up to four databases for one analysis in the window
 
 - **New analysis has slots for databases.** Drag a database from the side panel
