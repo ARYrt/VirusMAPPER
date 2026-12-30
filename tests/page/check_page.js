@@ -105,7 +105,7 @@ const [address, shots] = process.argv.slice(2);
   await page.click('.nav-item:has-text("About")');
   const about = await page.locator("#content").innerText();
   for (const name of ["Claude and Ary Rivillas", "Pablo Gutierrez", "Mauricio Marin", "Yuliana Gallo", "Daniel Tejada", "Andrea Restrepo", "Susana Giraldo", "COL0001119", "1101-805-62787"]) assert(about.includes(name), "About lacks " + name);
-  assert(await page.locator("img.workflow").evaluate((image) => image.complete && image.naturalWidth > 0), "the workflow diagram did not load");
+  assert(await page.locator("img.workflow").evaluate((image) => image.decode().then(() => image.naturalWidth > 0, () => false)), "the workflow diagram did not load");
   await notice("About"); await shot("window-about");
   if (shots) { await page.locator("img.workflow").scrollIntoViewIfNeeded(); await shot("window-workflow"); }
 

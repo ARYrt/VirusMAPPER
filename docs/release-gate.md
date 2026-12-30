@@ -1,8 +1,8 @@
 # How `master` is protected, and how work reaches it
 
-`master` is the release branch. It still holds the thesis version, and nothing
-reaches it without the principal author's approval, relayed by the maintainer.
-This page is the whole of that gate: what GitHub enforces, what the maintainer
+`master` is the release branch. Since 30 December 2026 it holds the rework, put
+there by its author; the thesis version is kept on the branch `thesis-v1.0`
+(commit `206cb4d`). This page is the whole of the gate in front of `master`: what GitHub enforces, what the maintainer
 sets up once, how a promotion is run, and what each refusal means.
 
 Three branches carry the work.
@@ -140,11 +140,9 @@ deploy keys as a kind and cannot name one key.
    green on it.
 2. Start **Promote qa to master** from the `qa` branch, with `promote` typed as
    the confirmation.
-   - Once `master` holds the workflow, that is Actions, *Promote qa to master*,
-     **Run workflow**, Branch `qa`.
-   - Before the first promotion that button does not exist, because GitHub
-     shows it only for a workflow whose file is on the default branch. The
-     workflow is still startable from the command line or the API:
+   - `master` holds the workflow since 30 December 2026, so that is Actions,
+     *Promote qa to master*, **Run workflow**, Branch `qa`.
+   - From the command line or the API it is
      `gh workflow run promote-to-master.yml --ref qa -f confirm=promote`.
 3. The run checks everything it can and then waits. The reviewer opens the run,
    chooses **Review deployments**, and approves.
@@ -180,10 +178,20 @@ deploy keys as a kind and cannot name one key.
   there.** GitHub reads its settings, not these files. They can be loaded under
   Rulesets, New ruleset, *Import a ruleset*; that route has not been tried on
   this repository, and the tables above are the values to enter by hand.
-- **The whole path has not yet run end to end.** Each part rests on what is
-  written in section 6, but the first promotion is the first time the key, the
-  two rulesets and the workflow meet. If GitHub refuses the push, the last row
-  of the table in section 4 applies, and nothing has been changed on `master`.
+- **The whole path has not yet run end to end.** The first promotion, on 30
+  December 2026, was made by hand, because none of section 2 had been set up
+  and no ruleset had been entered: `qa` and then `master` were fast-forwarded
+  to a commit of `dev` that had passed all six CI jobs, on the author's
+  instruction, with no forced push and no merge commit. That is the same end
+  state the workflow produces, reached without its checks on who approved. So
+  the next promotion is still the first time the key, the two rulesets and the
+  workflow meet. Each part rests on what is written in section 6. If GitHub
+  refuses the push, the last row of the table in section 4 applies, and nothing
+  has been changed on `master`.
+- **Until the rulesets of section 1 are entered, nothing but habit protects
+  `master`.** On 30 December 2026 a pull request was merged into it ahead of
+  any decision, and was undone by a forced push. The command at the top of
+  this section shows whether that is still the case.
 - **A repository administrator can always edit or disable a ruleset.** The gate
   stops accidents and anything acting with ordinary write access. It is not a
   control on the owner.
@@ -205,8 +213,8 @@ stops working.
    branch, or if it has already run once.** GitHub's documentation states the
    first half. *Both halves were tested on this repository:* starting this
    workflow before it had ever run was answered "Not Found", and starting the
-   project-page workflow, which had run and is not on `master` either, was
-   accepted. So a change to this workflow's own file runs it once, promoting
+   project-page workflow, which had run and was not on `master` either at the
+   time, was accepted. So a change to this workflow's own file runs it once, promoting
    nothing, which is enough for GitHub to list it.
 3. **A required check is satisfied by the commit, not by the branch.** GitHub's
    documentation says that once the checks have passed, a commit may be merged

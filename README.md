@@ -43,19 +43,21 @@ with simulated reads.*
 
 ## Status — read this first
 
-**This is branch `dev`, version `2.0.0.dev0`. It is a proposal awaiting review.**
+**Version `2.0.0.dev0`: a development version. No release has been published.**
+`master` has held this rework since 30 December 2026, and work continues on `dev`.
 
 | | |
 | --- | --- |
-| **Under review** | By Pablo Gutiérrez and Mauricio Marín. Nothing reaches `master` without their approval. [`PROPOSAL.md`](PROPOSAL.md) is the document to read. |
+| **On `master`** | Since 30 December 2026, by its author's decision, as the part of the work that is his own code. That did not wait for the review in the next row, and **it does not mean the laboratory has reviewed or endorsed this version.** The thesis version is kept unchanged at commit `206cb4d`, on the branch [`thesis-v1.0`](https://github.com/ARYrt/VirusMAPPER/tree/thesis-v1.0). |
+| **Review** | By Pablo Gutiérrez and Mauricio Marín, still open. [`PROPOSAL.md`](PROPOSAL.md) is the document to read. Three things wait for their answer and are not on `master` in any form: a licence file, anything taken from the PVDP pipeline, and laboratory-owned computing. |
+| **Release** | **None.** No installer has been published for download and no version has been tagged. A release would redistribute the code, so it waits for the licence. |
 | **Licence** | **Intended: MIT, for the project's own code. Not yet granted.** The thesis version's source has declared `__license__ = "MIT"` since 2020. Whose name goes on the copyright line is being confirmed by the laboratory, and **until a `LICENSE` file lands no licence is formally granted**: read and try the code, do not redistribute it. Nothing taken from PVDP is included. See [Licence and provenance](#licence-and-provenance). |
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
 | **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
 | **Where the laboratory's data goes** | **Nowhere. The laboratory's sequence data does not leave the laboratory's computers.** The tool is installed and run where the data is, and there is no hosted version for the laboratory outside the institution. An earlier proposal to run the laboratory's samples from a page on a personal website is withdrawn. |
 | **Laboratory-owned computing** | **A proposal, nothing built.** If the laboratory ever wants more computing than a bench computer has, [`LAB_CLOUD.md`](LAB_CLOUD.md) sets out what it would take on resources the university controls, and asks whether it is wanted at all. |
-| **Project page** | [aryrt.github.io/VirusMAPPER](https://aryrt.github.io/VirusMAPPER/) is built from `site/` on this branch. It says at the top that the project is in review, offers no download and runs nothing. |
+| **Project page** | [aryrt.github.io/VirusMAPPER](https://aryrt.github.io/VirusMAPPER/) is built from `site/` on `dev`. It says at the top that this is a development version with no release, offers no download and runs nothing. |
 | **Desktop window** | Works, and is an optional extra over the same engine. [What it looks like](#the-optional-window). |
-| **`master`** | Still holds the thesis version, unchanged. |
 
 Honest summary of where the value is, and where it is overstated, plus what is
 worth adding next: [`ROADMAP.md`](ROADMAP.md).
@@ -525,8 +527,14 @@ merge is `--ff-only`, so a promotion can never rewrite `master`. The workflow
 refuses to run if the environment has no reviewer configured, so the gate cannot
 quietly become a no-op.
 
-The same line is held from GitHub's side by **rulesets** in the repository's
-settings: `master` cannot be deleted or force-pushed, accepts only a commit
+The first promotion, on 30 December 2026, did not go through that workflow: its
+environment and key had not been set up yet. `master` was fast-forwarded by hand
+to a commit that had passed all six CI jobs on `qa`, on the author's instruction,
+with no forced push and no merge commit. Later promotions are meant to use the
+workflow.
+
+The same line is meant to be held from GitHub's side by **rulesets** in the
+repository's settings, which **are not in force until they are entered there**: `master` cannot be deleted or force-pushed, accepts only a commit
 that passed every CI job, and can be updated by nothing except the promotion,
 whose key is released only after the reviewer approves. Settings are not files,
 so **[`docs/release-gate.md`](docs/release-gate.md)** gives the values, the
@@ -645,8 +653,8 @@ They are kept as the historical baseline.
 
 **Distribution.** The thesis version was distributed as a Google Drive zip
 containing `VirusMAPPER.py`, a `Databases/` folder and two FASTQ test files, and
-required BLAST+, Magic-BLAST and Python to be installed first. `master` still
-holds it unchanged, and `testfile_1.fastq`, `testfile_2.fastq` and
+required BLAST+, Magic-BLAST and Python to be installed first. The branch
+`thesis-v1.0` holds it unchanged, and `testfile_1.fastq`, `testfile_2.fastq` and
 `scripts/make_pvy_pvx_demo.py` are kept here so that it still runs. That
 two-accession demo was built so its reads passed the broken read
 canonicalization, so it stopped being representative once that was fixed — which
@@ -654,8 +662,8 @@ is why `testdata/` exists.
 
 **Pictures.** The thesis version's README carried an animation of its desktop
 window and a diagram of its pipeline. Both showed a tool and outputs that no
-longer exist, so they are not on this branch; `master` still has them, in
-`images/`. The pictures here are captures of real runs of the current command
+longer exist, so they are not shown here; the branch `thesis-v1.0` still has
+them, in `images/`. The pictures here are captures of real runs of the current command
 line, regenerated by `scripts/make_readme_images.py`.
 
 ## Troubleshooting

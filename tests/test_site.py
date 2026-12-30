@@ -1,8 +1,9 @@
 """The project page says what the tool says, and does not get ahead of it.
 
-The page at aryrt.github.io/VirusMAPPER is public while the project is still in
-review. So it must say that it is in review, offer nothing that does not exist
-yet, make no claim the tool does not make, and show commands that work.
+The page at aryrt.github.io/VirusMAPPER is public while the project has no
+release and its review is still open. So it must say so, offer nothing that
+does not exist yet, make no claim the tool does not make, and show commands
+that work.
 
 None of these need BLAST+.
 """
@@ -51,15 +52,22 @@ class BuiltSite(unittest.TestCase):
 class StatusTests(BuiltSite):
     """The page is public before the project is released, so it says so first."""
 
-    def test_the_first_thing_on_the_page_is_that_it_is_in_review(self):
+    def test_the_first_thing_on_the_page_is_that_there_is_no_release(self):
         body = self.page.split("<body>", 1)[1]
         first = visible_text(body)[:260]
-        self.assertIn("In review, not released", first)
+        self.assertIn("Development version, no release yet", first)
+        self.assertIn("review by the research group's two supervisors is still open", first)
         self.assertIn("no download yet", first)
 
-    def test_it_names_the_reviewers_and_the_gate(self):
-        self.assertIn("Pablo Gutiérrez and Mauricio Marín", self.text)
-        self.assertIn("Nothing reaches the release branch without their approval", self.text)
+    def test_it_names_the_reviewers_and_claims_no_endorsement(self):
+        """The code is on the main branch; that must not read as an approval."""
+
+        self.assertIn("Pablo Gutiérrez and Mauricio Marín, still open", self.text)
+        self.assertIn("does not mean the laboratory has reviewed or endorsed it", self.text)
+        self.assertIn("No installer has been published and no version has been tagged",
+                      self.text)
+        self.assertNotIn("Nothing reaches the release branch without their approval",
+                         self.text)
 
     def test_it_offers_no_download_and_links_no_release(self):
         for link in re.findall(r'href="([^"]+)"', self.page):

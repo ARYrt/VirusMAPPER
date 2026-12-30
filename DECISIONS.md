@@ -22,7 +22,7 @@ CLI is also the only interface that can be tested in CI and scripted by a lab.
 ---
 
 ## ADR-002 — Tk is kept for the optional UI
-**2026-12-30. Superseded by ADR-025.**
+**2026-12-30. Superseded by ADR-026.**
 
 Rather than React/FastAPI, Tauri or Electron.
 
@@ -611,7 +611,60 @@ answers in `LAB_CLOUD.md` section 8. Rule 1 is not expected to change.
 
 ---
 
-## ADR-025 — The window is a local page in whatever window the computer already has
+## ADR-025 — The rework goes to `master` on its author's decision; a release, the licence and anything from PVDP still wait
+**2026-12-30. Accepted. Directed by the thesis author. Amends ADR-015, and the gate stated in
+`PROPOSAL.md` and in every status line until today.**
+
+Until today every document said that nothing reaches `master` without the approval of Pablo
+Gutiérrez and Mauricio Marín. The thesis author has changed that for one part of the work: the
+part he called safe, needing no approval from the professors. Asked how much that was, between
+all of `dev`, `dev` without the scoring reimplemented from the PVDP paper, and holding `master`,
+he answered all of `dev`.
+
+**Decided.**
+
+1. **`master` is fast-forwarded to a commit of `dev` that passed all six CI jobs on `qa`.** No
+   forced push and no merge commit. The thesis commit `206cb4d` stays in `master`'s history and
+   is kept by name on the branch `thesis-v1.0`.
+2. **Being on `master` is not a review and not a release.** Every status line says that it was
+   put there by its author, that this does not mean the laboratory has reviewed or endorsed this
+   version, that no installer has been published and that no version has been tagged.
+3. **Three things stay with the two supervisors and are on `master` in no form:** a `LICENSE`
+   file (ADR-024), anything taken from PVDP, and laboratory-owned computing (`LAB_CLOUD.md`). A
+   release waits with the licence, because an installer is redistribution.
+4. **The interface redesign is not part of this.** It follows from its own pull request.
+
+*How it was done, and why not through the workflow of ADR-015.* That workflow could not run. Its
+`release` environment, its reviewer and its deploy key had not been set up, and no ruleset had
+been entered; the author had put that work off to later the same day, and the promotion was not
+held for it. So the same path was walked by hand: `dev` to `qa` to `master`, fast-forward only, with all six CI jobs green on
+the exact commit before `master` moved. What the hand-made promotion lacks is the workflow's own
+record of who approved; this record and `docs/release-gate.md` stand in for it. The workflow
+remains the route for every later promotion.
+
+*Earlier the same day.* A pull request had merged `dev` into `master` before any of this was
+decided (merge commit `cd4b4d9`). At the author's choice `master` was put back to `206cb4d` by
+a forced push. This promotion does not reuse that merge: it is a fast-forward, so `master`'s
+history is the history of `dev` and nothing else.
+
+*Why the status lines had to change before the code moved.* `master` is the repository's default
+branch, so its README is what any visitor reads first, knowing nothing else. A README there
+saying "this is branch `dev`", "a proposal awaiting review" or "`master` still holds the thesis
+version" would have been false on the page that says it. `tests/test_docs_sync.py` and
+`tests/test_site.py` now pin the new wording and fail on the old.
+
+*Rejected.* Promoting `dev` without the scoring: the scoring is reimplemented from a published
+paper and is not PVDP's source, and without it the tool has no floor on the shape of the read
+distribution; it was offered and not chosen. Rewriting `AUDIT_REPORT.md`: it is a dated audit of
+the thesis version and carries a note instead.
+
+*What would change it.* The supervisors' answers. A licence makes a release possible; an
+objection to the rework being on `master` at all would be met by moving `master` back to
+`thesis-v1.0`, which stays possible because that branch and this history are kept.
+
+---
+
+## ADR-026 — The window is a local page in whatever window the computer already has
 **2026-12-30. Accepted. Supersedes ADR-002.**
 
 The optional window is HTML, CSS and JavaScript in `virusmapper/gui/web/`, served by the standard

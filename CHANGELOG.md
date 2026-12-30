@@ -2,8 +2,28 @@
 
 ## [Unreleased] — 2.0.0.dev0
 
-The rework. The thesis version is tagged `v1.0-thesis` and `master` still holds
-it unchanged.
+The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
+(commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
+
+### On `master`
+
+- **`master` holds the rework since 30 December 2026**, by its author's decision
+  (ADR-025). It was fast-forwarded to a commit that passed all six CI jobs on
+  `qa`; no forced push, no merge commit, and the thesis commit stays in its
+  history.
+- **That is not a review and not a release, and every status line now says so.**
+  The README, the proposal, the project page, `CONTRIBUTING.md` and
+  `docs/release-gate.md` no longer say that `master` holds the thesis version or
+  that it waits for the supervisors. They say it was put there by its author,
+  that this does not mean the laboratory has reviewed or endorsed it, that no
+  installer has been published and no version tagged.
+- **Still waiting for the two supervisors, and on `master` in no form:** a
+  licence file, anything taken from PVDP, and laboratory-owned computing. A
+  release waits with the licence, because installers are redistribution.
+- **Corrected while doing it.** The changelog said the thesis version was tagged
+  `v1.0-thesis`; that tag exists on nobody's copy of GitHub. The gate's
+  description said the rulesets were entered; they are files to be entered,
+  and are not in force until they are.
 
 ### Change of approach — local only, inside the institution
 
@@ -75,7 +95,7 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
 
 - **A new optional window**, `virusmapper gui`, in place of the Tk one: a local
   page, dark throughout, shown in a native window, Edge, Chrome or
-  the default browser (ADR-025). No dependency is added to the install.
+  the default browser (ADR-026). No dependency is added to the install.
 - **The call, the identity and the flags are in the same row, always**, and the
   notice asking for an independent assay is on every view.
 - **The database is chosen, added or built from the window**, and its class and
@@ -185,9 +205,9 @@ from a bundle because it imported a library the bundle excluded.
 
 ### The gate in front of `master`
 
-- **`master` is now locked from GitHub's side, not only by the workflow.** Three
-  rulesets, kept as files in `.github/rulesets/` and entered in the repository's
-  settings: `master` cannot be deleted or force-pushed and accepts only a commit
+- **`master` is to be locked from GitHub's side, not only by the workflow.** Three
+  rulesets, kept as files in `.github/rulesets/`, to be entered in the
+  repository's settings and not in force until they are: `master` cannot be deleted or force-pushed and accepts only a commit
   that passed all six CI jobs; nothing may update it except a deploy key; `dev`
   and `qa` cannot be deleted or rewritten. `docs/release-gate.md` is the account.
 - **Fixed — the promotion workflow could not be started.** It runs only by
@@ -213,11 +233,11 @@ from a bundle because it imported a library the bundle excluded.
   README rendered by a Jekyll theme from `master` (`_config.yml`). It is now a
   page in `site/`, built by `scripts/build_site.py` and deployed by
   `.github/workflows/pages.yml` from `dev`.
-- It says first that the project is **in review and not released**, offers no
+- It says first that this is a **development version with no release**, offers no
   download and links no release, and takes its statements about what the tool
   may claim from `core/constraints.py`. Install steps per system link to the
-  three walkthroughs. Search engines are asked not to index it while the
-  project is in review. `tests/test_site.py` holds it to all of that, and the
+  three walkthroughs. Search engines are asked not to index it while there is
+  no release. `tests/test_site.py` holds it to all of that, and the
   workflow does not deploy a page that fails.
 - **One theme, and it is dark.** No light variant, and the page does not follow
   the visitor's system setting. Its colours are the dark palette of the
@@ -225,17 +245,17 @@ from a bundle because it imported a library the bundle excluded.
   The contrast of every pairing of text and background is measured by a test.
 - `site/media/` is where the interface's teaser and screenshots go; the page
   shows them as soon as the files exist (`site/README.md`).
-- `_config.yml` is removed from this branch, since nothing renders the README
-  as a site any more. `master` still has it.
+- `_config.yml` is removed, since nothing renders the README as a site any
+  more. The branch `thesis-v1.0` still has it.
 
 ### README
 
 - Rewritten for the above: a scope and disclaimer banner at the top, and
   sections for interpreting results, the thesis test database, custom
   databases, and maintenance and contributions.
-- **The thesis-era pictures are gone from this branch.** The animation of the
-  old window and the old pipeline diagram showed a tool that no longer exists;
-  `master` still has both. In their place are captures of real runs of the
+- **The thesis-era pictures are gone.** The animation of the old window and
+  the old pipeline diagram showed a tool that no longer exists; the branch
+  `thesis-v1.0` still has both. In their place are captures of real runs of the
   current command line, regenerated by `scripts/make_readme_images.py`.
 - `testdata/testdata.json` gained `expected_calls` per sample, which the tests
   and the release check both read.

@@ -3,9 +3,9 @@
 This folder is the source of the page served by GitHub Pages at
 <https://aryrt.github.io/VirusMAPPER/>.
 
-**The page describes a project in review.** It says so at the top, it offers no
-download, and it must keep doing both until the project is approved and
-released. `tests/test_site.py` holds it to that.
+**The page describes a development version with no release.** It says so at the
+top, it offers no download, and it must keep doing both until a release
+exists. `tests/test_site.py` holds it to that.
 
 ## How it is built
 

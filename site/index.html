@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VirusMAPPER — plant virus screening for the lab's own computer</title>
-<meta name="description" content="VirusMAPPER screens Illumina reads for plant viruses against a reference catalogue you control, offline. In review on its development branch; not released.">
+<meta name="description" content="VirusMAPPER screens Illumina reads for plant viruses against a reference catalogue you control, offline. A development version; no release has been published.">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#151a25">
@@ -14,9 +14,9 @@
 <body>
 
 <div class="ribbon" role="status">
-  <strong>In review, not released.</strong>
-  This page describes the development branch, version {{version}}. It is awaiting
-  review by the research group's two supervisors. There is no download yet.
+  <strong>Development version, no release yet.</strong>
+  This page describes version {{version}}. Its review by the research group's two
+  supervisors is still open, and there is no download yet.
 </div>
 
 <header class="top">
@@ -291,11 +291,14 @@ virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results</code></pre
   <div class="status">
     <dl>
       <dt>Review</dt>
-      <dd>Awaiting review by Pablo Gutiérrez and Mauricio Marín. Nothing reaches the
-      release branch without their approval.
+      <dd>By Pablo Gutiérrez and Mauricio Marín, still open. The code has been on the
+      repository's main branch since 30 December 2026 by its author's decision, which
+      does not mean the laboratory has reviewed or endorsed it.
       <a href="{{repo}}/blob/dev/PROPOSAL.md">The proposal</a> is the document to read.</dd>
       <dt>Release</dt>
-      <dd>None. The repository's main branch still holds the original thesis version, unchanged.</dd>
+      <dd>None. No installer has been published and no version has been tagged. The
+      original thesis version is kept unchanged on the branch
+      <a href="{{repo}}/tree/thesis-v1.0">thesis-v1.0</a>.</dd>
       <dt>Licence</dt>
       <dd>Intended: MIT, for the project's own code. Not yet granted. The name on the
       copyright line is being confirmed by the laboratory, and nothing here is
@@ -349,7 +352,7 @@ virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results</code></pre
 
 <footer>
   <div class="wrap">
-    <p>VirusMAPPER {{version}} · development branch · in review, not released.</p>
+    <p>VirusMAPPER {{version}} · development version · no release yet.</p>
     <p><a href="{{repo}}/tree/dev">github.com/ARYrt/VirusMAPPER</a></p>
   </div>
 </footer>

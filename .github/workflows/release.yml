@@ -9,9 +9,9 @@ name: Release bundles
 # question is settled, so this runs only when it is asked to run, and it marks
 # the release as a draft. Publishing the draft is a separate human step.
 #
-# It can be started by hand only once master holds this file, which is after
-# the first promotion (docs/release-gate.md). That order is intended: there is
-# nothing to release before then.
+# master holds this file since the first promotion on 30 December 2026
+# (docs/release-gate.md), so it can be started by hand. It is still not to be
+# started before a licence exists: a bundle is redistribution.
 
 on:
   workflow_dispatch:
