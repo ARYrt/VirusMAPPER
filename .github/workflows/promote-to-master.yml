@@ -50,6 +50,22 @@ jobs:
           echo "promoting qa at ${SHA}"
           git log --oneline origin/master..origin/qa
 
+      # A `release` environment with no required reviewer approves instantly,
+      # which would make the gate below decorative. Fail closed.
+      - name: Require the release environment to have a reviewer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          RULES="$(gh api "repos/${GITHUB_REPOSITORY}/environments/release" \
+            --jq '[.protection_rules[].type] | join(",")' 2>/dev/null || echo "")"
+          echo "protection rules: ${RULES:-none}"
+          case "${RULES}" in
+            *required_reviewers*) ;;
+            "") echo "::error::no 'release' environment. Create it under Settings, Environments, and add a required reviewer."; exit 1 ;;
+            *) echo "::error::the 'release' environment has no required reviewer, so it would approve instantly. Add one under Settings, Environments, release."; exit 1 ;;
+          esac
+
       - name: Require CI to have passed on this commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
