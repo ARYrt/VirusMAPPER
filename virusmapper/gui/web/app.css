@@ -176,3 +176,27 @@ tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
 #toast > div { background: var(--ink); color: var(--card); padding: 9px 17px; border-radius: 11px; box-shadow: var(--lift); max-width: 70vw; overflow-wrap: anywhere; }
 @media (max-width: 1040px) { body { grid-template-columns: 194px minmax(0,1fr); } .content, .toolbar, .notice { padding-left: 20px; padding-right: 20px; } }
 @media (prefers-reduced-motion: no-preference) { .sheet { animation: drop .18s ease-out; } @keyframes drop { from { transform: translateY(-14px); opacity: 0; } } }
+.workflow { display: block; width: 100%; max-width: 640px; height: auto; margin: 4px auto 0; }
+
+/* the start control */
+.launch { padding: 10px 0 4px; display: flex; flex-direction: column; gap: 5px; text-align: center; font-size: 12px; color: var(--ink-2); }
+.launch p { margin: 0; } .launch [hidden] { display: none; }
+.launch-cargo { font-weight: 550; color: var(--ink); min-height: 34px; line-height: 17px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; align-content: end; overflow-wrap: anywhere; }
+.launch-hint { color: var(--accent-text); font-weight: 520; }
+.launch .link { font-size: 12px; align-self: center; }
+.launch-pad { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 11px; overflow: hidden; background: linear-gradient(180deg, #101a35, #23407f); touch-action: none; user-select: none; }
+.launch-pad svg { display: block; width: 100%; height: auto; opacity: .38; filter: saturate(.35); transition: opacity .25s, filter .25s; }
+.launch.ready .launch-pad, .launch.flying .launch-pad { border-color: var(--accent); cursor: grab; }
+.launch.ready .launch-pad:active { cursor: grabbing; }
+.launch.ready svg, .launch.flying svg, .launch.away svg { opacity: 1; filter: none; }
+.launch.armed .launch-pad { border-color: var(--accent-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-2) 30%, transparent); }
+.launch.away:not(.flying) .la-plane, .launch.away .la-parcel { visibility: hidden; }
+.la-star { fill: #cfe0ff; opacity: .7; } .la-hill { fill: #1b2c57; } .la-near { fill: #16244a; }
+.la-sea { fill: #17366f; } .la-wave { stroke: #6fa4f5; stroke-width: 1; stroke-linecap: round; opacity: .55; fill: none; }
+.la-route { fill: none; stroke: var(--accent-2); stroke-width: 1; stroke-dasharray: 1.5 4; stroke-linecap: round; opacity: .55; }
+.la-runway { fill: #2a3550; } .la-dash { stroke: #c4d2ee; stroke-width: 1.3; stroke-dasharray: 9 7; }
+.la-light { fill: var(--weak); opacity: .75; } .armed .la-light, .flying .la-light { opacity: 1; }
+.la-body { fill: var(--ink); } .la-belly { fill: #b8c8e6; } .la-wing { fill: var(--accent); stroke: #2b57bd; stroke-width: .6; stroke-linejoin: round; } .la-tail { fill: var(--accent-deep); }
+.la-glass { fill: #24406f; } .la-wheels path { stroke: #7f8fae; stroke-width: 1.4; } .la-wheels circle { fill: #0c1224; stroke: #7f8fae; stroke-width: .8; }
+.la-parcel rect { fill: var(--accent-2); } .la-lid { stroke: #1d5d86; stroke-width: 1; } .la-leaf { fill: #15603c; }
+.la-trail { fill: none; stroke: #dfe9ff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

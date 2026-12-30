@@ -82,6 +82,14 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   size are shown before a run. The old window had one fixed database.
 - **Progress is real.** The engine reports its stages, a run can be stopped, and
   the animation follows them.
+- **A run starts by dragging a plane down its runway and letting go**, for the
+  samples the laboratory sends overseas to be sequenced. A short drag or a stray
+  click starts nothing, the keyboard and a plain button do the same, and with
+  something missing it is off and says what.
+- *Open folder* puts the folder in front of the window on all three systems.
+- A new icon, a plant whose bloom is a virus particle, in green. Drawn for this
+  tool; it uses no emblem of the university.
+- About shows how a run works, as a diagram of this tool's own steps.
 - The run history, with the calls, identity range and flags of each run.
 - The credits, the group and the funding of the thesis version, in About.
 - `gui` takes `--mode` and `--port`. The portable download carries

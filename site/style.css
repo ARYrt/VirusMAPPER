@@ -91,12 +91,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
 }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.6rem; }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 700; color: var(--text); text-decoration: none; }
-.mark {
-  display: inline-grid; place-items: center;
-  width: 2rem; height: 2rem; border-radius: 9px;
-  background: linear-gradient(180deg, var(--accent-deep), var(--accent-deeper)); color: var(--on-accent);
-  font-size: 0.78rem; letter-spacing: 0.02em;
-}
+.mark { width: 2rem; height: 2rem; flex: none; }
 nav { display: flex; gap: 1.2rem; overflow-x: auto; white-space: nowrap; font-size: 0.93rem; }
 nav a { color: var(--muted); text-decoration: none; }
 nav a:hover { color: var(--text); }

@@ -128,6 +128,7 @@ function navigation() {
   $("nav").replaceChildren(...shown.map((name) => el("button", {
     class: "nav-item", "aria-current": app.view === name ? "page" : null, onclick: () => show(name),
   }, icon(VIEWS[name][1]), VIEWS[name][0], name === "running" ? el("span", { class: "live" }) : null)));
+  readyToLaunch();
 }
 function show(name) {
   if (app.loader && name !== "running") { app.loader.destroy(); app.loader = null; }
@@ -254,10 +255,9 @@ function missing() {
   return null;
 }
 function viewNew() {
-  const form = app.form; const gap = missing(); const scroll = $("content").scrollTop;
+  const form = app.form; const scroll = $("content").scrollTop;
   // The toggle event comes late: a redraw before it would close the options.
   const shown = $("options"); if (shown) form.open = shown.open;
-  const start = el("button", { class: "button primary large", id: "start", disabled: Boolean(gap), onclick: startRun }, "Start analysis");
   const samples = app.state.samples;
   const changed = Object.keys(form.thresholds).length;
   const details = el("details", { class: "card", id: "options", open: form.open, ontoggle: (event) => { form.open = event.target.open; } }, el("summary", {}, "Options", changed ? el("span", { class: "tag warn" }, plural(changed, "threshold") + " changed") : null),
@@ -277,7 +277,7 @@ function viewNew() {
         form.accepted = false; viewNew(); } })))),
     changed ? el("div", { style: "padding:0 16px 16px" }, el("label", { class: "callout check" }, el("input", { type: "checkbox", checked: form.accepted, onchange: (event) => { form.accepted = event.target.checked; viewNew(); } }),
       el("span", {}, "I understand this run will not be comparable with a default run. The change is recorded on the report."))) : null);
-  frame("New analysis", "Sequencing reads in, matches against your database out. Everything stays on this computer.", [gap ? el("span", { class: "quiet small" }, gap) : null, start].filter(Boolean),
+  frame("New analysis", "Sequencing reads in, matches against your database out. Everything stays on this computer.", [],
     el("div", { class: "stack" },
       app.state.tools.blastn.available ? null : el("div", { class: "callout error" }, "BLAST+ was not found, so no analysis can start. Install it, or use the portable download, which carries it. Then reopen this window."),
       el("section", { class: "group" }, el("h2", {}, "Reads", el("span", { class: "grow" }),
@@ -288,6 +288,12 @@ function viewNew() {
         el("div", { class: "databases" }, app.state.databases.map((entry) => databaseCard(entry, true)))),
       details));
   $("content").scrollTop = scroll;
+  readyToLaunch();
+}
+// The start control is in the side panel, so it is there from every view.
+function readyToLaunch() {
+  const { r1, database } = app.form; const entry = app.state.databases.find((one) => one.path === database);
+  app.launch.update({ ready: missing() === null, busy: Boolean(busy()), hint: missing() || "", cargo: r1 ? r1.name.replace(/\.gz$/i, "").replace(/\.(fastq|fq)$/i, "") + (entry ? " against " + entry.name : "") : "" });
 }
 const startRun = attempt(async () => {
   const form = app.form;
@@ -506,6 +512,7 @@ function viewAbout() {
   const text = (heading, ...body) => el("div", { class: "card text selectable" }, el("h3", {}, heading), ...body);
   frame("About", "", [], el("div", { class: "about" },
     el("div", { class: "card about-head" }, el("img", { src: "icon.svg", width: "84", height: "84", alt: "" }), el("div", {}, el("h2", {}, "VirusMAPPER"), el("p", { class: "quiet" }, "Version " + app.state.version + ". Reference-guided detection of plant viruses in sequencing reads."), el("p", {}, "Written by ", el("b", {}, c.author)), el("p", { class: "quiet small" }, c.contact.join(", ")))),
+    text("How it works", el("img", { class: "workflow", src: "workflow.svg", alt: "Sequencing reads are read and collapsed. If a host database is chosen, host reads are removed. The rest are searched with BLAST+ against a virus database. The aligned reads are scored for consensus, coverage, identity and flags, and a report, tables and consensus sequences are written. Every record then needs an independent targeted assay." })),
     text("Credits", el("div", { class: "people" }, c.credits.map((n) => el("span", {}, n)))),
     text("Research group", el("p", {}, c.group), el("p", { class: "quiet" }, c.institution)),
     text("Financed by", el("p", {}, c.funding.slice(0, -1).join(", ") + " and " + c.funding[c.funding.length - 1] + ". " + c.agreement + "."), el("p", {}, "Project: “" + c.project + "” (" + c.project_code + ").")),
@@ -529,5 +536,6 @@ window.addEventListener("resize", () => { clearTimeout(resizing); resizing = set
   $("engine").classList.toggle("missing", !blast.available);
   $("engine").append(el("i"), el("span", { class: "ellipsis" }, blast.available ? (blast.version || "BLAST+").replace("blastn: ", "BLAST+ ") : "BLAST+ not found"));
   app.job = app.state.job;
+  app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: () => show("new") });
   if (busy()) { show("running"); poll(); } else show("new");
 })();

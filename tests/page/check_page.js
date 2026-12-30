@@ -25,13 +25,38 @@ const [address, shots] = process.argv.slice(2);
     const box = await page.locator("#notice").boundingBox();
     assert(box.y >= 0 && box.y + box.height <= 821, "the notice is off the screen on " + where);
   };
+  // Pulls the plane this far along its panel, 0 to 1, and lets go.
+  const pull = async (distance, picture) => {
+    const pad = await page.locator("#start").boundingBox();
+    const x = pad.x + pad.width * 0.22, y = pad.y + pad.height * 0.7;
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x + pad.width * distance, y, { steps: 12 });
+    if (picture) await shot(picture);
+    const words = await page.locator("#launch-hint").innerText();
+    await page.mouse.up();
+    return words;
+  };
+  const started = async () => (await page.locator('.nav-item:has-text("Running")').count()) > 0;
+  const begin = {
+    divergent: async () => {
+      // Short of the mark, or a stray click, starts nothing.
+      assert.strictEqual(await pull(0.2), "Keep going");
+      await page.click("#start");
+      await page.waitForTimeout(1300);
+      assert(!await started(), "a short drag or a click started a run");
+      assert.strictEqual(await pull(0.45, "launch-armed"), "Let go to take off");
+      await page.waitForTimeout(350); await shot("launch-flying");
+    },
+    positive: async () => { await page.focus("#start"); await page.keyboard.press("Enter"); },
+    negative: async () => page.click("#start-click"),
+  };
   const run = async (sample) => {
     await page.click('.nav-item:has-text("New analysis")');
     await page.click("#sample-demo_" + sample);
     await page.waitForSelector("#start:not([disabled])");
     await notice("New analysis");
     if (sample === "divergent") { await page.mouse.move(700, 640); await shot("window-new"); }
-    await page.click("#start");
+    await begin[sample]();
     await page.waitForSelector(".loader-stage svg");
     await notice("Running");
     if (sample === "divergent") { await page.waitForTimeout(900); await shot("window-running"); }
@@ -47,6 +72,10 @@ const [address, shots] = process.argv.slice(2);
   await page.waitForSelector("#start");
   assert(!page.url().includes("t="), "the token stayed in the address");
   assert(await page.locator("#start").isDisabled(), "a run could start with nothing chosen");
+  assert(await page.locator("#start-click").isHidden(), "the other way to start is offered with nothing chosen");
+  assert(/sample|reads/i.test(await page.locator("#launch-reason").innerText()), "the start control does not say what is missing");
+  const [about0, start0, engine0] = await Promise.all(['.nav-item:has-text("About")', "#start", "#engine"].map((one) => page.locator(one).boundingBox()));
+  assert(about0.y < start0.y && start0.y < engine0.y, "the start control is not between About and BLAST+");
 
   const divergent = await run("divergent");
   const row = await page.locator("#rows tr").first().innerText();
@@ -76,7 +105,9 @@ const [address, shots] = process.argv.slice(2);
   await page.click('.nav-item:has-text("About")');
   const about = await page.locator("#content").innerText();
   for (const name of ["Claude and Ary Rivillas", "Pablo Gutierrez", "Mauricio Marin", "Yuliana Gallo", "Daniel Tejada", "Andrea Restrepo", "Susana Giraldo", "COL0001119", "1101-805-62787"]) assert(about.includes(name), "About lacks " + name);
+  assert(await page.locator("img.workflow").evaluate((image) => image.complete && image.naturalWidth > 0), "the workflow diagram did not load");
   await notice("About"); await shot("window-about");
+  if (shots) { await page.locator("img.workflow").scrollIntoViewIfNeeded(); await shot("window-workflow"); }
 
   for (const text of [divergent, positive, negative, history]) assert(!/infected|diagnosed|virus-free|healthy/i.test(text), "wording: " + text);
 

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 0 740 800" width="740" height="800" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, 'Noto Sans', sans-serif" role="img" aria-label="How VirusMAPPER works, step by step">
+<title>How VirusMAPPER works, step by step</title>
+<!-- Colours are those of palette.css. Step names are those of the running view. -->
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#acb8ce"/></marker></defs>
+<rect x="30" width="740" height="800" rx="14" fill="#1e2533"/>
+<path d="M321.0 10H503.0L479.0 58H297.0Z" fill="#262e3f" stroke="#4a5672" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="400" y="31" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Sequencing reads</text>
+<text x="400" y="48" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="middle">FASTQ, plain or .gz</text>
+<path d="M400 58V82" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="275.0" y="86" width="250" height="58" rx="11" fill="#3a6fea" stroke="#6295ff" stroke-width="1.5"/>
+<text x="400" y="111" fill="#ffffff" font-size="16" font-weight="650" text-anchor="middle">Read and collapse</text>
+<text x="400" y="131" fill="#e3ebff" font-size="12.5" font-weight="400" text-anchor="middle">identical reads counted once</text>
+<path d="M400 144V168" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M321.0 172H503.0L479.0 220H297.0Z" fill="#262e3f" stroke="#4a5672" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="400" y="201" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Distinct reads</text>
+<path d="M400 220V244" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="275.0" y="248" width="250" height="58" rx="11" fill="#24345c" stroke="#6295ff" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="400" y="273" fill="#ffffff" font-size="16" font-weight="650" text-anchor="middle">Remove host reads</text>
+<text x="400" y="293" fill="#e3ebff" font-size="12.5" font-weight="400" text-anchor="middle">only if you choose a host database</text>
+<path d="M400 306V330" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M297 196H150V359H271" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)" stroke-dasharray="5 5"/>
+<text x="140" y="284" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="end">no host</text>
+<text x="140" y="300" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="end">database</text>
+<path d="M575.0 256v42a85.0 9 0 0 0 170 0v-42" fill="#1e2533" stroke="#9dbeff" stroke-width="1.5"/><ellipse cx="660" cy="256" rx="85.0" ry="9" fill="#24345c" stroke="#9dbeff" stroke-width="1.5"/>
+<text x="660" y="283" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Host database</text>
+<text x="660" y="300" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="middle">the plant, optional</text>
+<path d="M575 277H529" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="275.0" y="334" width="250" height="58" rx="11" fill="#3a6fea" stroke="#6295ff" stroke-width="1.5"/>
+<text x="400" y="359" fill="#ffffff" font-size="16" font-weight="650" text-anchor="middle">Search</text>
+<text x="400" y="379" fill="#e3ebff" font-size="12.5" font-weight="400" text-anchor="middle">BLAST+ against your database</text>
+<path d="M400 392V416" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M575.0 342v42a85.0 9 0 0 0 170 0v-42" fill="#1e2533" stroke="#9dbeff" stroke-width="1.5"/><ellipse cx="660" cy="342" rx="85.0" ry="9" fill="#24345c" stroke="#9dbeff" stroke-width="1.5"/>
+<text x="660" y="369" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Virus database</text>
+<text x="660" y="386" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="middle">yours, or the demo</text>
+<path d="M575 363H529" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M321.0 420H503.0L479.0 468H297.0Z" fill="#262e3f" stroke="#4a5672" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="400" y="449" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Aligned reads</text>
+<path d="M400 468V492" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="275.0" y="496" width="250" height="58" rx="11" fill="#3a6fea" stroke="#6295ff" stroke-width="1.5"/>
+<text x="400" y="521" fill="#ffffff" font-size="16" font-weight="650" text-anchor="middle">Score</text>
+<text x="400" y="541" fill="#e3ebff" font-size="12.5" font-weight="400" text-anchor="middle">consensus, coverage, identity, flags</text>
+<path d="M400 554V578" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="275.0" y="582" width="250" height="58" rx="11" fill="#3a6fea" stroke="#6295ff" stroke-width="1.5"/>
+<text x="400" y="607" fill="#ffffff" font-size="16" font-weight="650" text-anchor="middle">Write the report</text>
+<text x="400" y="627" fill="#e3ebff" font-size="12.5" font-weight="400" text-anchor="middle">call, identity and flags together</text>
+<path d="M400 640V664" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M340 640V652H150V664" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M460 640V652H650V664" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M71.0 668H253.0L229.0 716H47.0Z" fill="#262e3f" stroke="#4a5672" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="150" y="689" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Report</text>
+<text x="150" y="706" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="middle">text</text>
+<path d="M321.0 668H503.0L479.0 716H297.0Z" fill="#262e3f" stroke="#4a5672" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="400" y="689" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Tables</text>
+<text x="400" y="706" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="middle">TSV and JSON</text>
+<path d="M571.0 668H753.0L729.0 716H547.0Z" fill="#262e3f" stroke="#4a5672" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="650" y="689" fill="#edf2fc" font-size="14" font-weight="550" text-anchor="middle">Consensus</text>
+<text x="650" y="706" fill="#acb8ce" font-size="12" font-weight="400" text-anchor="middle">FASTA</text>
+<path d="M400 716V742" fill="none" stroke="#acb8ce" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="180" y="746" width="440" height="44" rx="11" fill="none" stroke="#c98f2b" stroke-width="1.5"/>
+<text x="400" y="773" fill="#ffcd76" font-size="13.5" font-weight="550" text-anchor="middle">Confirm with an independent targeted assay (EPPO PM 7/151)</text>
+</svg>

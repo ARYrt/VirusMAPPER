@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Photograph the real window, on this operating system, during a real run.
 
-    python scripts/capture_window.py OUT_FOLDER
+    python scripts/capture_window.py OUT_FOLDER [READS1 READS2]
 
 Starts ``virusmapper gui``, opens its page in the browser window this system
 would use, runs the bundled ``demo_positive`` sample and takes pictures of the
@@ -41,7 +41,7 @@ def serve(home):
     raise SystemExit("the window's server did not start")
 
 
-def main(folder):
+def main(folder, *reads):
     os.makedirs(folder, exist_ok=True)
     channel = "msedge" if sys.platform == "win32" else "chrome"
     screen = ImageGrab.grab().size
@@ -53,7 +53,7 @@ def main(folder):
         try:
             driver = subprocess.Popen(
                 ["node", os.path.join("scripts", "capture_window.js"), address, channel,
-                 str(width), str(height)], cwd=ROOT, stdout=subprocess.PIPE, text=True)
+                 str(width), str(height), *reads], cwd=ROOT, stdout=subprocess.PIPE, text=True)
 
             def listen():
                 for line in driver.stdout:
@@ -81,4 +81,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(*sys.argv[1:]))

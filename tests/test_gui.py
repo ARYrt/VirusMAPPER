@@ -28,7 +28,7 @@ sys.path.insert(0, REPO)
 
 from virusmapper.core import constraints, pipeline, report, tools  # noqa: E402
 from virusmapper.core.tools import RunStopped  # noqa: E402
-from virusmapper.gui import jobs, library, runs, server, window  # noqa: E402
+from virusmapper.gui import desktop, jobs, library, runs, server, window  # noqa: E402
 
 DEMO = os.path.join(REPO, "testdata", "catalogue")
 READS = os.path.join(REPO, "testdata", "reads")
@@ -301,6 +301,91 @@ class StopTests(unittest.TestCase):
     def test_a_tool_that_finishes_returns_its_output(self):
         done = tools.execute([sys.executable, "-c", "print('x' * 200000)"], stop=lambda: False)
         self.assertEqual((done.returncode, len(done.stdout.strip())), (0, 200000))
+
+
+class WorkflowDiagramTests(unittest.TestCase):
+    """The diagram in About is drawn by hand, so it has to be held to the program."""
+
+    def test_it_names_the_steps_the_program_shows(self):
+        diagram = web("workflow.svg")
+        steps = re.search(r"const STEPS = \{(.*?)\};", web("app.js")).group(1)
+        for name in re.findall(r'"([^"]+)"', steps):
+            self.assertIn(">%s<" % name, diagram)
+        self.assertIn("EPPO PM 7/151", diagram)
+        self.assertNotRegex(diagram, r"https?://(?!www\.w3\.org)")
+
+
+class RevealTests(unittest.TestCase):
+    """"Open folder" has to end with the folder in front of the window."""
+
+    def test_linux_tells_the_file_manager_when_it_was_asked(self):
+        with mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/x"), \
+                mock.patch.object(desktop.subprocess, "run") as run, \
+                mock.patch.object(desktop.subprocess, "Popen") as opener:
+            run.return_value.returncode = 0
+            desktop._show_on_linux(os.path.abspath("a folder"))
+            argv = run.call_args[0][0]
+            self.assertIn("org.freedesktop.FileManager1.ShowFolders", argv)
+            self.assertIn("a%20folder", argv[-2])
+            self.assertRegex(argv[-1], r"^string:.+_TIME\d+$")
+            opener.assert_not_called()
+            run.return_value.returncode = 1
+            desktop._show_on_linux(os.path.abspath("a folder"))
+            self.assertRegex(opener.call_args[1]["env"]["DESKTOP_STARTUP_ID"], r"_TIME\d+$")
+
+    # These two open a real folder on the screen, so only on a build machine.
+
+    @unittest.skipUnless(os.environ.get("CI") and sys.platform == "win32", "opens a window")
+    def test_windows_puts_the_folder_above_another_window(self):
+        import ctypes
+        other = subprocess.Popen(
+            [sys.executable, "-c", "import tkinter as t; r=t.Tk(); r.title('vm-in-front');"
+             "r.geometry('900x700+0+0'); r.lift(); r.focus_force(); r.mainloop()"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        user32 = ctypes.WinDLL("user32")
+        user32.GetTopWindow.restype = user32.GetWindow.restype = ctypes.c_void_p
+        user32.GetWindow.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        user32.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+        folder = tempfile.mkdtemp(prefix="vm-folder-")
+
+        def order():
+            titles, handle = [], user32.GetTopWindow(None)
+            while handle:
+                text = ctypes.create_unicode_buffer(300)
+                user32.GetWindowTextW(handle, text, 300)
+                titles.append(text.value)
+                handle = user32.GetWindow(handle, 2)
+            mine = [i for i, t in enumerate(titles) if os.path.basename(folder) in t]
+            front = [i for i, t in enumerate(titles) if t == "vm-in-front"]
+            return mine, front
+
+        self.wait_for(lambda: order()[1], "the other window did not open")
+        desktop.reveal(folder)
+        self.wait_for(lambda: order()[0] and order()[0][0] < order()[1][0],
+                      "the folder stayed behind the other window")
+
+    @unittest.skipUnless(os.environ.get("CI") and sys.platform == "darwin", "opens a window")
+    def test_macos_brings_finder_forward(self):
+        def front():
+            asn = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True,
+                                 check=False).stdout.strip()
+            return subprocess.run(["lsappinfo", "info", "-only", "name", asn],
+                                  capture_output=True, text=True, check=False).stdout
+
+        subprocess.run(["open", "-a", "TextEdit"], check=True)
+        self.addCleanup(subprocess.run, ["pkill", "-x", "TextEdit"], check=False)
+        self.wait_for(lambda: "TextEdit" in front(), "the other program did not open")
+        desktop.reveal(tempfile.mkdtemp(prefix="vm-folder-"))
+        self.wait_for(lambda: "Finder" in front(), "Finder stayed behind")
+
+    def wait_for(self, condition, message, seconds=30):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if condition():
+                return
+            time.sleep(0.2)
+        self.fail(message)
 
 
 def playwright_ready():

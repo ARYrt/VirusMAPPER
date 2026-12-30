@@ -1,6 +1,6 @@
 # VirusMAPPER
 
-![The command line finding two matching references in a bundled sample, then the same run in the window on Windows, Linux and macOS](site/media/teaser.gif)
+![The command line reporting two matching references in one bundled sample and a weak, distant match in another, then the same engine in the window on Windows, Linux and macOS: a run being started, the laboratory animation, a weak result with its identity and flags, and the databases](site/media/teaser.gif)
 
 Reference-guided screening of sequencing reads for plant viruses, for a computer
 on a laboratory bench. It takes Illumina FASTQ, searches it against a reference
@@ -34,8 +34,10 @@ in the database.
 regenerated from actual runs by `scripts/make_readme_images.py`. The pictures of
 the window are photographs of it running on each system, taken by
 `scripts/capture_window.py`. None is a mock-up. In the animation at the top the
-terminal is redrawn from a run's real output, only part of the report is shown,
-and the three windows are played at different speeds so that they end together.*
+terminal is redrawn from a run's real output and only part of the report is
+shown; the three windows are played at different speeds so that they end
+together; and the larger window after them is one run on Linux, cut for length,
+with simulated reads.*
 
 ---
 
@@ -437,7 +439,9 @@ current without breaking old results — is in
 `virusmapper gui` opens a window over the same engine. It shows the same calls,
 identity and flags together, and the same notice on every view. It names the
 database before a run, keeps a history, and can add or build a database. It runs
-on this computer only and adds nothing to the installation.
+on this computer only and adds nothing to the installation. A run starts by
+dragging a small plane down its runway, for the samples the laboratory sends
+overseas to be sequenced, or with a plain button beside it.
 
 ![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](site/media/interface-running.gif)
 
