@@ -1,7 +1,7 @@
 """The project page says what the tool says, and does not get ahead of it.
 
 The page at aryrt.github.io/VirusMAPPER is public while the project has no
-release and its review is still open. So it must say so, offer nothing that
+release. So it must say so, offer nothing that
 does not exist yet, make no claim the tool does not make, and show commands
 that work.
 
@@ -56,14 +56,12 @@ class StatusTests(BuiltSite):
         body = self.page.split("<body>", 1)[1]
         first = visible_text(body)[:260]
         self.assertIn("Development version, no release yet", first)
-        self.assertIn("review by the research group's two supervisors is still open", first)
         self.assertIn("no download yet", first)
 
-    def test_it_names_the_reviewers_and_claims_no_endorsement(self):
+    def test_it_claims_no_endorsement(self):
         """The code is on the main branch; that must not read as an approval."""
 
-        self.assertIn("Pablo Gutiérrez and Mauricio Marín, still open", self.text)
-        self.assertIn("does not mean the laboratory has reviewed or endorsed it", self.text)
+        self.assertIn("No laboratory has reviewed or endorsed it", self.text)
         self.assertIn("No installer has been published and no version has been tagged",
                       self.text)
         self.assertNotIn("Nothing reaches the release branch without their approval",
@@ -77,19 +75,15 @@ class StatusTests(BuiltSite):
 
     def test_it_says_there_is_no_online_version_and_what_the_licence_is(self):
         self.assertIn("This page runs nothing and accepts no data", self.text)
-        self.assertIn("None is offered", self.text)
-        self.assertIn("laboratory's sequence data does not leave the laboratory's computers",
-                      self.text)
-        self.assertIn("no hosted version for the laboratory outside the institution", self.text)
-        self.assertIn("MIT, for the project's own code. The licence file was added",
-                      self.text)
+        self.assertIn("The program runs on your own computer and uploads nothing", self.text)
+        self.assertIn("MIT. The licence file and a notice", self.text)
         self.assertNotIn("Not yet granted", self.text)
         self.assertNotIn("redistribut", self.text)
 
     def test_it_does_not_mention_the_hosted_proposal_as_if_it_existed(self):
         self.assertNotIn("actuallysmart", self.page)
 
-    def test_search_engines_are_asked_not_to_index_it_while_in_review(self):
+    def test_search_engines_are_asked_not_to_index_it_before_a_release(self):
         self.assertIn('<meta name="robots" content="noindex">', self.page)
 
 

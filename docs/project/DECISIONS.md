@@ -963,7 +963,7 @@ catalogue only, never on a real one of that size.
 
 The top of the repository holds the README, the licence and its notice, the two start files,
 `pyproject.toml`, `CITATION.cff` and the folders. The project's documents are in `docs/project/`,
-the pictures in `docs/images/`, documents that were set aside in `docs/archive/`, and the thesis
+the pictures in `docs/images/`, and the thesis
 version's demonstration files in `tests/thesis_demo/`. `.gitattributes` marks `.github/`, `tests/`,
 `scripts/`, `benchmarks/`, `site/`, the two git settings files and `CITATION.cff` as
 `export-ignore`, so GitHub's "Download ZIP" holds ten names.

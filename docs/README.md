@@ -14,9 +14,9 @@
 
 | Folder | What it holds |
 | --- | --- |
-| [`project/`](project/) | How the project is run: the proposal to the reviewers, the roadmap, the decision records, the changelog, the data contract, the contributing guide, the release gate, the first audit and two design plans |
+| [`project/`](project/) | How the project is kept: the roadmap, the decision records, the changelog, the data contract, the contributing guide, the release gate, the first audit and two design plans |
 | [`images/`](images/) | The pictures the README and the project page show. Scripts make every one of them: the terminal pictures from real runs, the pictures of the window from captures of the real window (in `images/window/`) |
-| [`archive/`](archive/) | Two documents that were set aside. They are records. Nothing in them is asked of anyone, and nothing in them was built |
 
 The first page to read about the project itself is
-[`project/PROPOSAL.md`](project/PROPOSAL.md).
+[`project/ROADMAP.md`](project/ROADMAP.md): where the value is, where it is
+not, and what is worth adding.

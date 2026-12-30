@@ -15,8 +15,7 @@
 
 <div class="ribbon" role="status">
   <strong>Development version, no release yet.</strong>
-  This page describes version {{version}}. Its review by the research group's two
-  supervisors is still open, and there is no download yet.
+  This page describes version {{version}}. There is no download yet.
 </div>
 
 <header class="top">
@@ -47,7 +46,7 @@
       what is in the database.
     </p>
     <p class="actions">
-      <a class="button primary" href="{{repo}}/blob/dev/docs/project/PROPOSAL.md">Read the proposal</a>
+      <a class="button primary" href="{{repo}}/blob/dev/README.md">Read how to start</a>
       <a class="button" href="#install">Try it from source</a>
       <a class="button" href="{{repo}}/tree/dev">Source on GitHub</a>
     </p>
@@ -149,7 +148,7 @@
   <h2>Install</h2>
   <p class="note"><strong>There is no download yet.</strong> Portable bundles for
   Windows, Linux and macOS, each carrying everything the tool needs, are built by
-  the repository and will be published when the project is approved and released.
+  the repository and will be published when a version is released.
   Until then it installs from source in a few commands. The project's own code
   is open source under the MIT licence.</p>
 
@@ -288,26 +287,22 @@ virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results</code></pre
   <h2>Status</h2>
   <div class="status">
     <dl>
-      <dt>Review</dt>
-      <dd>By Pablo Gutiérrez and Mauricio Marín, still open. The code has been on the
-      repository's main branch since 30 December 2026 by its author's decision, which
-      does not mean the laboratory has reviewed or endorsed it.
-      <a href="{{repo}}/blob/dev/docs/project/PROPOSAL.md">The proposal</a> is the document to read.</dd>
+      <dt>Stage</dt>
+      <dd>A development version. It is one author's rework of the thesis tool, on the
+      repository's main branch since 30 December 2026. No laboratory has reviewed or
+      endorsed it.</dd>
       <dt>Release</dt>
       <dd>None. No installer has been published and no version has been tagged. The
       original thesis version is kept unchanged on the branch
       <a href="{{repo}}/tree/thesis-v1.0">thesis-v1.0</a>.</dd>
       <dt>Licence</dt>
-      <dd>MIT, for the project's own code. The licence file was added on 30 December
-      2026, on the author's decision. Nothing taken from the PVDP pipeline is
-      included.</dd>
+      <dd>MIT. The licence file and a notice of where each part of the code comes
+      from are in the repository.</dd>
       <dt>Validation</dt>
       <dd>None in the laboratory. Everything verified so far is simulated data or arithmetic.</dd>
       <dt>Online version</dt>
-      <dd>None is offered. This page runs nothing and accepts no data. The
-      laboratory's sequence data does not leave the laboratory's computers: the
-      tool is installed and run where the data is, and there is no hosted
-      version for the laboratory outside the institution.</dd>
+      <dd>None. This page runs nothing and accepts no data. The program runs on
+      your own computer and uploads nothing.</dd>
     </dl>
   </div>
   <p class="links">

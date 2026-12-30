@@ -9,19 +9,17 @@ follows is checked by the build rather than left to memory.
 Work happens on `dev`; `qa` is where the bundles are built and tried; `master`
 is the release branch, and a promotion to it is a workflow that asks for a
 human approval ([`docs/project/release-gate.md`](release-gate.md)). `master` has
-held this rework since 30 December 2026, by its author's decision. One thing
-stays out of the repository until the group's two supervisors answer: anything
-taken from PVDP.
+held this rework since 30 December 2026.
 
 **The code is open source under the MIT licence** (the `LICENSE` file). A
 contribution is offered under the same licence. The `NOTICE` file says where
 each part of the code comes from: keep it true when you add something that is
 not your own work, and add nothing whose licence does not allow it.
 
-**The laboratory's sequence data does not leave the laboratory's computers.**
-The installed tool uploads nothing, contacts nothing during a run and needs no
-service to work, and no change that would alter that is accepted, whatever it
-would add.
+**The tool uploads nothing.** A person's sequence data stays on the computer
+where the tool runs. The installed tool contacts nothing during a run and needs
+no service to work, and no change that would alter that is accepted, whatever
+it would add.
 
 ## Where things are
 
@@ -31,8 +29,11 @@ appears there.
 
 - A guide for somebody who uses the program goes in `docs/`.
 - A document about the project (a plan, a record, a rule) goes in
-  `docs/project/`. A document that is set aside goes in `docs/archive/`, with a
-  note at its top that says so.
+  `docs/project/`.
+- Notes about how the project is run are not kept in the repository: who is
+  reviewing what, what is still to be decided and by whom, and proposals that
+  have not been accepted. The pages here say what the tool does and how to
+  change it. `tests/test_public_pages.py` holds them to that.
 - A picture goes in `docs/images/`, and a script makes it.
 - A file that only a test reads goes under `tests/`.
 
@@ -165,7 +166,7 @@ change with the reason written down.
 ## Changing what the tool may claim
 
 If a validation study is ever run — characterised material, an independent
-assay, the design agreed with the supervisors — then measured figures belong in
+assay, a design agreed beforehand — then measured figures belong in
 the tool, with the study cited beside each one. That is a change to
 `virusmapper/core/constraints.py`, to its tests, to ADR-018, and to every
 document that currently says nothing has been measured. It is made deliberately,
