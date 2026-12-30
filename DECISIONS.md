@@ -103,10 +103,9 @@ the unverified claim the project brief forbids; presenting it as confidence, wit
 and the paper cited, is accurate and still useful.
 
 *What remains open.* Two scaling details in `D` — whether `CS` is on a 0–1 or 0–100 scale, and
-whether `N` is dataset reads or per-reference hits — which as printed are mutually inconsistent with
-the paper's own statement that `D` tends to zero for uniform data. Until `outputTables.py` settles
-them the computed value is flagged as unverified scaling, so no output claims to reproduce the
-paper's numbers when it may not.
+whether `N` is dataset reads or per-reference hits — which the paper leaves open. Until
+`outputTables.py` settles them the computed value is flagged as unverified scaling, so no output
+claims to reproduce the paper's numbers when it may not.
 
 *What would change it.* `outputTables.py`, which would clear the flag. Nothing would make the field
 be called probability.
@@ -158,7 +157,7 @@ sign-off, and nothing reaches the release branch without the principal author's 
 VirusMAPPER nor PVDP carries a `LICENSE` file today; VirusMAPPER declares MIT only as a string in a
 Python module, which grants nothing. PVDP's published scripts are distributed through Google Drive,
 and neither of its GitHub repositories contains source code, so the implementation has not been
-read. Questions are recorded in `PVDP_REVIEW_QUESTIONS.md`.
+read. The questions for its author are kept outside this repository.
 
 *What would change it.* The principal author's answer, relayed by the project owner.
 
@@ -329,28 +328,27 @@ which is one click and would leave the maintainer's own mistaken push as open as
 
 ---
 
-## ADR-016 — PVDP's unapplied thresholds are applied, and that is called an improvement
+## ADR-016 — Floors for reads per million, read count and evenness are this tool's own choice
 **2026-12-30. Accepted.** Refines ADR-005 and ADR-006.
 
-*Why.* Reading `selectionOfPositives.py` settled every open point in the statistics — the cumulative
-sum is on a 0–100 scale, `N` is the hit count for the virus being scored, the residual carries an
-offset the paper omits, and the logistic coefficients are `−4.43302 + 14.64103·E − 0.08278·D`. Both
+*Why.* Reading PVDP's own script settled every open point in the statistics — the cumulative sum is
+on a 0–100 scale, `N` is the hit count for the virus being scored, the residual is taken from a
+one-based index, and the logistic coefficients are `−4.43302 + 14.64103·E − 0.08278·D`. Both
 readings VirusMAPPER had already chosen from the paper turned out to be the ones the script uses, so
 `confidence_scaling_unverified` is retired. The group's own output table heads that column
 `Certainty`, which independently confirms the naming in ADR-006.
 
-It also showed that **`-RPM`, `-counts` and `-eveness` are parsed by PVDP and never applied**, and
-that `counts` is overwritten before use. PVDP's only effective gates are probability and mean
-identity. VirusMAPPER applies all of them, at PVDP's documented defaults (RPM 0.1, evenness 0.5)
-except the read floor, which is 10 rather than 1 because one collapsed read is not evidence and the
-audit found single reads being reported as detections.
+VirusMAPPER applies floors for reads per million, read count and evenness beside the score and the
+mean identity. They are set at PVDP's documented defaults (RPM 0.1, evenness 0.5) except the read
+floor, which is 10 rather than 1 because one collapsed read is not evidence and the audit found
+single reads being reported as detections.
 
 The consequence for how this is described: a VirusMAPPER result **does not reproduce** a PVDP
-result, it is a stricter version of one. That is stated in `DATA_CONTRACT.md` §4.2.1 and in the
-questions to the principal author, so that nobody reads the two as interchangeable.
+result, and the two tools can call the same sample differently. That is stated in `DATA_CONTRACT.md`
+§4.2.1, so that nobody reads the two as interchangeable.
 
 *What would change it.* The principal author preferring a different description, or preferring that
-the unapplied thresholds stay unapplied for comparability.
+the floors are left out for comparability.
 
 ---
 
@@ -594,13 +592,13 @@ first, the last of which is a workstation in the room.
 **3. The project's own code is intended to be open source under the MIT licence.** This is what the
 thesis version's source has declared since 2020 (`__license__ = "MIT"`), so it is a statement of an
 existing intention and not a new one. **No `LICENSE` file is added yet**, for one reason: the name
-on its copyright line. The thesis source gives `__author__ = "Ary Rivillas"` and
-`__copyright__ = "Copyright 2020, Biotecnologia Microbiana Research Group, Universidad Nacional de
-Colombia - Sede Medellín"`; PVDP's `LICENSE.txt`, in the group's own copies, names the Universidad
-Nacional de Colombia sede Medellín and the Universidad CES. Whether the copyright in the thesis
-code sits with the author, the university, or both is a question the author cannot settle alone,
-and a wrong name on a licence is worse than a short wait. It is put to the supervisors in
-`PROPOSAL.md` and `PVDP_REVIEW_QUESTIONS.md`. Until the file lands no licence is formally granted.
+on its copyright line. The thesis source gives `__author__ = "Ary Rivillas"` and `__copyright__ =
+"Copyright 2020, Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede
+Medellín"`; PVDP's `LICENSE.txt`, in the group's own copies, names the Universidad Nacional de
+Colombia sede Medellín and the Universidad CES. Whether the copyright in the thesis code sits with
+the author, the university, or both is a question the author cannot settle alone, and a wrong name
+on a licence is worse than a short wait. It is put to the supervisors in `PROPOSAL.md`. Until the
+file lands no licence is formally granted.
 
 Unchanged: nothing taken from PVDP is included, and none will be without its authors' approval
 (ADR-009). The statistics reimplemented from the published paper are this project's own code, and
@@ -614,21 +612,21 @@ answers in `LAB_CLOUD.md` section 8. Rule 1 is not expected to change.
 **Amended 30 December 2026, later the same day. Directed by the thesis author.** Two parts of
 this record changed on the author's word. Rule 1 did not.
 
-*The licence file is added now.* The author decided not to wait for the answer on the copyright line:
-the code is to be open source at once, and if the supervisors ask for a different line the author
-will talk to them and the file will be corrected. `LICENSE` is the MIT text with two copyright lines.
-The first is the one the thesis source has declared since 2020, kept word for word: "Biotecnologia
-Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín". The second is "Ary
-Rivillas", 2026, for this version. Whether the first line should read differently is still asked
-in `PROPOSAL.md` and `PVDP_REVIEW_QUESTIONS.md`; what changed is that the file no longer waits
-for the answer. `NOTICE` says where each part of the code comes from, repeats the copyright
-notice of the group's copies of PVDP, whose scripts were read only to settle numeric constants,
-and says that the licence covers this source code and not the published article. `CITATION.cff`
-gives the citation and names the article and the pipeline's repository as references. The words
-"not yet granted", the caution picture and the test that failed when a `LICENSE` file appeared
-are removed. *The risk taken, stated plainly:* a copyright line names a holder, and the holder
-named first has not confirmed it. The line repeats the thesis source's own declaration and claims
-nothing new for it, which is why publishing it was judged acceptable.
+*The licence file is added now.* The author decided not to wait for the answer on the copyright
+line: the code is to be open source at once, and if the supervisors ask for a different line the
+author will talk to them and the file will be corrected. `LICENSE` is the MIT text with two
+copyright lines. The first is the one the thesis source has declared since 2020, kept word for word:
+"Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín". The
+second is "Ary Rivillas", 2026, for this version. Whether the first line should read differently is
+still asked in `PROPOSAL.md`; what changed is that the file no longer waits for the answer. `NOTICE`
+says where each part of the code comes from, repeats the copyright notice of the group's copies of
+PVDP, whose scripts were read only to settle numeric constants, and says that the licence covers
+this source code and not the published article. `CITATION.cff` gives the citation and names the
+article and the pipeline's repository as references. The words "not yet granted", the caution
+picture and the test that failed when a `LICENSE` file appeared are removed. *The risk taken, stated
+plainly:* a copyright line names a holder, and the holder named first has not confirmed it. The line
+repeats the thesis source's own declaration and claims nothing new for it, which is why publishing
+it was judged acceptable.
 
 *Laboratory-owned computing is set aside.* It is no longer part of what is asked of the
 supervisors. The tool is looked at, and used, on a local computer, and a proposal that nobody is

@@ -258,8 +258,8 @@ class ReadmeTests(DocTestCase):
             "No release has been published",
             "it does not mean the laboratory has reviewed or endorsed this version",
             "By Pablo Gutiérrez and Mauricio Marín, still open",
-            "One thing waits for their answer and is in the repository in no form: anything "
-            "taken from the PVDP pipeline",
+            "One thing waits for their answer and is in the repository in no form: any "
+            "source file or database of the PVDP pipeline",
             "No installer has been published for download and no version has been tagged",
             "thesis-v1.0",
         ):
@@ -304,7 +304,7 @@ class ReadmeTests(DocTestCase):
         status = self.flat.split("| **Licence** |", 1)[1].split("| **Validation** |", 1)[0]
         for needle in ("**MIT.**", "[`LICENSE`](LICENSE)", "on the author's decision",
                        "copyright lines", "asked of the group's supervisors",
-                       "the file will be corrected", "Nothing taken from PVDP is included",
+                       "the file will be corrected", "No PVDP source file or database is included",
                        "[`NOTICE`](NOTICE)"):
             self.assertMentions(status, needle, "the README licence status")
 
@@ -314,7 +314,8 @@ class ReadmeTests(DocTestCase):
         section = self.text.split("## Licence and provenance", 1)[1].split("\n## ", 1)[0]
         flat = " ".join(section.split())
         for needle in ("The project's own code", "Reimplemented from the published PVDP paper",
-                       "Taken from the PVDP pipeline", "**Nothing.**", "core/evidence.py",
+                       "Taken from the PVDP pipeline", "**Numeric constants only.**",
+                       "core/evidence.py",
                        "is open source under the MIT licence", "two copyright lines",
                        "the file will be corrected", "[`NOTICE`](NOTICE)"):
             self.assertMentions(flat, needle, "the README's Licence and provenance section")
@@ -472,7 +473,7 @@ class DecisionRecordTests(DocTestCase):
         for name in ("LAB_CLOUD.md", "HOSTED_SERVICE.md"):
             self.assertFalse(os.path.exists(os.path.join(REPO, name)),
                              "%s is back at the top level" % name)
-        for name in ("README.md", "PROPOSAL.md", "PVDP_REVIEW_QUESTIONS.md", "ROADMAP.md",
+        for name in ("README.md", "PROPOSAL.md", "ROADMAP.md",
                      "CONTRIBUTING.md", "site/index.html", "docs/walkthrough-windows.md",
                      "docs/walkthrough-linux.md", "docs/walkthrough-macos.md"):
             text = read(os.path.join(REPO, name))

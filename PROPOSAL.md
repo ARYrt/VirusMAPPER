@@ -8,14 +8,14 @@
 **Where this stands.** Since 30 December 2026 the rework described here is on
 `master`, the repository's main branch, as development version `2.0.0.dev0`. It
 was put there on its author's own decision, as the part of the work that is the
-author's own code. **That step does not mean you have reviewed or endorsed it**, and the
-README and the project page say so in those words. Nothing has been released:
-no installer has been published and no version has been tagged. The thesis
-version is kept unchanged on the branch `thesis-v1.0`. One thing is in the
-repository in no form and will not be without your answer: anything taken from
-PVDP. A licence file was added on 30 December 2026, also on the author's
-decision; what it states, and the one question about it, are item 2 of "What
-is being asked".
+author's own code. **That step does not mean you have reviewed or endorsed it**,
+and the README and the project page say so in those words. Nothing has been
+released: no installer has been published and no version has been tagged. The
+thesis version is kept unchanged on the branch `thesis-v1.0`. One thing is in
+the repository in no form and will not be without your answer: any source file
+or database of PVDP. A licence file was added on 30 December 2026, also on the
+author's decision; what it states, and the one question about it, are item 2 of
+"What is being asked".
 
 ---
 
@@ -221,17 +221,16 @@ correct behaviour.
 
 ## What is deliberately not here
 
-**No PVDP code.** The detection statistics are reimplemented from the
-published paper with the paper cited in the source. Nothing was copied. The
-pipeline's scripts have since been read, in the group's own Drive copies, only
-to settle the constants the paper prints ambiguously; reading them changed
-nothing that had been implemented. VirusMAPPER's own code is open source under
-the MIT licence, as its source has declared since 2020. The `LICENSE` file was
-added on 30 December 2026, on its author's decision, and the `NOTICE` file
-beside it says which parts are the project's own, which are reimplemented from
-your paper, and that nothing is taken from the pipeline. The one question
-about the licence file is in "What is being asked" below. The questions about
-PVDP are in [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
+**No PVDP code.** The detection statistics are reimplemented from the published
+paper with the paper cited in the source. The code is not the pipeline's. Its
+numeric constants, the three coefficients of the score and the template length,
+are the ones in the group's own scripts, and `NOTICE` credits them to PVDP.
+VirusMAPPER's own code is open source under the MIT licence, as its source has
+declared since 2020. The `LICENSE` file was added on 30 December 2026, on its
+author's decision, and the `NOTICE` file beside it says which parts are the
+project's own, which are reimplemented from your paper, and what comes from the
+pipeline's scripts. The one question about the licence file is in "What is being
+asked" below.
 
 **Nothing online.** The tool is installed and run on the laboratory's own
 computers, and the laboratory's sequence data does not leave the laboratory's
@@ -280,8 +279,8 @@ identity and the flags on the same row. The third test sample is why: reads
 simulated at 85% identity to PVY cover the PVY genome perfectly evenly, the
 score is 100, and the virus is not PVY. The two details of the formula that are
 ambiguous as printed — the scale of the cumulative-sum vector, and whether N is
-the dataset's reads or the hits for that reference — have been settled against
-`selectionOfPositives.py`.
+the dataset's reads or the hits for that reference — were confirmed against the
+group's own script.
 
 ## What is being asked
 
@@ -304,27 +303,23 @@ the dataset's reads or the hits for that reference — have been settled against
    "Copyright (c) 2020 Universidad Nacional de Colombia sede Medellín" and
    "Universidad CES".
 
-   **Does the copyright in the thesis code sit with Ary, with the university,
-   or with both, and should the copyright line read differently?** If it
-   should, the file will be corrected. Nothing taken from PVDP is included,
-   and none will be without your approval; those questions are separate and
-   are in [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) §1.
+   **Does the copyright in the thesis code sit with Ary, with the university, or
+   with both, and should the copyright line read differently?** If it should,
+   the file will be corrected. No PVDP source file or database is included, and
+   none will be without your approval.
 3. **Settle the phytosanitary question** — which instrument the README's "health
    risk" sentence meant, the ICA regulated-pest list or the seed certification
    tolerances your paper cites. The dispersion scaling is no longer a question:
-   it has been settled against `selectionOfPositives.py`, and both readings this
-   implementation had already chosen from the paper turned out to be the ones
-   your script uses. Details, including one erratum in the published paper and
-   one observation about three thresholds PVDP parses but never applies, are in
-   [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) §3.
-4. **Say whether there should be a release.** The code is already on `master`
-   as a development version, on its author's decision; see the note at the top.
+   it was confirmed against your script, which agrees with what was implemented
+   from the paper.
+4. **Say whether there should be a release.** The code is already on `master` as
+   a development version, on its author's decision; see the note at the top.
    What has not happened is a release: a tagged version with installers for the
    three systems. The model for getting there is `dev` for development, a `qa`
-   branch where the installers are built and tested on
-   all three systems, and `master` as the release branch, with branch rules and
-   a required reviewer on the promotion workflow so that it does not rely on
-   anyone remembering ([`docs/release-gate.md`](docs/release-gate.md)).
+   branch where the installers are built and tested on all three systems, and
+   `master` as the release branch, with branch rules and a required reviewer on
+   the promotion workflow so that it does not rely on anyone remembering
+   ([`docs/release-gate.md`](docs/release-gate.md)).
 
 5. **Read the value-and-roadmap annex**, [`ROADMAP.md`](ROADMAP.md). It sets out
    the honest case for the tool — where it brings value, and where it is
