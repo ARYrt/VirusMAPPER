@@ -66,16 +66,29 @@ jobs:
       - name: Lint
         run: python -m ruff check virusmapper tests packaging scripts
 
-      # No network: the tests use the data in the repository. On Linux they
-      # run under a virtual display so the optional window is exercised too;
-      # elsewhere the window tests run if a display exists and skip if not.
-      - name: Unit and integration tests (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a python -m pytest -q
+      # The window is a page, so its test drives it in a real browser. The
+      # version is pinned because the browser it downloads belongs to it.
+      - name: Install a browser for the window test
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
 
+      # No network: the tests use the data in the repository.
       - name: Unit and integration tests
-        if: runner.os != 'Linux'
+        env:
+          VIRUSMAPPER_PAGE_TEST: "1"
+          VIRUSMAPPER_PAGE_SHOTS: ${{ runner.temp }}/window
         run: python -m pytest -q
+
+      - name: Keep the pictures of the window
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-${{ matrix.os }}-${{ matrix.python }}
+          path: ${{ runner.temp }}/window
+          if-no-files-found: ignore
+          retention-days: 14
 
       # The same commands the walkthroughs tell a new user to type, run on
       # every supported system, so a walkthrough cannot drift from the tool.

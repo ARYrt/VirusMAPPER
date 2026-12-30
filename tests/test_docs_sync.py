@@ -284,10 +284,18 @@ class ReadmeImageTests(DocTestCase):
             self.assertNotIn("](images/%s" % name, self.readme)
             self.assertNotIn("](/images/%s" % name, self.readme)
 
-    def test_every_picture_is_one_the_script_generates(self):
+    def test_every_picture_comes_from_a_script(self):
+        # Terminal pictures are text and are read below. Pictures of the window
+        # are photographs of a run: scripts/capture_window.py takes them on each
+        # system and scripts/make_window_images.py cuts them to size.
         for image in self.images:
-            self.assertTrue(image.startswith("images/") and image.endswith(".svg"), image)
-            self.assertIn("<svg", read(os.path.join(REPO, image))[:300], image)
+            self.assertTrue(image.startswith("images/"), image)
+            if image.startswith("images/window/"):
+                self.assertTrue(image.endswith((".png", ".gif")), image)
+                self.assertLess(os.path.getsize(os.path.join(REPO, image)), 5_000_000, image)
+            else:
+                self.assertTrue(image.endswith(".svg"), image)
+                self.assertIn("<svg", read(os.path.join(REPO, image))[:300], image)
 
     def test_the_run_capture_shows_the_current_report(self):
         text = "\n".join(self.lines("terminal-run-positive.svg"))

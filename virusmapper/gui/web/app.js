@@ -1,0 +1,537 @@
+"use strict";
+/* The window's page. Text from files (virus names, paths, errors) only ever
+   reaches the document through textContent, never as markup. */
+
+const params = new URLSearchParams(location.hash.slice(1));
+const token = params.get("t") || sessionStorage.getItem("vm-token") || "";
+if (token) sessionStorage.setItem("vm-token", token);
+history.replaceState(null, "", location.pathname);
+
+const app = {
+  state: null, view: "new", job: null, result: null, chosen: null, loader: null, timer: null,
+  form: { paired: true, r1: null, r2: null, database: null, thresholds: {}, accepted: false, threads: "", host: null, open: false },
+};
+const $ = (id) => document.getElementById(id);
+
+async function call(name, body) {
+  const reply = await fetch("/api/" + name, {
+    method: "POST", headers: { "X-VirusMAPPER-Token": token }, body: JSON.stringify(body || {}),
+  });
+  const value = await reply.json();
+  if (!reply.ok) throw new Error(value.error || "the program did not answer");
+  return value;
+}
+
+/* ---------- small helpers ---------- */
+
+function el(tag, attributes, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (key === "class") node.className = value;
+    else if (key in node && typeof value !== "string") node[key] = value;
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat(4)) if (child !== null && child !== undefined && child !== false) node.append(child);
+  return node;
+}
+const SVG = "http://www.w3.org/2000/svg";
+function draw(tag, attributes, ...children) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [key, value] of Object.entries(attributes || {})) node.setAttribute(key, value);
+  node.append(...children);
+  return node;
+}
+const ICONS = {
+  new: "M12 5v14M5 12h14", run: "M7 4.5 19 12 7 19.5z", history: "M12 7v5l3.5 2M12 3.5a8.5 8.5 0 1 1-7.6 4.7M4 4v4.5h4.5",
+  database: "M5 6.5c0-4 14-4 14 0v11c0 4-14 4-14 0zM5 6.5c0 4 14 4 14 0M5 12c0 4 14 4 14 0", about: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 11v5M12 7.6v.1",
+  result: "M4 19h16M6.5 15.5V11M12 15.5V5M17.5 15.5V8.5", theme: "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z",
+  folder: "M3.5 7c0-1 .7-1.7 1.7-1.7h4L11.300 7.500h7.500c1 0 1.700.7 1.700 1.700v8c0 1-.7 1.700-1.700 1.700H5.200c-1 0-1.700-.7-1.700-1.700z", file: "M7 3.500h7l4 4v13H7zM14 3.500v4h4",
+  up: "M12 19V5M6 11l6-6 6 6", detected: "M5 12.500h3l2.500-7 3.500 13 2.500-6H20", weak: "M4 13c3 0 3-3 5.300-3s2.700 5 5.400 5S17 12 20 12", below_threshold: "M5 12h14",
+};
+function icon(name, size) {
+  return draw("svg", { width: size || 18, height: size || 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+    "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, draw("path", { d: ICONS[name] }));
+}
+const count = (value) => Number(value).toLocaleString("en-US");
+const plural = (value, one, many) => count(value) + " " + (value === 1 ? one : many || one + "s");
+function bytes(value) {
+  const units = ["B", "KB", "MB", "GB"]; let index = 0;
+  while (value >= 1000 && index < 3) { value /= 1000; index += 1; }
+  return (index && value < 100 ? value.toFixed(1) : Math.round(value)) + " " + units[index];
+}
+function duration(seconds) {
+  if (seconds < 60) return seconds.toFixed(1) + " s";
+  return Math.floor(seconds / 60) + " min " + String(Math.floor(seconds % 60)).padStart(2, "0") + " s";
+}
+const when = (iso) => iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+const baseName = (path) => path.split(/[\\/]/).pop();
+let toastTimer;
+function toast(text) {
+  $("toast").replaceChildren(el("div", {}, text));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").replaceChildren(), 6000);
+}
+const attempt = (action) => async (...rest) => { try { return await action(...rest); } catch (error) { toast(error.message); } };
+
+/* ---------- wording: a signal, never an infection ---------- */
+
+const CALLS = { detected: "Signal detected", weak: "Weak signal", below_threshold: "Below threshold" };
+const FLAG_NAMES = {
+  ref_below_species_demarcation: "Below species level", ref_low_breadth: "Low breadth", ref_low_depth: "Low depth",
+  ref_single_read: "Single read", ref_tie_position: "Tied positions", ref_uneven_coverage: "Uneven coverage",
+  ref_terminal_reads_clipped: "Clipped at ends", ref_circular_wrap: "Wraps origin", host_filter_skipped: "Host reads not removed", host_reads_subtracted: "Host reads removed",
+  threshold_overridden: "Threshold changed", dedup_strand_collapsed: "Duplicate reads merged", input_ambiguous_bases: "Ambiguous bases",
+  input_quality_low: "Low-quality reads", input_mate_mismatch: "Mates differ",
+};
+const flagName = (name) => FLAG_NAMES[name] || name.replace(/_/g, " ");
+const CONFIDENCE = "How much the spread of reads along this reference resembles a true positive, from a curve fitted on 12 datasets. It is not a probability of infection, and it does not know which species this is.";
+const divergent = (record) => Boolean(record.identity.below_species_demarcation);
+
+/* Below the species demarcation the reads are evidence of something in the
+   genus, so the species name must not be the title. */
+function title(record) {
+  const taxonomy = record.taxonomy;
+  if (!divergent(record)) return taxonomy.name;
+  return taxonomy.genus ? "Something in the genus " + taxonomy.genus.trim() : "Something related to this reference";
+}
+const subtitle = (record) => divergent(record)
+  ? "closest reference: " + record.taxonomy.name + ", " + record.reference : record.reference;
+const identity = (record) => record.identity.mean_percent === null ? "unknown" : record.identity.mean_percent.toFixed(1) + "%";
+function callBadge(record) {
+  return el("span", { class: "call " + record.call }, icon(record.call, 15), CALLS[record.call] || record.call);
+}
+function flagTags(names, empty) {
+  if (!names.length) return el("span", { class: "quiet small" }, empty || "None");
+  return el("div", { class: "flags" }, [...names].sort((a, b) => severity(b) - severity(a)).map((name) => {
+    const known = app.state.flags[name];
+    return el("span", { class: "tag" + (known && known.severity !== "info" ? " warn" : ""), title: known ? known.description : "" }, flagName(name));
+  }));
+}
+const severity = (name) => (name === "ref_below_species_demarcation" ? 2 : (app.state.flags[name] || {}).severity === "warn" ? 1 : 0);
+function headline(records) {
+  if (!records.length) return "No read aligned to any reference in this database.";
+  const detected = records.filter((r) => r.call === "detected").length;
+  const weak = records.filter((r) => r.call === "weak").length;
+  if (detected) return "We detected something matching " + plural(detected, "reference") + (weak ? ", and " + plural(weak, "weaker signal") + "." : ".");
+  if (weak) return "We found " + plural(weak, "weak signal") + ", and nothing that passed every threshold.";
+  return "Some reads aligned, but nothing passed the reporting thresholds.";
+}
+
+/* ---------- frame ---------- */
+
+const VIEWS = { new: ["New analysis", "new"], running: ["Running", "run"], result: ["Result", "result"], history: ["History", "history"], databases: ["Databases", "database"], about: ["About", "about"] };
+const busy = () => app.job && app.job.state === "running";
+function navigation() {
+  const shown = Object.keys(VIEWS).filter((name) => (name !== "running" || busy()) && (name !== "result" || app.result));
+  $("nav").replaceChildren(...shown.map((name) => el("button", {
+    class: "nav-item", "aria-current": app.view === name ? "page" : null, onclick: () => show(name),
+  }, icon(VIEWS[name][1]), VIEWS[name][0], name === "running" ? el("span", { class: "live" }) : null)));
+}
+function show(name) {
+  if (app.loader && name !== "running") { app.loader.destroy(); app.loader = null; }
+  app.view = name;
+  navigation();
+  ({ new: viewNew, running: viewRunning, result: viewResult, history: viewHistory, databases: viewDatabases, about: viewAbout })[name]();
+  $("content").scrollTop = 0;
+}
+function frame(heading, sub, actions, ...body) {
+  $("toolbar").replaceChildren(el("div", { class: "grow" }, el("h1", {}, heading), sub ? el("div", { class: "sub" }, sub) : null), ...(actions || []));
+  $("content").replaceChildren(...body);
+}
+
+/* ---------- sheets and file picking ---------- */
+
+function sheet(heading, build) {
+  return new Promise((resolve) => {
+    const before = document.activeElement;
+    const close = (value) => { document.removeEventListener("keydown", onKey); $("sheet-root").replaceChildren(); if (before) before.focus(); resolve(value); };
+    const onKey = (event) => { if (event.key === "Escape") close(null); };
+    document.addEventListener("keydown", onKey);
+    const inside = el("div", { class: "inside" }); const footer = el("footer");
+    const panel = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": heading }, el("header", {}, el("h2", {}, heading)), inside, footer);
+    $("sheet-root").replaceChildren(el("div", { class: "scrim" }, panel));
+    build(inside, footer, close);
+    const first = panel.querySelector("input,button"); if (first) first.focus();
+  });
+}
+async function pick(kind, heading) {
+  if (app.state.native_dialogs) {
+    const reply = await call("pick", { kind, title: heading });
+    if (reply.native) return reply.paths.length ? reply.paths : null;
+  }
+  return browse(kind, heading);
+}
+function browse(kind, heading) {
+  const folderKind = kind === "folder"; const many = kind === "sequences";
+  return sheet(heading, (inside, footer, close) => {
+    const where = el("input", { type: "text", "aria-label": "Folder" });
+    const places = el("div", { class: "places" }); const list = el("div", { class: "picker" });
+    const chosen = new Set(); let here = null;
+    const accept = el("button", { class: "button primary", disabled: true, onclick: () => done() }, folderKind ? "Use this folder" : "Choose");
+    const done = () => { const paths = folderKind || (!chosen.size && here.is_database) ? [here.path] : [...chosen]; localStorage.setItem("vm-folder", here.path); close(paths); };
+    const refresh = () => { accept.disabled = !(folderKind || chosen.size || (kind === "database" && here.is_database));
+      for (const button of list.children) button.setAttribute("aria-pressed", String(chosen.has(button.dataset.path))); };
+    const go = attempt(async (path) => {
+      here = await call("browse", { kind, path }); chosen.clear(); where.value = here.path;
+      places.replaceChildren(...here.places.map((p) => el("button", { class: "button", onclick: () => go(p.path) }, p.name)));
+      list.replaceChildren(...[here.parent && el("button", { onclick: () => go(here.parent) }, icon("up"), "Parent folder", el("span"))].filter(Boolean), ...here.entries.map((entry) => el("button", {
+        "data-path": entry.path,
+        ondblclick: () => { if (!entry.folder) done(); },
+        onclick: () => { if (entry.folder) return go(entry.path);
+          if (!many) chosen.clear(); if (!chosen.delete(entry.path)) chosen.add(entry.path); refresh(); },
+      }, icon(entry.folder ? "folder" : "file"), el("span", {}, entry.name), el("span", {}, entry.folder ? "" : bytes(entry.bytes)))));
+      if (!here.entries.length) list.append(el("p", { class: "quiet", style: "padding:12px" }, folderKind ? "No folders here." : "No matching files here."));
+      refresh();
+    });
+    where.addEventListener("keydown", (event) => { if (event.key === "Enter") go(where.value); });
+    inside.append(places, where, list);
+    if (kind === "database") inside.append(el("p", { class: "quiet small" }, "Open a folder that holds catalogue.json, or pick a BLAST index (.nin, .nal) or a thesis table (.tsv)."));
+    if (kind === "host") inside.append(el("p", { class: "quiet small" }, "Pick the .nin or .nal file of a BLAST database of your host plant."));
+    footer.append(el("button", { class: "button", onclick: () => close(null) }, "Cancel"), accept);
+    go(localStorage.getItem("vm-folder") || "~");
+  });
+}
+
+/* ---------- new analysis ---------- */
+
+const THRESHOLDS = {
+  min_breadth: ["Breadth of coverage", 0.05], weak_breadth: ["Breadth for a weak signal", 0.05], min_depth_median: ["Median depth", 1],
+  min_reads: ["Reads", 1], min_identity: ["Mean identity, %", 0.5], species_demarcation: ["Species demarcation, %", 0.5],
+  min_confidence: ["Read-distribution score", 1], min_rpm: ["Reads per million", 0.1], min_evenness: ["Evenness", 0.05],
+  max_evalue: ["Highest E-value", "any"], min_base_phred: ["Base quality, Phred", 1],
+};
+const chooseReads = attempt(async (which) => {
+  const paths = await pick("reads", which === "r1" ? "Choose Reads 1" : "Choose Reads 2");
+  if (!paths) return;
+  const found = await call("inspect", { path: paths[0] });
+  app.form[which] = found;
+  // Only fills an empty place: a file the person chose is never replaced.
+  if (app.form.paired && found.mate) {
+    const other = which === "r1" ? "r2" : "r1";
+    if (!app.form[other]) {
+      app.form[other] = await call("inspect", { path: found.mate.path });
+      if (found.mate.is_first !== (other === "r1")) [app.form.r1, app.form.r2] = [app.form.r2, app.form.r1];
+      toast("Found the matching pair beside it: " + baseName(found.mate.path));
+    }
+  }
+  viewNew();
+});
+const useSample = attempt(async (sample) => {
+  app.form.paired = true;
+  [app.form.r1, app.form.r2] = await Promise.all([call("inspect", { path: sample.r1 }), call("inspect", { path: sample.r2 })]);
+  const demo = app.state.databases.find((entry) => entry.kind === "demo");
+  if (demo) app.form.database = demo.path;
+  viewNew();
+});
+function readsRow(which, label) {
+  const file = app.form[which];
+  return el("div", { class: "row" }, el("span", { class: "label" }, label),
+    el("div", { class: "grow" }, file
+      ? [el("div", { class: "ellipsis", title: file.path }, file.name), el("div", { class: "quiet small" }, bytes(file.bytes) + ", first read " + file.read_length + " bases")]
+      : el("span", { class: "quiet" }, "No file chosen")),
+    file ? el("button", { class: "link", onclick: () => { app.form[which] = null; viewNew(); } }, "Clear") : null,
+    el("button", { class: "button", id: "choose-" + which, onclick: () => chooseReads(which) }, "Choose…"));
+}
+function databaseCard(entry, selectable, extra) {
+  const chosen = selectable && app.form.database === entry.path; const broken = entry.kind === "broken";
+  return el(selectable ? "label" : "div", { class: "card database" + (chosen ? " chosen" : "") },
+    selectable ? el("input", { type: "radio", name: "database", checked: chosen, disabled: broken, onchange: () => { app.form.database = entry.path; viewNew(); } }) : null,
+    el("div", { class: "body" }, el("h3", {}, entry.name),
+      broken ? el("p", { class: "problem small" }, "Cannot be read: " + entry.note) : [
+        el("p", { class: "facts num" }, plural(entry.records, "sequence") + ", " + count(entry.bases) + " bases" + (entry.genera ? ", " + plural(entry.genera, "genus", "genera") : "")),
+        entry.description ? el("p", { class: "small" }, entry.description) : null, entry.kind === "custom" && entry.description ? null : el("p", { class: "quiet small" }, entry.note)], extra));
+}
+function missing() {
+  const form = app.form;
+  if (!app.state.tools.blastn.available) return "BLAST+ was not found";
+  if (busy()) return "Another job is running";
+  if (!form.r1) return "Choose a reads file";
+  if (form.paired && !form.r2) return "Choose Reads 2, or switch to single reads";
+  if (!form.database) return "Choose a database";
+  if (Object.keys(form.thresholds).length && !form.accepted) return "Confirm the changed thresholds";
+  return null;
+}
+function viewNew() {
+  const form = app.form; const gap = missing(); const scroll = $("content").scrollTop;
+  const start = el("button", { class: "button primary large", id: "start", disabled: Boolean(gap), onclick: startRun }, "Start analysis");
+  const samples = app.state.samples;
+  const changed = Object.keys(form.thresholds).length;
+  const details = el("details", { class: "card", open: form.open, ontoggle: (event) => { form.open = event.target.open; } }, el("summary", {}, "Options", changed ? el("span", { class: "tag warn" }, plural(changed, "threshold") + " changed") : null),
+    el("div", { class: "row" }, el("span", { class: "label" }, "Results"), el("div", { class: "grow ellipsis", title: app.state.output_root }, app.state.output_root),
+      el("button", { class: "button", onclick: attempt(async () => { const p = await pick("folder", "Where should results go?"); if (p) { app.state.output_root = p[0]; viewNew(); } }) }, "Choose…")),
+    el("div", { class: "row" }, el("span", { class: "label" }, "Processors"), el("div", { class: "grow quiet" }, "Of " + app.state.threads + " on this computer. Left empty, BLAST decides."),
+      el("input", { type: "number", min: "1", max: String(app.state.threads), value: form.threads, "aria-label": "Processors", onchange: (event) => { form.threads = event.target.value; } })),
+    el("div", { class: "row" }, el("span", { class: "label" }, "Host reads"), el("div", { class: "grow" }, form.host ? el("div", { class: "ellipsis", title: form.host.path }, "Removed first, against " + form.host.name) : el("span", { class: "quiet" }, "Not removed. For a real plant sample, choose a BLAST database of the plant.")),
+      form.host ? el("button", { class: "link", onclick: () => { form.host = null; viewNew(); } }, "Clear") : null,
+      el("button", { class: "button", onclick: attempt(async () => { const p = await pick("host", "Choose the host database"); if (p) { form.host = await call("inspect-host", { path: p[0] }); viewNew(); } }) }, "Choose…")),
+    el("div", { class: "row" }, el("div", { class: "grow" }, el("b", {}, "Thresholds"), el("p", { class: "quiet small" }, "They decide what a match is called, never whether you see it. Lowering one reports more matches, not more real viruses.")),
+      changed ? el("button", { class: "button", onclick: () => { form.thresholds = {}; form.accepted = false; viewNew(); } }, "Restore defaults") : null),
+    el("div", { class: "thresholds" }, Object.entries(THRESHOLDS).map(([key, [label, step]]) => el("label", {}, el("span", {}, label),
+      el("input", { type: "number", min: "0", step: String(step), class: key in form.thresholds ? "changed" : null, value: String(form.thresholds[key] ?? app.state.thresholds[key]), onchange: (event) => {
+        const value = Number(event.target.value);
+        if (event.target.value === "" || !Number.isFinite(value) || value === app.state.thresholds[key]) delete form.thresholds[key]; else form.thresholds[key] = value;
+        form.accepted = false; viewNew(); } })))),
+    changed ? el("div", { style: "padding:0 16px 16px" }, el("label", { class: "callout check" }, el("input", { type: "checkbox", checked: form.accepted, onchange: (event) => { form.accepted = event.target.checked; viewNew(); } }),
+      el("span", {}, "I understand this run will not be comparable with a default run. The change is recorded on the report."))) : null);
+  frame("New analysis", "Sequencing reads in, matches against your database out. Everything stays on this computer.", [gap ? el("span", { class: "quiet small" }, gap) : null, start].filter(Boolean),
+    el("div", { class: "stack" },
+      app.state.tools.blastn.available ? null : el("div", { class: "callout error" }, "BLAST+ was not found, so no analysis can start. Install it, or use the portable download, which carries it. Then reopen this window."),
+      el("section", { class: "group" }, el("h2", {}, "Reads", el("span", { class: "grow" }),
+        el("div", { class: "segmented" }, [[true, "Paired"], [false, "Single"]].map(([value, label]) => el("button", { "aria-pressed": String(form.paired === value), onclick: () => { form.paired = value; viewNew(); } }, label)))),
+      el("div", { class: "card" }, readsRow("r1", form.paired ? "Reads 1" : "Reads"), form.paired ? readsRow("r2", "Reads 2") : null,
+        samples.length ? el("div", { class: "row" }, el("span", { class: "label" }, "Try it with"), el("div", { class: "grow", style: "display:flex;gap:18px;flex-wrap:wrap" }, samples.map((sample) => el("button", { class: "link", id: "sample-" + sample.name, title: "Simulated reads. Expected: " + sample.expected, onclick: () => useSample(sample) }, sample.name)))) : null)),
+      el("section", { class: "group" }, el("h2", {}, "Database", el("span", { class: "grow" }), el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button", onclick: buildDatabase }, "Build new…")),
+        el("div", { class: "databases" }, app.state.databases.map((entry) => databaseCard(entry, true)))),
+      details));
+  $("content").scrollTop = scroll;
+}
+const startRun = attempt(async () => {
+  const form = app.form;
+  app.job = await call("run", { r1: form.r1.path, r2: form.paired ? form.r2.path : null, database: form.database, output_root: app.state.output_root, thresholds: form.thresholds, threads: Number(form.threads) || null, host_db: form.host ? form.host.path : null });
+  show("running"); poll();
+});
+
+/* ---------- running ---------- */
+
+const STEPS = { collapse: "Read and collapse", search: "Search", score: "Score", write: "Write the report" };
+function stepText(step) {
+  const c = step.counts;
+  if (step.name === "collapse" && c.reads) return plural(c.reads, "read") + (c.unique ? ", " + count(c.unique) + " distinct" : "");
+  if (step.name === "search") return step.done ? plural(c.hits, "alignment") + " kept" : step.seconds === null ? "" : (c.doing === "host" ? "Removing host reads, " : "BLAST is searching, ") + duration(step.seconds);
+  if (step.name === "score" && c.references !== undefined) return c.references ? "Reference " + c.scored + " of " + c.references : "Nothing aligned, nothing to score";
+  return step.done ? "Done" : "";
+}
+function viewRunning() {
+  if (!app.job || app.job.kind !== "run") return app.job ? viewBuilding() : show("new");
+  const stage = el("div");
+  frame(app.job.title, "", [el("span", { class: "quiet num", id: "clock" }), el("button", { class: "button", id: "stop", onclick: attempt(async () => { app.job = await call("stop"); updateRunning(); }) }, "Stop")],
+    el("div", { class: "running" }, el("div", { class: "card loader-stage" }, stage), el("div", { class: "card steps", id: "steps" }), el("p", { class: "quiet small", style: "text-align:center" }, "Each row of cans is one step. A can goes on the pile only when that much of the work is done.")));
+  app.loader = window.VMLoader ? window.VMLoader.mount(stage, {}) : null;
+  updateRunning();
+}
+function viewBuilding() {
+  frame("Building " + app.job.title, "", [el("span", { class: "quiet num", id: "clock" })], el("div", { class: "running" }, el("div", { class: "card empty" }, el("h2", { id: "build-message" }, "Reading the sequences"), el("p", {}, "This uses the files you chose and nothing from the internet."))));
+}
+function updateRunning() {
+  const job = app.job;
+  if (app.view !== "running" || !job) return;
+  if ($("clock")) $("clock").textContent = duration(job.seconds);
+  if (job.kind === "build") { if ($("build-message") && job.message) $("build-message").textContent = job.message[0].toUpperCase() + job.message.slice(1); return; }
+  if ($("stop")) { $("stop").disabled = job.stopping || job.state !== "running"; $("stop").textContent = job.stopping ? "Stopping…" : "Stop"; }
+  $("steps").replaceChildren(...job.stages.map((step) => el("div", { class: "step" + (step.done ? " done" : step.seconds !== null ? " now" : "") }, el("b", {}, el("i"), STEPS[step.name]), el("span", { class: "num" }, stepText(step)))));
+  if (app.loader && job.state === "running") {
+    if (job.stage) app.loader.setStage(job.stage);
+    for (const step of job.stages) if (step.seconds !== null) app.loader.progress(step.name, step.fraction);
+  }
+}
+async function poll() {
+  clearTimeout(app.timer);
+  try { app.job = await call("job"); } catch (error) {
+    if (app.view === "running") toast("The program stopped answering. Was it closed?");
+    app.timer = setTimeout(poll, 3000); return;
+  }
+  updateRunning();
+  if (busy()) { app.timer = setTimeout(poll, 150); return; }
+  if (app.job) await finished(app.job);
+}
+async function finished(job) {
+  const watching = app.view === "running";
+  if (watching && app.loader) await (job.state === "done" ? app.loader.finish() : app.loader.fail());
+  const still = watching && app.view === "running";
+  if (job.state === "stopped") { toast("Stopped. The partial run and its manifest are kept in History."); if (still) show("new"); }
+  else if (job.state === "failed") {
+    if (still) frame("This did not finish", job.title, [el("button", { class: "button primary", onclick: () => show("new") }, "Back")], el("div", { class: "running" }, el("div", { class: "callout error selectable" }, job.error), el("details", { class: "card" }, el("summary", {}, "Technical details"), el("pre", { class: "mono selectable", style: "padding:0 16px 14px;white-space:pre-wrap;margin:0" }, job.detail || ""))));
+    else toast(job.error);
+  } else if (job.kind === "build") {
+    app.state.databases = (await call("databases")).databases; app.form.database = job.result.database.path;
+    toast(job.title + " is ready"); if (still) show("databases");
+  } else {
+    await openRun(job.result.directory, still);
+    if (!still) toast(job.title + " has finished");
+  }
+  navigation();
+}
+
+/* ---------- result ---------- */
+
+const openRun = attempt(async (directory, go = true) => {
+  app.result = await call("result", { directory });
+  app.chosen = app.result.payload.viruses.length ? app.result.payload.viruses[0].reference : null;
+  if (go) show("result"); else navigation();
+});
+const ROWS = 200;
+function viewResult() {
+  const run = app.result; const data = run.payload; const records = data.viruses;
+  const kind = data.catalogue.catalogue_class === "demo" ? "Potato demo" : data.catalogue.catalogue_id || "unnamed database";
+  const more = [el("button", { class: "button", onclick: attempt(async () => { await navigator.clipboard.writeText((await call("text", { directory: run.directory })).text); toast("The text report is on the clipboard"); }) }, "Copy report"),
+    el("button", { class: "button", onclick: attempt(() => call("reveal", { directory: run.directory })) }, "Open folder")];
+  frame(data.run.sample, count(data.run.total_reads) + " reads against " + kind + ", " + when(run.finished_at), more, el("div", { class: "results" },
+    el("p", { class: "headline" }, headline(records)),
+    run.overridden.length ? el("div", { class: "callout" }, "Not comparable with a default run. Changed: " + run.overridden.map((o) => (THRESHOLDS[o.name] || [o.name])[0] + " " + o.value + " (default " + o.default + ")").join("; ") + ".") : null,
+    records.length ? [el("div", { class: "card table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, ["Match", "Call", "Identity", "Flags"].map((t) => el("th", { scope: "col" }, t)), ["Reads", "Breadth", "Median depth"].map((t) => el("th", { class: "right", scope: "col" }, t)))),
+      el("tbody", { id: "rows" }, records.slice(0, ROWS).map(resultRow)))),
+    records.length > ROWS ? el("p", { class: "quiet small" }, "Showing the first " + ROWS + " of " + count(records.length) + ". The summary table in the run folder has all of them.") : null,
+    el("div", { class: "card detail", id: "detail" })]
+      : el("div", { class: "card empty" }, el("h2", {}, "Nothing to report from this database"), el("p", {}, "The search can only find what is in the database, which holds " + plural(data.catalogue.record_count || 0, "reference") + ". This is not evidence that the sample is free of viruses.")),
+    el("div", { class: "card" }, el("div", { class: "row" }, el("span", { class: "label" }, "Whole run"), el("div", { class: "grow" }, flagTags(data.flags.map((f) => f.flag).filter((n) => !n.startsWith("ref_")), "No flags")), el("span", { class: "quiet small" }, run.host_line.replace(" (no --host-db given)", ""))),
+      el("div", { class: "row" }, el("span", { class: "label" }, "Database"), el("div", { class: "grow quiet small" }, [kind, data.catalogue.version ? "version " + data.catalogue.version : "no version recorded", plural(data.catalogue.record_count || 0, "reference")].join(", ") + ". " + (data.catalogue.catalogue_class_description || ""))),
+      el("details", { style: "border-top:1px solid var(--line-soft)" }, el("summary", {}, "Files and versions"), el("div", { class: "files selectable" }, el("div", {}, el("span", { class: "quiet" }, run.directory)),
+        run.files.map((f) => el("div", {}, el("span", {}, f.name), el("span", { class: "quiet num" }, bytes(f.bytes)))), run.tools.map((t) => el("div", {}, el("span", {}, t.name), el("span", { class: "quiet" }, t.version))))))));
+  if (records.length) detail(records.find((r) => r.reference === app.chosen) || records[0]);
+}
+function resultRow(record) {
+  const choose = () => { app.chosen = record.reference; for (const row of $("rows").children) row.setAttribute("aria-selected", String(row.dataset.reference === record.reference)); detail(record); };
+  return el("tr", { "data-reference": record.reference, tabindex: "0", "aria-selected": String(record.reference === app.chosen), onclick: choose, onkeydown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(); } } },
+    el("td", { class: "match" }, el("b", {}, title(record)), el("span", {}, subtitle(record))), el("td", {}, callBadge(record)), el("td", { class: "num" }, identity(record)), el("td", {}, flagTags(record.flags || [])),
+    el("td", { class: "right num" }, count(record.reads.total)), el("td", { class: "right num" }, (100 * record.coverage.breadth_fraction).toFixed(1) + "%"), el("td", { class: "right num" }, count(record.coverage.depth_median)));
+}
+function metric(label, value, note, line) { return el("div", { class: "metric" + (line ? " line" : "") }, el("span", {}, label), el("b", { class: "num" }, value), note ? el("small", {}, note) : null); }
+const REASONS = { breadth: "Breadth", depth_median: "Median depth", reads: "Reads", confidence: "Read-distribution score", mean_identity: "Mean identity", rpm: "Reads per million", evenness: "Evenness" };
+function reason(text, failed) {
+  const match = /^(\w+)=(\S+) \(floor (\S+)\)$/.exec(text);
+  return el("li", { class: failed ? "fail" : null }, el("span", {}, match ? REASONS[match[1]] || match[1] : text), match ? el("span", { class: "num" }, match[2] + (failed ? ", under the minimum of " : ", minimum ") + match[3]) : null);
+}
+function detail(record) {
+  const chart = el("div", { class: "chart" });
+  $("detail").replaceChildren(...[
+    el("div", { class: "detail-head" }, el("div", { class: "grow" }, el("h2", {}, title(record)), el("p", { class: "quiet selectable" }, subtitle(record) + (record.taxonomy.family ? ", " + record.taxonomy.family.trim() : ""))), el("div", {}, callBadge(record))),
+    divergent(record) ? el("div", { class: "callout" }, "Identity is " + identity(record) + ", " + record.note) : null,
+    el("div", { class: "metrics" }, metric("Identity", identity(record)), el("div", { class: "metric wide" }, el("span", {}, "Flags"), el("div", { style: "margin-top:5px" }, flagTags(record.flags || []))),
+      metric("Breadth", (100 * record.coverage.breadth_fraction).toFixed(1) + "%", "of " + count(record.consensus.reference_length) + " bases"), metric("Median depth", count(record.coverage.depth_median)), metric("Reads", count(record.reads.total), count(Math.round(record.reads.rpm)) + " per million"),
+      metric("Read-distribution score", record.confidence_percent.toFixed(1), CONFIDENCE, true)),
+    el("div", {}, el("p", { class: "small", style: "margin-bottom:6px;font-weight:550" }, "Read depth along the reference"), chart),
+    el("details", { style: "margin:0 -16px -12px;border-top:1px solid var(--line-soft)", open: record.call !== "detected" }, el("summary", {}, "Why this call"), el("ul", { class: "why" }, record.call_failures.map((t) => reason(t, true)), record.call_reasons.map((t) => reason(t, false))))].filter(Boolean));
+  attempt(async () => coverage(chart, await call("depth", { directory: app.result.directory, reference: record.reference, length: record.consensus.reference_length, bins: 500 })))();
+}
+function coverage(holder, profile) {
+  const W = Math.max(320, holder.clientWidth); const H = 150; const left = 42; const bottom = 20; const top = 8;
+  const peak = Math.max(1, ...profile.depth); const step = 10 ** Math.floor(Math.log10(peak)); const ceiling = Math.ceil(peak / step) * step;
+  const x = (i) => left + (W - left) * i / profile.depth.length; const y = (v) => top + (H - top - bottom) * (1 - v / ceiling);
+  let path = "M" + x(0) + " " + y(0); profile.depth.forEach((v, i) => { path += "L" + x(i).toFixed(1) + " " + y(v).toFixed(1) + "L" + x(i + 1).toFixed(1) + " " + y(v).toFixed(1); }); path += "L" + x(profile.depth.length) + " " + y(0) + "Z";
+  const svg = draw("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": `Read depth along ${count(profile.length)} bases, highest ${count(profile.peak)}` });
+  for (const v of [0, ceiling / 2, ceiling]) { svg.append(draw("line", { x1: left, x2: W, y1: y(v), y2: y(v), stroke: "var(--line)" })); const t = draw("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }); t.textContent = count(v); svg.append(t); }
+  svg.append(draw("path", { d: path, fill: "var(--accent)", "fill-opacity": ".8" }));
+  [[0, "start", "1"], [.5, "middle", count(Math.round(profile.length / 2))], [1, "end", count(profile.length) + " nt"]].forEach(([at, anchor, label]) => { const t = draw("text", { x: left + (W - left) * at, y: H - 4, "text-anchor": anchor }); t.textContent = label; svg.append(t); });
+  const cursor = draw("line", { y1: top, y2: H - bottom, stroke: "var(--ink)", "stroke-width": 1, visibility: "hidden" }); svg.append(cursor);
+  const tip = el("div", { class: "tip", hidden: true });
+  svg.addEventListener("pointermove", (event) => { const box = svg.getBoundingClientRect(); const px = (event.clientX - box.left) * W / box.width; const i = Math.floor((px - left) / (W - left) * profile.depth.length);
+    if (i < 0 || i >= profile.depth.length) return; cursor.setAttribute("x1", px); cursor.setAttribute("x2", px); cursor.setAttribute("visibility", "visible"); tip.hidden = false; tip.style.left = Math.min(W - 90, Math.max(90, px)) + "px";
+    tip.textContent = "Position " + count(Math.round((i + .5) * profile.length / profile.depth.length)) + ", depth " + count(Math.round(profile.depth[i])); });
+  svg.addEventListener("pointerleave", () => { cursor.setAttribute("visibility", "hidden"); tip.hidden = true; });
+  holder.replaceChildren(svg, tip);
+}
+
+/* ---------- history, databases, about ---------- */
+
+const viewHistory = attempt(async () => {
+  const data = await call("history");
+  if (app.view !== "history") return;
+  const status = { failed: "Failed", cancelled: "Stopped", running: "Unfinished" };
+  frame("History", "Runs from this window and from the command line, in " + data.output_root, [], el("div", { class: "stack" }, data.runs.length ? el("div", { class: "card history" }, data.runs.map((run) => {
+    const bad = status[run.status];
+    return el("button", { class: "row", disabled: Boolean(bad), onclick: () => openRun(run.directory) }, el("div", { class: "grow" }, el("b", {}, run.sample || "Unnamed sample"), el("div", { class: "quiet small" }, [when(run.started_at), run.database, run.interface === "cli" ? "command line" : null, bad ? run.error : null].filter(Boolean).join(", "))),
+      bad ? el("span", { class: "tag bad" }, bad) : el("div", { class: "outcome" }, Object.keys(CALLS).filter((name) => run.calls[name]).map((name) => {
+        const call = run.calls[name]; const range = call.identity ? [...new Set(call.identity.map((v) => v.toFixed(1)))].join(" to ") + "% identity" : "identity unknown";
+        return el("div", {}, el("span", { class: "tag " + { detected: "blue", weak: "warn" }[name] }, call.count + " " + (name === "below_threshold" ? "below threshold" : plural(call.count, name === "weak" ? "weak signal" : "signal").replace(/^\S+ /, "") + (name === "detected" ? " detected" : ""))),
+          el("span", { class: "small num" }, range), call.flags.map((flag) => el("span", { class: "tag" }, flagName(flag))));
+      }), !Object.keys(run.calls).length ? el("span", { class: "tag" }, "No alignment") : null, run.overridden ? el("span", { class: "tag warn" }, "Thresholds changed") : null));
+  })) : el("div", { class: "card empty" }, el("h2", {}, "No runs yet"), el("p", {}, "Finished analyses appear here, including those you run from the command line into the same folder."), el("button", { class: "button", onclick: () => show("new") }, "Start one"))));
+});
+const addDatabase = attempt(async () => {
+  const paths = await pick("database", "Add an existing database");
+  if (!paths) return;
+  const reply = await call("database-add", { path: paths[0] });
+  if (reply.needs_import) return importDatabase(reply.needs_import);
+  app.state.databases = reply.databases; app.form.database = reply.added.path; toast(reply.added.name + " added"); show(app.view);
+});
+const TEXT_FIELD = (heading, hint, attributes) => { const input = el("input", { type: "text", ...attributes }); return [input, el("label", { class: "field" }, el("span", {}, heading), input, hint ? el("span", { class: "quiet small", style: "font-weight:400" }, hint) : null)]; };
+async function importDatabase(source) {
+  if (busy()) throw new Error("Another job is running. Wait for it to finish, or stop it.");
+  const thesisLikely = /PlantVirusesDB_0420/i.test(source);
+  const wanted = await sheet("Import this database", (inside, footer, close) => {
+    const go = el("button", { class: "button primary", onclick: () => close({ source, name: name.value, description: description.value, thesis_test: thesis.checked }) }, "Import");
+    const [name, nameField] = TEXT_FIELD("Name", "", { value: thesisLikely ? "thesis-april-2020" : baseName(source).replace(/\.[^.]*$/, ""), oninput: () => { go.disabled = !name.value.trim(); } });
+    const [description, descriptionField] = TEXT_FIELD("What it is for", "Printed on every report that uses it.", {});
+    const thesis = el("input", { type: "checkbox", checked: thesisLikely });
+    inside.append(el("p", { class: "quiet" }, baseName(source) + " has no catalogue, so a run could not say what it searched. Importing makes a copy with one: a version, a checksum and where it came from. The original is not changed."), nameField, descriptionField,
+      el("label", { class: "check" }, thesis, el("span", {}, "This is the April 2020 thesis test database", el("span", { class: "quiet small", style: "display:block" }, "It is labelled as a test database whose curation was not recorded, and its size is checked against the documented one."))));
+    footer.append(el("button", { class: "button", onclick: () => close(null) }, "Cancel"), go);
+  });
+  if (!wanted) return;
+  app.job = await call("database-import", wanted); show("running"); poll();
+}
+const buildDatabase = attempt(async () => {
+  if (busy()) throw new Error("Another job is running. Wait for it to finish, or stop it.");
+  let draft = { name: "", description: "", query: "", files: [], metadata: null, mask: false, include_unverified: false };
+  for (;;) {
+    // Choosing files opens another sheet, so the answers so far are carried over.
+    const reply = await sheet("Build a database", (inside, footer, close) => {
+      const now = () => ({ ...draft, name: name.value, description: description.value, query: query.value, mask: mask.checked, include_unverified: unverified.checked });
+      const refresh = () => { go.disabled = !(name.value.trim() && draft.files.length); };
+      const go = el("button", { class: "button primary", onclick: () => close({ draft: now() }) }, "Build");
+      const [name, nameField] = TEXT_FIELD("Name", "", { placeholder: "potato-colombia-2026", value: draft.name, oninput: refresh });
+      const [description, descriptionField] = TEXT_FIELD("What it is for", "", { placeholder: "Potato viruses, Antioquia, RefSeq plus our isolates", value: draft.description });
+      const [query, queryField] = TEXT_FIELD("How the sequences were chosen", "For example the NCBI search. In two years this is the only record of it.", { value: draft.query });
+      const mask = el("input", { type: "checkbox", checked: draft.mask }); const unverified = el("input", { type: "checkbox", checked: draft.include_unverified });
+      const chooser = (kind, heading, text, label) => el("div", { class: "field" }, el("span", {}, heading), el("p", { class: "quiet small" }, text), el("div", {}, el("button", { class: "button", onclick: () => close({ draft: now(), pick: kind }) }, label)));
+      inside.append(nameField, chooser("sequences", "Sequence files", draft.files.length ? draft.files.map(baseName).join(", ") : "GenBank or FASTA. On NCBI Nucleotide: Send to, File, GenBank. This program fetches nothing.", "Choose files…"), descriptionField, queryField,
+        chooser("table", "Metadata table, optional", draft.metadata ? baseName(draft.metadata) : "States what FASTA files do not: names, genus, family, and which genomes are circular.", "Choose table…"),
+        el("label", { class: "check" }, mask, el("span", {}, "Mask repeats and low-complexity regions", el("span", { class: "quiet small", style: "display:block" }, "Changes what the search can find. Recorded in the database."))),
+        el("label", { class: "check" }, unverified, el("span", {}, "Keep records NCBI marked UNVERIFIED", el("span", { class: "quiet small", style: "display:block" }, "Left out by default, and named in the database."))));
+      footer.append(el("button", { class: "button", onclick: () => close(null) }, "Cancel"), go); refresh();
+    });
+    if (!reply) return;
+    draft = reply.draft;
+    if (!reply.pick) break;
+    const paths = await pick(reply.pick, reply.pick === "table" ? "Choose the metadata table" : "Choose sequence files");
+    if (paths) { if (reply.pick === "table") draft.metadata = paths[0]; else draft.files = paths; }
+  }
+  app.job = await call("database-build", draft); show("running"); poll();
+});
+function viewDatabases() {
+  const thesis = app.state.databases.some((entry) => entry.kind === "thesis_test");
+  frame("Databases", "A search can only find what its database holds.", [el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button primary", onclick: buildDatabase }, "Build new…")], el("div", { class: "stack" },
+    el("div", { class: "databases" }, app.state.databases.map((entry) => databaseCard(entry, false, el("div", { style: "margin-top:8px" },
+      el("p", { class: "quiet small ellipsis", title: entry.path }, entry.path), entry.version ? el("p", { class: "quiet small" }, "Version " + entry.version + (entry.masked ? ", masked" : "")) : null,
+      el("div", { style: "display:flex;gap:16px;margin-top:6px" }, entry.kind === "broken" ? null : el("button", { class: "link", onclick: () => { app.form.database = entry.path; show("new"); } }, "Use for an analysis"),
+        entry.kind === "demo" ? null : el("button", { class: "link", title: "The files stay where they are", onclick: attempt(async () => { app.state.databases = (await call("database-forget", { path: entry.path })).databases; if (app.form.database === entry.path) app.form.database = null; viewDatabases(); }) }, "Remove from list")))))),
+    thesis ? null : el("div", { class: "callout info" }, el("b", {}, "The April 2020 thesis test database is not included. "), "It holds 37,019 sequences and 112.5 million bases, and was built for the university thesis and tested against real laboratory sequencing outputs. How it was curated is not recorded. If you have a copy, use Add existing and choose its .nin file.")));
+}
+function viewAbout() {
+  const c = app.state.credits;
+  const text = (heading, ...body) => el("div", { class: "card text selectable" }, el("h3", {}, heading), ...body);
+  frame("About", "", [], el("div", { class: "about" },
+    el("div", { class: "card about-head" }, el("img", { src: "icon.svg", width: "84", height: "84", alt: "" }), el("div", {}, el("h2", {}, "VirusMAPPER"), el("p", { class: "quiet" }, "Version " + app.state.version + ". Reference-guided detection of plant viruses in sequencing reads."), el("p", {}, "Written by ", el("b", {}, c.author)), el("p", { class: "quiet small" }, c.contact.join(", ")))),
+    text("Credits", el("div", { class: "people" }, c.credits.map((n) => el("span", {}, n)))),
+    text("Research group", el("p", {}, c.group), el("p", { class: "quiet" }, c.institution)),
+    text("Financed by", el("p", {}, c.funding.slice(0, -1).join(", ") + " and " + c.funding[c.funding.length - 1] + ". " + c.agreement + "."), el("p", {}, "Project: “" + c.project + "” (" + c.project_code + ").")),
+    text("Method", el("p", {}, c.method), el("p", { class: "quiet" }, "doi:" + c.method_doi)),
+    text("What this tool does not tell you", ["scope", "detection_meaning", "confidence_is", "confirmation_notice", "no_performance_claim"].map((key) => el("p", {}, app.state.constraints[key]))),
+    text("Software", c.software.map((n) => el("p", { class: "quiet" }, n))), el("p", { class: "quiet small", style: "text-align:center" }, c.copyright)));
+}
+
+/* ---------- start ---------- */
+
+function theme(value, remember) { document.documentElement.dataset.theme = value; if (remember) localStorage.setItem("vm-theme", value); }
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+theme(localStorage.getItem("vm-theme") || (systemDark.matches ? "dark" : "light"));
+systemDark.addEventListener("change", (event) => { if (!localStorage.getItem("vm-theme")) theme(event.matches ? "dark" : "light"); });
+$("theme").append(icon("theme"));
+$("theme").addEventListener("click", () => theme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true));
+window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + encodeURIComponent(token)));
+let resizing;
+window.addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { if (app.view === "result" && app.result && app.chosen) detail(app.result.payload.viruses.find((r) => r.reference === app.chosen)); }, 200); });
+
+(async () => {
+  try { app.state = await call("state"); } catch (error) {
+    $("content").replaceChildren(el("div", { class: "card empty" }, el("h2", {}, "This window has lost its program"), el("p", {}, "Close it and open VirusMAPPER again. (" + error.message + ")"))); return;
+  }
+  $("version").textContent = "Version " + app.state.version;
+  const blast = app.state.tools.blastn;
+  $("engine").classList.toggle("missing", !blast.available);
+  $("engine").append(el("i"), el("span", { class: "ellipsis" }, blast.available ? (blast.version || "BLAST+").replace("blastn: ", "BLAST+ ") : "BLAST+ not found"));
+  app.job = app.state.job;
+  if (busy()) { show("running"); poll(); } else show("new");
+})();

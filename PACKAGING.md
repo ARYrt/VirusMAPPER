@@ -43,7 +43,7 @@ install location, outputs in a user-chosen directory or the OS data directory, c
 | Component | In the installer | Notes |
 | --- | --- | --- |
 | `virusmapper` CLI | yes | the native interface |
-| Optional desktop window | yes | Tk, no extra dependency |
+| Optional desktop window | yes | a local page, no extra dependency; `virusmapper-window` opens it with a double-click |
 | BLAST+ (`blastn`, `makeblastdb`) and Magic-BLAST | yes | NCBI states BLAST is public domain, so it redistributes freely |
 | minimap2 (optional backend) | yes | MIT |
 | Bowtie2 | **no** | GPL-3; copyleft on a bundled installer is avoidable, and nothing requires it |

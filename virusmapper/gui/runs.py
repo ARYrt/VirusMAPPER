@@ -1,0 +1,168 @@
+"""Finished runs, read back from the files a run writes.
+
+The window shows what is on disk, so a run started from the command line looks
+the same here as one started from the window.
+"""
+
+import json
+import os
+
+from virusmapper.core import paths, report
+
+MAX_BINS = 1200
+
+
+def _results_file(directory):
+    for name in sorted(os.listdir(directory)):
+        if name.endswith("_results.json"):
+            return os.path.join(directory, name)
+    return None
+
+
+def _read_json(path):
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def inside(directory, roots):
+    """True when ``directory`` is a run folder directly under one of ``roots``."""
+
+    target = os.path.realpath(directory)
+    return (os.path.basename(target).startswith("run_") and any(
+        os.path.dirname(target) == os.path.realpath(root) for root in roots))
+
+
+def history(roots, limit=60):
+    """The most recent runs, newest first, with enough to recognise each."""
+
+    found = []
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        for name in os.listdir(root):
+            directory = os.path.join(root, name)
+            manifest = os.path.join(directory, "run_manifest.json")
+            if name.startswith("run_") and os.path.isfile(manifest):
+                found.append((os.path.getmtime(manifest), directory))
+    found.sort(reverse=True)
+    return [summary for summary in (_summary(item[1]) for item in found[:limit]) if summary]
+
+
+def _summary(directory):
+    try:
+        manifest = _read_json(os.path.join(directory, "run_manifest.json"))
+        results = _results_file(directory)
+        payload = _read_json(results) if results else {}
+    except (OSError, ValueError):
+        return None
+    viruses = payload.get("viruses", [])
+    # A call is never shown without its identity and flags, here included.
+    calls = {}
+    for record in viruses:
+        entry = calls.setdefault(record["call"], {"count": 0, "identity": None, "flags": []})
+        entry["count"] += 1
+        mean = record["identity"]["mean_percent"]
+        if mean is not None:
+            low, high = entry["identity"] or (mean, mean)
+            entry["identity"] = [min(low, mean), max(high, mean)]
+        entry["flags"] = sorted(set(entry["flags"]) | set(record.get("flags", [])))
+    inputs = manifest.get("inputs") or [{}]
+    return {
+        "directory": directory,
+        "sample": payload.get("run", {}).get("sample")
+        or os.path.basename(inputs[0].get("path") or "").split(".")[0],
+        "status": manifest.get("status"),
+        "error": manifest.get("error"),
+        "started_at": manifest.get("started_at"),
+        "interface": (manifest.get("virusmapper") or {}).get("interface"),
+        "database": (manifest.get("catalogue") or {}).get("catalogue_id"),
+        "calls": calls,
+        "overridden": len((manifest.get("parameters") or {}).get("overridden") or []),
+    }
+
+
+def load(directory):
+    """The result payload plus the parts of the manifest the window shows."""
+
+    results = _results_file(directory)
+    if results is None:
+        raise FileNotFoundError("this run wrote no results: " + directory)
+    payload = _read_json(results)
+    manifest = _read_json(os.path.join(directory, "run_manifest.json"))
+    for record in payload["viruses"]:
+        # The sentence every other interface prints, in the same words.
+        record["note"] = report.below_demarcation_note(record)
+    files = [
+        {"name": name, "bytes": os.path.getsize(os.path.join(directory, name))}
+        for name in sorted(os.listdir(directory))
+        if os.path.isfile(os.path.join(directory, name))
+    ]
+    return {
+        "directory": directory,
+        "payload": payload,
+        "host_line": report.host_line(payload.get("run", {})),
+        "started_at": manifest.get("started_at"),
+        "finished_at": manifest.get("finished_at"),
+        "overridden": (manifest.get("parameters") or {}).get("overridden") or [],
+        "inputs": [
+            {"role": item.get("role"), "path": item.get("path")}
+            for item in manifest.get("inputs", [])
+        ],
+        "tools": [
+            {"name": item.get("name"), "version": item.get("version")}
+            for item in manifest.get("external_tools", [])
+        ],
+        "files": files,
+    }
+
+
+def depth_profile(directory, reference, length, bins=600):
+    """Mean read depth along a reference, from the run's ``*_hits.jsonl``.
+
+    Spans are taken from each retained alignment's reference start to end, so a
+    deletion inside a read counts as covered here. The figures in the table
+    come from the engine's own pileup, not from this drawing.
+    """
+
+    length = int(length)
+    if length <= 0:
+        raise ValueError("reference length must be positive")
+    bins = max(1, min(int(bins), MAX_BINS, length))
+    hits = [name for name in os.listdir(directory) if name.endswith("_hits.jsonl")]
+    change = [0] * (length + 2)
+    needle = json.dumps(reference)
+    if hits:
+        with open(os.path.join(directory, sorted(hits)[0]), encoding="utf-8") as handle:
+            for line in handle:
+                if needle not in line:
+                    continue
+                hit = json.loads(line)
+                if hit["reference"] != reference:
+                    continue
+                start = max(1, min(length, hit["ref_start"]))
+                end = max(1, min(length, hit["ref_end"]))
+                change[start] += hit["query_multiplicity"]
+                change[end + 1] -= hit["query_multiplicity"]
+    means = []
+    depth = 0
+    position = 1
+    peak = 0
+    for index in range(bins):
+        last = (index + 1) * length // bins
+        total = 0
+        count = 0
+        while position <= last:
+            depth += change[position]
+            peak = max(peak, depth)
+            total += depth
+            count += 1
+            position += 1
+        means.append(round(total / count, 2) if count else 0)
+    return {"reference": reference, "length": length, "depth": means, "peak": peak}
+
+
+def default_roots(output_root):
+    roots = [output_root]
+    if os.path.realpath(paths.default_output_root()) != os.path.realpath(output_root):
+        roots.append(paths.default_output_root())
+    return roots

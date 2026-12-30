@@ -17,7 +17,6 @@ does without a second alignment pass.
 """
 
 import os
-import subprocess
 
 from virusmapper.core import seqio, tools
 
@@ -192,16 +191,13 @@ class DiscontiguousMegablast:
             argv += ["-num_threads", str(self.threads)]
         return argv
 
-    def run(self, query_fasta, out_table, progress=None):
+    def run(self, query_fasta, out_table, progress=None, stop=None):
         tools.require("blastn")
         os.makedirs(os.path.dirname(os.path.abspath(out_table)), exist_ok=True)
         if progress is not None:
             progress("searching with dc-megablast")
         try:
-            completed = subprocess.run(
-                self.argv(query_fasta, out_table), capture_output=True, text=True,
-                check=False,
-            )
+            completed = tools.execute(self.argv(query_fasta, out_table), stop=stop)
         except OSError as error:
             raise RuntimeError("blastn could not be run: %s" % error) from error
         if completed.returncode != 0:

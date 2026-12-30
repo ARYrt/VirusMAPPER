@@ -168,7 +168,16 @@ virusmapper gui                # the optional window
 (the same seed gives byte-identical output) and `--pool`. It is what generated
 the bundled test files.
 
-`virusmapper gui` opens a desktop window over the same engine. It needs
-`tkinter`, which is in the bundle. The command line is the real interface and
-the window is a convenience; anything the window can do, `run` can do. The
+### `gui`
+
+`virusmapper gui` opens the optional window over the same engine. It is a page
+served to this computer only, on 127.0.0.1, and nothing leaves the machine.
+
+| Option | What it does |
+| --- | --- |
+| `--mode` | `auto` (the default) uses the best window this computer has: a native one if `pywebview` is installed, then Edge or Chrome without its tabs, then the default browser. `window` refuses the browser tab. `browser` goes straight to it. `serve` opens nothing and prints the address |
+| `--port` | the port to use on 127.0.0.1. The default, `0`, takes any free one |
+
+The command line is the real interface and the window is a convenience;
+anything the window can do, the command line can do. The
 window shows the same constraints and the same wording as the text report.

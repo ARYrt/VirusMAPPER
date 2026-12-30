@@ -470,8 +470,8 @@ folder still says what it is:
 | text report | the scope notice above the table; the catalogue's id, version and class; the four paragraphs at the foot |
 | `<sample>_summary.tsv` | three `#` comment lines ahead of the header; columns `below_species_demarcation` and `confirmation_required` |
 | `<sample>_consensus.fasta` | each header: `reads= rpm= breadth= identity= confidence_read_distribution= call= below_species_demarcation=` then `screening-not-diagnostic confirm-by-independent-assay-EPPO-PM-7/151 no-validation-no-performance-metrics` |
-| coverage figures | the title: closest reference, call, identity and read-distribution score together |
-| the window | the same text report, and a status line built by `report.status_line` |
+| the depth drawing in the window | the closest reference, call, identity, flags and read-distribution score of the same record, in the same panel |
+| the window | the call, identity and flags in every row; the four paragraphs; the scope notice at the foot of every view; the same text report on request |
 
 Three rules follow, and `tests/test_constraints.py` holds each of them:
 

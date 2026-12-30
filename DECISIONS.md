@@ -22,7 +22,7 @@ CLI is also the only interface that can be tested in CI and scripted by a lab.
 ---
 
 ## ADR-002 — Tk is kept for the optional UI
-**2026-12-30. Accepted.**
+**2026-12-30. Superseded by ADR-023.**
 
 Rather than React/FastAPI, Tauri or Electron.
 
@@ -501,3 +501,31 @@ build machine had those libraries elsewhere on its own `PATH` and that is what h
 *What would change it.* Nothing for the second rule. For the first, an index format that is
 portable across BLAST+ builds — and even then there is little to gain, since building one takes
 seconds for a catalogue of this size.
+
+## ADR-023 — The window is a local page in whatever window the computer already has
+**2026-12-30. Accepted. Supersedes ADR-002.**
+
+The optional window is HTML, CSS and JavaScript in `virusmapper/gui/web/`, served by the standard
+library's HTTP server on 127.0.0.1 and shown in the best window available: pywebview if it is
+installed, then Edge or Chrome in app mode, then a tab in the default browser.
+
+*Why.* ADR-002 named the condition that would change it, a visual standard Tk cannot meet, and the
+request for a Mac-like interface is that condition. A page meets it with no new dependency: the
+core install stays standard library only, the same files draw the same window on three systems, and
+the bundle grows by the size of the page. Electron would add a browser of its own to every
+download, Tauri a Rust toolchain to the build, and Qt a large library under a licence to track.
+
+*What guards it.* The server binds to 127.0.0.1 only, asks for a random token on every call, checks
+the Host header, and sends a policy that stops the page loading anything from elsewhere. The
+typeface is in the package, so the window works offline. The window calls the same
+`pipeline.run` as the command line, and `virusmapper/core/` still imports no UI.
+
+*What it costs.* The look depends on the browser engine present, and without pywebview file dialogs
+are the page's own. The coverage figures drawn with matplotlib are gone; the window draws depth
+from the run's own files, and the same numbers remain in the outputs.
+
+*The progress animation* is a separate file with a small contract, `web/loader/README.md`, so the
+character can be redrawn without touching the rest.
+
+*What would change it.* A signed macOS app with a budget for a developer account, or a need for the
+window to be used from another computer, which this server refuses by design.

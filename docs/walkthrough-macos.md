@@ -262,9 +262,9 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 Open a new terminal. Then `virusmapper` works from anywhere. Do not move the
 executable out of its folder on its own — it needs the files beside it.
 
-For the desktop window, `./virusmapper gui`. It needs `tkinter`, which is in
-the bundle. The command line is the real interface and the window is a
-convenience; anything the window can do, `run` can do.
+For the desktop window, `./virusmapper gui`, or double-click
+`virusmapper-window` in Finder. The command line is the real interface and the
+window is a convenience; anything the window can do, `run` can do.
 
 There is no `.app` and no Dock icon. An `.app` that is neither signed nor
 notarized is *worse* on macOS than a command line tool: Finder refuses it more
@@ -278,20 +278,35 @@ to work around.
 ./virusmapper gui
 ```
 
-The window is a front end over the same engine. It shows the database it will
-search before you run anything, with a **Choose...** button to pick another
-catalogue folder, and it starts on the demo catalogue so that it works straight
-away. That demo catalogue is five genomes and the window says so. Choose your
-own before using it on real material; see [own-database.md](own-database.md).
+The window is a front end over the same engine. It names the database it will
+search before you run anything, with its class and size, and lets you choose or
+build another. It starts on the demo catalogue so that it works straight away.
+That demo catalogue is five genomes and the window says so. Choose your own
+before using it on real material; see [own-database.md](own-database.md).
 
-When a run finishes, the window opens the same text report the command line
-prints, word for word: the notice at the top, the table with `CALL`, `IDENT`
-and `CONF` on one row, the line under any record below the species
-demarcation, the QC flags, and the constraints at the foot. Coverage figures
-appear if `matplotlib` is installed and are skipped if it is not.
+1. **New analysis.** Choose the read files, or take one of the bundled samples,
+   and press *Start analysis*.
+2. **While it runs**, a laboratory worker stacks cans, one per tenth of the
+   work: collapse, search, score, write. *Stop* ends the search.
+3. **The result** shows the call, the closest reference, the identity and the
+   flags in the same row, always. Choose a row for its depth along the genome
+   and what each flag means. *Below species level* means the reads are evidence
+   for the genus, not for the species named.
+4. **History** keeps every run, including runs made from the command line in
+   the same results folder. **Databases** adds or builds a catalogue.
+   **About** has the credits.
+
+The notice at the foot of the window never goes away: every record needs an
+independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the
+text report the command line prints, word for word.
+
+The window runs on this computer only. Nothing leaves it, and no installation
+is needed: it uses the web view, Edge or Chrome the computer already has, and
+otherwise your default browser. `virusmapper gui --mode browser` asks for the
+browser directly.
 
 The command line is the real interface and the window is a convenience;
-anything the window can do, `run` can do.
+anything the window can do, the command line can do.
 
 ## Installing from source instead
 
@@ -342,9 +357,9 @@ indexes the other cannot read. If you index a catalogue with one and later
 switch to the other, a run stops with a message saying so, and
 `virusmapper db index --force` on that catalogue rebuilds it.
 
-The window needs `tkinter`, which the python.org installer includes and the
-Xcode Python does not. Coverage figures need `matplotlib`:
-`python -m pip install -e ".[report]"`.
+The window needs nothing more: it opens in Chrome or Edge if one is installed,
+and in your default browser if not. For a native window with the macOS file
+dialogs, add `python -m pip install -e ".[gui]"`.
 
 ## If something goes wrong
 

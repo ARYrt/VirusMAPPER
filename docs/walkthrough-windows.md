@@ -83,8 +83,8 @@ cd "$env:USERPROFILE\VirusMAPPER\virusmapper-<version>-windows-x64"
 ```
 
 Everything after this is typed into that window. A double-click does not run
-this program usefully — it is a command line tool, and it will tell you so and
-close.
+`virusmapper.exe` usefully — it is a command line tool, and it will tell you so
+and close. `virusmapper-window.exe` is the one to double-click; see section 9.
 
 ## 3. Check that it works
 
@@ -254,18 +254,10 @@ Close and reopen the terminal. Then `virusmapper doctor` works from anywhere.
 Do not move `virusmapper.exe` out of its folder on its own — it needs the files
 beside it.
 
-**A Start menu shortcut for the window.** Right-click `virusmapper.exe`, *Send
-to → Desktop (create shortcut)*, then open the shortcut's **Properties** and
-add ` gui` to the end of the Target box, after the closing quote:
-
-```
-"C:\Users\<you>\VirusMAPPER\...\virusmapper.exe" gui
-```
-
-That opens the desktop window instead of closing immediately. Move the
-shortcut into
+**An icon for the window.** `virusmapper-window.exe`, in the same folder, opens
+the window with a double-click and no terminal. Right-click it, *Send to →
+Desktop (create shortcut)*. Move the shortcut into
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs` to get it in the Start menu.
-You can set an icon in the same Properties dialog.
 
 The command line is the real interface and the window is a convenience;
 anything the window can do, `run` can do.
@@ -276,20 +268,35 @@ anything the window can do, `run` can do.
 .\virusmapper.exe gui
 ```
 
-The window is a front end over the same engine. It shows the database it will
-search before you run anything, with a **Choose...** button to pick another
-catalogue folder, and it starts on the demo catalogue so that it works straight
-away. That demo catalogue is five genomes and the window says so. Choose your
-own before using it on real material; see [own-database.md](own-database.md).
+The window is a front end over the same engine. It names the database it will
+search before you run anything, with its class and size, and lets you choose or
+build another. It starts on the demo catalogue so that it works straight away.
+That demo catalogue is five genomes and the window says so. Choose your own
+before using it on real material; see [own-database.md](own-database.md).
 
-When a run finishes, the window opens the same text report the command line
-prints, word for word: the notice at the top, the table with `CALL`, `IDENT`
-and `CONF` on one row, the line under any record below the species
-demarcation, the QC flags, and the constraints at the foot. Coverage figures
-appear if `matplotlib` is installed and are skipped if it is not.
+1. **New analysis.** Choose the read files, or take one of the bundled samples,
+   and press *Start analysis*.
+2. **While it runs**, a laboratory worker stacks cans, one per tenth of the
+   work: collapse, search, score, write. *Stop* ends the search.
+3. **The result** shows the call, the closest reference, the identity and the
+   flags in the same row, always. Choose a row for its depth along the genome
+   and what each flag means. *Below species level* means the reads are evidence
+   for the genus, not for the species named.
+4. **History** keeps every run, including runs made from the command line in
+   the same results folder. **Databases** adds or builds a catalogue.
+   **About** has the credits.
+
+The notice at the foot of the window never goes away: every record needs an
+independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the
+text report the command line prints, word for word.
+
+The window runs on this computer only. Nothing leaves it, and no installation
+is needed: it uses the web view, Edge or Chrome the computer already has, and
+otherwise your default browser. `virusmapper gui --mode browser` asks for the
+browser directly.
 
 The command line is the real interface and the window is a convenience;
-anything the window can do, `run` can do.
+anything the window can do, the command line can do.
 
 ## Installing from source instead
 
@@ -345,9 +352,9 @@ and `testdata\` is at the top of the checkout. The `$env:Path` line lasts
 until you close the terminal; section 8 shows how to make a `PATH` change
 permanent, using these two folders instead of the download's.
 
-The window needs `tkinter`, which the python.org installer includes. Coverage
-figures need `matplotlib`:
-`.\.venv\Scripts\python -m pip install -e ".[report]"`.
+The window needs nothing more: it opens in Edge, which Windows has. For a native
+window with the Windows file dialogs, add
+`.\.venv\Scripts\python -m pip install -e ".[gui]"`.
 
 ## If something goes wrong
 
@@ -360,7 +367,7 @@ figures need `matplotlib`:
 | `[FAIL] blastn` in `doctor`, or `blastn exited with status 3221225781` | `blastn.exe` is there but its `.dll` files are not beside it. In the download they are in `_internal\blast`; from source, run `fetch_blast.py` again |
 | a message about an index it cannot read | `db index --force` on that catalogue |
 | very long paths failing | move the folder closer to `C:\`, or enable long paths |
-| the window closes instantly | you double-clicked it. Use a terminal, or add ` gui` |
+| the window closes instantly | you double-clicked it. Use a terminal, or double-click `virusmapper-window.exe` |
 
 ## What this tool does not tell you
 

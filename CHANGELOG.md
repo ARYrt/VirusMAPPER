@@ -39,6 +39,24 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
 - Added `CONTRIBUTING.md`: co-maintenance as a rule, with what a change must
   update and what is not accepted.
 
+### The window
+
+- **A new optional window**, `virusmapper gui`, in place of the Tk one: a local
+  page with light and dark appearance, shown in a native window, Edge, Chrome or
+  the default browser (ADR-023). No dependency is added to the install.
+- **The call, the identity and the flags are in the same row, always**, and the
+  notice asking for an independent assay is on every view.
+- **The database is chosen, added or built from the window**, and its class and
+  size are shown before a run. The old window had one fixed database.
+- **Progress is real.** The engine reports its stages, a run can be stopped, and
+  the animation follows them.
+- The run history, with the calls, identity range and flags of each run.
+- The credits, the group and the funding of the thesis version, in About.
+- `gui` takes `--mode` and `--port`. The portable download carries
+  `virusmapper-window`, which opens the window with a double-click.
+- Removed the matplotlib coverage figures and the `report` extra with them. The
+  window draws depth itself; the per-position files are unchanged.
+
 ### Databases
 
 - **`virusmapper db build` now reads FASTA as well as GenBank**, told apart by

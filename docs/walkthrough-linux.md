@@ -205,7 +205,8 @@ For a desktop entry, write `~/.local/share/applications/virusmapper.desktop`:
 [Desktop Entry]
 Type=Application
 Name=VirusMAPPER
-Exec=/full/path/to/virusmapper gui
+Exec=/full/path/to/virusmapper-window
+Icon=/full/path/to/virusmapper.svg
 Terminal=false
 Categories=Science;Biology;
 ```
@@ -216,20 +217,35 @@ Categories=Science;Biology;
 virusmapper gui
 ```
 
-The window is a front end over the same engine. It shows the database it will
-search before you run anything, with a **Choose...** button to pick another
-catalogue folder, and it starts on the demo catalogue so that it works straight
-away. That demo catalogue is five genomes and the window says so. Choose your
-own before using it on real material; see [own-database.md](own-database.md).
+The window is a front end over the same engine. It names the database it will
+search before you run anything, with its class and size, and lets you choose or
+build another. It starts on the demo catalogue so that it works straight away.
+That demo catalogue is five genomes and the window says so. Choose your own
+before using it on real material; see [own-database.md](own-database.md).
 
-When a run finishes, the window opens the same text report the command line
-prints, word for word: the notice at the top, the table with `CALL`, `IDENT`
-and `CONF` on one row, the line under any record below the species
-demarcation, the QC flags, and the constraints at the foot. Coverage figures
-appear if `matplotlib` is installed and are skipped if it is not.
+1. **New analysis.** Choose the read files, or take one of the bundled samples,
+   and press *Start analysis*.
+2. **While it runs**, a laboratory worker stacks cans, one per tenth of the
+   work: collapse, search, score, write. *Stop* ends the search.
+3. **The result** shows the call, the closest reference, the identity and the
+   flags in the same row, always. Choose a row for its depth along the genome
+   and what each flag means. *Below species level* means the reads are evidence
+   for the genus, not for the species named.
+4. **History** keeps every run, including runs made from the command line in
+   the same results folder. **Databases** adds or builds a catalogue.
+   **About** has the credits.
+
+The notice at the foot of the window never goes away: every record needs an
+independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the
+text report the command line prints, word for word.
+
+The window runs on this computer only. Nothing leaves it, and no installation
+is needed: it uses the web view, Edge or Chrome the computer already has, and
+otherwise your default browser. `virusmapper gui --mode browser` asks for the
+browser directly.
 
 The command line is the real interface and the window is a convenience;
-anything the window can do, `run` can do.
+anything the window can do, the command line can do.
 
 ## Installing from source instead
 
@@ -272,8 +288,8 @@ From here on, **type `virusmapper` wherever this page says `./virusmapper`**.
 Every step from section 2 onward is otherwise the same, and `testdata/` is at
 the top of the checkout.
 
-The window needs `tkinter` (`sudo apt install python3-tk`). Coverage figures
-need `matplotlib`: `python -m pip install -e ".[report]"`.
+The window needs nothing more: it opens in Chrome, Chromium or Edge if one is
+installed, and in your default browser if not.
 
 ## Why the download is unsigned
 

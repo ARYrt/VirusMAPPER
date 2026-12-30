@@ -67,15 +67,34 @@ def open_text(path):
     return open(path, "r", errors="replace")
 
 
-def read_fastq(path):
+def _bytes_consumed(handle):
+    """How far into the file on disk a text handle has read, compressed or not."""
+
+    buffer = handle.buffer
+    if isinstance(buffer, gzip.GzipFile):
+        # GzipFile.fileobj is a small wrapper around the real file.
+        source = buffer.fileobj
+        return getattr(source, "file", source).tell()
+    return buffer.tell()
+
+
+def read_fastq(path, on_bytes=None):
     """Yield ``(name, sequence, quality)``, streaming, with no line buffering.
+
+    ``on_bytes`` is called every few thousand records with the position reached
+    in the file, which is the only honest progress figure available before the
+    number of reads is known.
 
     Raises ``ValueError`` on a truncated final record rather than silently
     dropping it.
     """
 
+    records = 0
     with open_text(path) as handle:
         while True:
+            records += 1
+            if on_bytes is not None and records % 2000 == 0:
+                on_bytes(_bytes_consumed(handle))
             header = handle.readline()
             if not header:
                 return

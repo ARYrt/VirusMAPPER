@@ -1,0 +1,331 @@
+"""The page's back end: standard library HTTP, bound to this computer only.
+
+Any web page open in the user's browser can send requests to 127.0.0.1, so
+every API call needs a token that only our own page was given, and the Host
+header must be the loopback address (which defeats DNS rebinding).
+"""
+
+import http.server
+import json
+import mimetypes
+import os
+import secrets
+import socketserver
+import threading
+import time
+import urllib.parse
+
+from virusmapper import __version__
+from virusmapper.core import constraints, flags, hostfilter, paths, report, seqio, tools
+from virusmapper.core.evidence import Thresholds
+from virusmapper.gui import desktop, runs
+from virusmapper.gui.credits import CREDITS
+from virusmapper.gui.jobs import Runner
+from virusmapper.gui.library import Library, NeedsImport, demo_samples
+
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+MAX_BODY = 1 << 20
+FASTQ_SUFFIXES = (".fastq", ".fq", ".fastq.gz", ".fq.gz")
+TYPES = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2",
+         ".svg": "image/svg+xml", ".html": "text/html"}
+
+
+class Application:
+    """Everything the page can ask for. Methods named ``api_*`` are routes."""
+
+    def __init__(self, output_root=None, dialogs=None):
+        self.library = Library()
+        self.runner = Runner(self.library)
+        self.output_root = output_root or paths.default_output_root()
+        #: Set by the window when it can show the system's own file dialog.
+        self.dialogs = dialogs
+        self.token = secrets.token_urlsafe(24)
+        self.left_at = None
+        self._tools = None
+
+    # -- state ------------------------------------------------------------
+
+    def api_state(self, _query):
+        if self._tools is None:
+            self._tools = {
+                name: {"available": tool.available, "version": tool.version}
+                for name, tool in tools.inspect(tools.REQUIRED).items()
+            }
+        return {
+            "version": __version__,
+            "tools": self._tools,
+            "output_root": self.output_root,
+            "home": os.path.expanduser("~"),
+            "threads": os.cpu_count(),
+            "native_dialogs": self.dialogs is not None,
+            "databases": self.library.entries(),
+            "samples": demo_samples(),
+            "thresholds": Thresholds.DEFAULTS,
+            "flags": {
+                name: {"severity": severity, "description": description}
+                for name, (_stage, severity, description) in flags.VOCABULARY.items()
+            },
+            "credits": CREDITS,
+            "constraints": constraints.as_record(),
+            "job": self.runner.snapshot(),
+        }
+
+    def api_job(self, _query):
+        return self.runner.snapshot()
+
+    def api_bye(self, _query):
+        self.left_at = time.monotonic()
+        return {}
+
+    # -- choosing files ---------------------------------------------------
+
+    def api_pick(self, query):
+        if self.dialogs is None:
+            return {"native": False}
+        return {"native": True, "paths": self.dialogs(query["kind"], query.get("title", ""))}
+
+    def api_browse(self, query):
+        """A folder listing for the page's own picker."""
+
+        kind = query.get("kind", "reads")
+        folder = os.path.abspath(os.path.expanduser(query.get("path") or "~"))
+        while not os.path.isdir(folder) and os.path.dirname(folder) != folder:
+            folder = os.path.dirname(folder)
+        wanted = {
+            "reads": FASTQ_SUFFIXES,
+            "sequences": (".gb", ".gbk", ".genbank", ".gbff", ".fasta", ".fa", ".fna"),
+            "table": (".tsv", ".txt"),
+            "database": (".json", ".tsv", ".nin", ".nal"),
+            "host": (".nin", ".nal"),
+        }.get(kind, ())
+        entries = []
+        with os.scandir(folder) as listing:
+            for item in listing:
+                if item.name.startswith("."):
+                    continue
+                try:
+                    is_folder = item.is_dir()
+                    size = None if is_folder else item.stat().st_size
+                except OSError:
+                    continue
+                if is_folder or item.name.lower().endswith(wanted or ("\0",)):
+                    entries.append({"name": item.name, "folder": is_folder, "bytes": size,
+                                    "path": os.path.join(folder, item.name)})
+        entries.sort(key=lambda entry: (not entry["folder"], entry["name"].lower()))
+        parent = os.path.dirname(folder)
+        return {
+            "path": folder,
+            "parent": None if parent == folder else parent,
+            "places": desktop.places(),
+            "is_database": os.path.isfile(os.path.join(folder, "catalogue.json")),
+            "entries": entries[:2000],
+        }
+
+    def api_inspect(self, query):
+        """Is this a FASTQ file, and is its mate beside it?"""
+
+        path = os.path.abspath(os.path.expanduser(query["path"]))
+        if not os.path.isfile(path):
+            raise FileNotFoundError("no such file: " + path)
+        first = next(seqio.read_fastq(path), None)
+        if first is None:
+            raise ValueError("%s contains no reads" % os.path.basename(path))
+        return {"path": path, "name": os.path.basename(path),
+                "bytes": os.path.getsize(path), "read_length": len(first[1]),
+                "mate": find_mate(path)}
+
+    def api_inspect_host(self, query):
+        stem = hostfilter.resolve(query["path"])
+        return {"path": stem, "name": os.path.basename(stem)}
+
+    # -- running ----------------------------------------------------------
+
+    def api_run(self, query):
+        for key in ("r1", "r2"):
+            if query.get(key) and not os.path.isfile(query[key]):
+                raise FileNotFoundError("no such file: " + query[key])
+        if query.get("r2") and os.path.realpath(query["r1"]) == os.path.realpath(query["r2"]):
+            raise ValueError("Reads 1 and Reads 2 are the same file")
+        root = paths.ensure_writable(query.get("output_root") or self.output_root)
+        self.output_root = root
+        overrides = {
+            key: type(Thresholds.DEFAULTS[key])(value)
+            for key, value in (query.get("thresholds") or {}).items()
+            if key in Thresholds.DEFAULTS
+        }
+        self.runner.start_run(query["r1"], query.get("r2"), query["database"], root,
+                              overrides=overrides, threads=query.get("threads") or None,
+                              host_db=query.get("host_db") or None)
+        return self.runner.snapshot()
+
+    def api_stop(self, _query):
+        self.runner.stop()
+        return self.runner.snapshot()
+
+    # -- results ----------------------------------------------------------
+
+    def _run_directory(self, query):
+        directory = query["directory"]
+        if not runs.inside(directory, runs.default_roots(self.output_root)):
+            raise PermissionError("not a run folder this window knows about")
+        return directory
+
+    def api_history(self, _query):
+        return {"runs": runs.history(runs.default_roots(self.output_root)),
+                "output_root": self.output_root}
+
+    def api_result(self, query):
+        return runs.load(self._run_directory(query))
+
+    def api_depth(self, query):
+        return runs.depth_profile(self._run_directory(query), query["reference"],
+                                  query["length"], query.get("bins", 600))
+
+    def api_text(self, query):
+        payload = runs.load(self._run_directory(query))["payload"]
+        return {"text": report.render_text_report(payload)}
+
+    def api_reveal(self, query):
+        desktop.reveal(self._run_directory(query))
+        return {}
+
+    # -- databases --------------------------------------------------------
+
+    def api_database_add(self, query):
+        try:
+            entry = self.library.add(query["path"])
+        except NeedsImport as error:
+            return {"needs_import": str(error)}
+        return {"added": entry, "databases": self.library.entries()}
+
+    def api_database_forget(self, query):
+        self.library.forget(query["path"])
+        return {"databases": self.library.entries()}
+
+    def api_database_build(self, query):
+        self.runner.start_build(query["name"], lambda progress: self.library.create(
+            query["name"], query["files"], progress=progress,
+            mask=bool(query.get("mask")),
+            exclude_unverified=not query.get("include_unverified"),
+            metadata_path=query.get("metadata") or None,
+            description=query.get("description") or None,
+            query=query.get("query") or None))
+        return self.runner.snapshot()
+
+    def api_database_import(self, query):
+        self.runner.start_build(query["name"], lambda progress: self.library.adopt(
+            query["name"], query["source"], progress=progress,
+            thesis_test=bool(query.get("thesis_test")),
+            description=query.get("description") or None))
+        return self.runner.snapshot()
+
+    def api_databases(self, _query):
+        return {"databases": self.library.entries()}
+
+
+def find_mate(path):
+    """The other file of a pair, by the usual ``_R1``/``_R2``, ``_1``/``_2`` names."""
+
+    folder, name = os.path.split(path)
+    for one, two in (("_R1", "_R2"), ("_r1", "_r2"), ("_1.", "_2."), (".R1", ".R2")):
+        for here, there in ((one, two), (two, one)):
+            head, found, tail = name.rpartition(here)
+            if found:
+                mate = os.path.join(folder, head + there + tail)
+                if os.path.isfile(mate):
+                    return {"path": mate, "is_first": there == one}
+    return None
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    application = None
+    protocol_version = "HTTP/1.1"
+    server_version = "VirusMAPPER"
+    sys_version = ""
+
+    def log_message(self, *_args):
+        pass
+
+    def _trusted_host(self):
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        return host in ("127.0.0.1", "localhost")
+
+    def _send(self, status, body, content_type):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, status, value):
+        self._send(status, json.dumps(value).encode("utf-8"), "application/json; charset=utf-8")
+
+    def do_GET(self):  # noqa: N802 - the base class names it
+        if not self._trusted_host():
+            self._json(403, {"error": "forbidden"})
+            return
+        name = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path).lstrip("/")
+        target = os.path.realpath(os.path.join(WEB, name or "index.html"))
+        if not target.startswith(os.path.realpath(WEB) + os.sep) or not os.path.isfile(target):
+            self._json(404, {"error": "not found"})
+            return
+        suffix = os.path.splitext(target)[1]
+        kind = TYPES.get(suffix) or mimetypes.guess_type(target)[0] or "application/octet-stream"
+        if kind.startswith("text/"):
+            kind += "; charset=utf-8"
+        with open(target, "rb") as handle:
+            self._send(200, handle.read(), kind)
+
+    def do_POST(self):  # noqa: N802 - the base class names it
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            self.close_connection = True
+            self._json(413, {"error": "request too large"})
+            return
+        body = self.rfile.read(length)
+        parts = urllib.parse.urlsplit(self.path)
+        # sendBeacon cannot set a header, so the goodbye carries it in the query.
+        offered = self.headers.get("X-VirusMAPPER-Token") or (
+            urllib.parse.parse_qs(parts.query).get("t") or [""])[0]
+        if not self._trusted_host() or not secrets.compare_digest(
+                offered.encode("utf-8"), self.application.token.encode("utf-8")):
+            self._json(403, {"error": "forbidden"})
+            return
+        name = parts.path.rpartition("/api/")[2].replace("-", "_")
+        method = getattr(self.application, "api_" + name, None)
+        if method is None:
+            self._json(404, {"error": "no such call"})
+            return
+        if name != "bye":
+            self.application.left_at = None
+        try:
+            self._json(200, method(json.loads(body) if body else {}))
+        except Exception as error:  # every failure reaches the page as text
+            text = error.args[0] if isinstance(error, KeyError) and error.args else error
+            self._json(400, {"error": str(text) or error.__class__.__name__})
+
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+
+    def __init__(self, application, port=0):
+        handler = type("BoundHandler", (Handler,), {"application": application})
+        super().__init__(("127.0.0.1", port), handler)
+        self.application = application
+
+    @property
+    def url(self):
+        # In the fragment, which browsers never send or log.
+        return "http://127.0.0.1:%d/#t=%s" % (self.server_address[1], self.application.token)
+
+    def start(self):
+        threading.Thread(target=self.serve_forever, daemon=True, name="virusmapper-http").start()
+        return self

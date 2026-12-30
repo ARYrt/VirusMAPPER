@@ -61,7 +61,8 @@ class CollapsedReads:
         return len(self.multiplicity)
 
 
-def collapse(paths, out_fasta, min_base_phred=20, progress=None, flags=None):
+def collapse(paths, out_fasta, min_base_phred=20, progress=None, flags=None,
+             on_fraction=None):
     """Read every FASTQ in ``paths`` and write one FASTA record per sequence.
 
     Returns ``(CollapsedReads, record_count)``. Record names are ``SEQ_<rank>``
@@ -73,12 +74,21 @@ def collapse(paths, out_fasta, min_base_phred=20, progress=None, flags=None):
     collapsed = CollapsedReads()
     counts_per_file = []
 
-    for path in paths:
+    sizes = [os.path.getsize(path) for path in paths]
+    total_bytes = sum(sizes) or 1
+
+    done = 0
+    for path, size in zip(paths, sizes):
         before = collapsed.total_reads
-        for _name, sequence, quality in seqio.read_fastq(path):
+        on_bytes = None
+        if on_fraction is not None:
+            def on_bytes(position, done=done):
+                on_fraction(min(1.0, (done + position) / total_bytes), collapsed.total_reads)
+        for _name, sequence, quality in seqio.read_fastq(path, on_bytes=on_bytes):
             collapsed.add(sequence, quality, min_base_phred)
             if progress is not None and collapsed.total_reads % 100000 == 0:
                 progress("collapsed %d reads" % collapsed.total_reads)
+        done += size
         counts_per_file.append(collapsed.total_reads - before)
 
     if len(counts_per_file) == 2 and counts_per_file[0] != counts_per_file[1]:

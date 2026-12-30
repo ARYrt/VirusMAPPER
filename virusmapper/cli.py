@@ -1,7 +1,7 @@
 """The native interface.
 
 ``virusmapper run`` is the reference way to use this tool. The desktop window
-in ``virusmapper.ui`` is an optional front end over the same engine, and both
+in ``virusmapper.gui`` is an optional front end over the same engine, and both
 go through ``virusmapper.core.pipeline.run``.
 """
 
@@ -194,7 +194,19 @@ def build_parser():
     sim.add_argument("--pool", action="store_true",
                      help="write one R1/R2 pair for all genomes instead of one per accession")
 
-    subparsers.add_parser("gui", help="open the optional desktop window")
+    gui = subparsers.add_parser(
+        "gui", help="open the optional desktop window",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        description="A window over the same engine. It is served to this computer only, "
+                    "on 127.0.0.1, and needs no internet connection.",
+    )
+    gui.add_argument("--mode", choices=("auto", "window", "browser", "serve"), default="auto",
+                     help="auto: the best window this computer has; window: the same, but "
+                          "never a browser tab; browser: a tab in your browser; serve: "
+                          "print the address and open nothing")
+    gui.add_argument("--port", type=int, default=0, metavar="N",
+                     help="port on 127.0.0.1; 0 takes any free one")
+
     return parser
 
 
@@ -514,17 +526,10 @@ def command_report(args):
     return 0
 
 
-def command_gui(_args):
-    try:
-        from virusmapper.app import main as gui_main
-    except ImportError as error:
-        sys.stderr.write(
-            "the desktop window needs tkinter: %s\n"
-            "The command line works without them.\n" % error
-        )
-        return 1
-    gui_main()
-    return 0
+def command_gui(args):
+    from virusmapper.app import main as gui_main
+
+    return gui_main(mode=args.mode, port=args.port)
 
 
 def command_simulate(args):

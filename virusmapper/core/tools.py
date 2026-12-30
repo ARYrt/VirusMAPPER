@@ -42,6 +42,44 @@ class ToolError(RuntimeError):
     pass
 
 
+class RunStopped(RuntimeError):
+    """The user asked for the run to stop. Recorded as ``cancelled``."""
+
+
+#: A windowed program on Windows opens a console for every child process unless
+#: told not to. Empty everywhere else.
+HIDE_CONSOLE = (
+    {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+)
+
+
+def execute(argv, stop=None):
+    """Run a tool to completion, or kill it when ``stop()`` turns true.
+
+    Returns the ``CompletedProcess``; the caller checks the exit status. A
+    search can take many minutes, so a stop that waited for it to finish would
+    not be a stop.
+    """
+
+    process = subprocess.Popen(
+        argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **HIDE_CONSOLE
+    )
+    while True:
+        try:
+            out, err = process.communicate(timeout=0.25 if stop else None)
+        except subprocess.TimeoutExpired:
+            if stop():
+                process.kill()
+                process.communicate()
+                raise RunStopped("stopped by the user") from None
+            continue
+        except BaseException:
+            process.kill()
+            process.communicate()
+            raise
+        return subprocess.CompletedProcess(argv, process.returncode, out, err)
+
+
 class ExternalTool:
     def __init__(self, name, path=None, version=None, error=None):
         self.name = name
@@ -125,7 +163,8 @@ def _probe(path):
     for argv in ([path, "-version"], [path, "--version"]):
         try:
             completed = subprocess.run(
-                argv, capture_output=True, text=True, timeout=30, check=False
+                argv, capture_output=True, text=True, timeout=30, check=False,
+                **HIDE_CONSOLE
             )
         except subprocess.TimeoutExpired:
             failure = "it did not answer `%s` within 30 seconds" % argv[1]
@@ -216,7 +255,8 @@ def self_test():
         for argv in steps:
             try:
                 completed = subprocess.run(
-                    argv, capture_output=True, text=True, timeout=120, check=False
+                    argv, capture_output=True, text=True, timeout=120, check=False,
+                    **HIDE_CONSOLE
                 )
             except (OSError, subprocess.SubprocessError) as error:
                 return False, "%s could not be run: %s" % (os.path.basename(argv[0]), error)

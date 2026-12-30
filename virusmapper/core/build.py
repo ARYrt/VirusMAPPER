@@ -26,7 +26,6 @@ import datetime
 import hashlib
 import json
 import os
-import subprocess
 
 from virusmapper.core import genbank, tools
 
@@ -259,7 +258,7 @@ def _mask(fasta_path, out_path, progress=None):
 
 
 def _run(argv):
-    completed = subprocess.run(argv, capture_output=True, text=True, check=False)
+    completed = tools.execute(argv)
     if completed.returncode != 0:
         raise BuildError(
             "%s failed (exit %d): %s"

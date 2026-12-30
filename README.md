@@ -44,7 +44,7 @@ mock-up.*
 | **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
 | **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
 | **Hosted page** | **Not built, and not to be switched on without approval.** A page at actuallysmart.dev/virusmapper is proposed in [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md). Nothing goes live there until Pablo and Mauricio have approved it. |
-| **Desktop window** | Works, and is an optional extra. A redesigned interface is being built separately, so it is not pictured here. |
+| **Desktop window** | Works, and is an optional extra over the same engine. [What it looks like](#the-optional-window). |
 | **`master`** | Still holds the thesis version, unchanged. |
 
 Honest summary of where the value is, and where it is overstated, plus what is
@@ -122,10 +122,11 @@ python -m pip install -e .
 
 That gives you the `virusmapper` command. **It installs no third-party
 packages** — the engine, the command line and the window are standard library
-only. One optional extra adds coverage figures:
+only. One optional extra gives the window a native frame and file dialogs in
+place of a browser's:
 
 ```sh
-python -m pip install -e ".[report]"   # matplotlib
+python -m pip install -e ".[gui]"   # pywebview
 ```
 
 For BLAST+, either use your system's (`sudo apt-get install ncbi-blast+`,
@@ -240,7 +241,6 @@ output that gets separated from the rest still says what it is:
 | `*_results.json`, `run_manifest.json` | a `constraints` block: `tool_class: screening_triage`, `is_diagnostic: false`, `wet_lab_validation: false`, `confirmation_standard: EPPO PM 7/151` |
 | `*_summary.tsv` | three `#` comment lines, and `confirmation_required` and `below_species_demarcation` columns |
 | `*_consensus.fasta` | every header ends with a notice, because a consensus sequence is the output most likely to be pasted somewhere on its own |
-| coverage figures | the title names the closest reference, the call, the identity and the score together |
 
 One module, `virusmapper/core/constraints.py`, holds the wording, and every
 interface takes it from there.
@@ -457,13 +457,12 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 | `virusmapper/core/pileup.py` | Per-position counts and the consensus call |
 | `virusmapper/core/evidence.py` | Breadth, depth, RPM, evenness, dispersion, the read-distribution score |
 | `virusmapper/core/report.py` | FASTA, TSV, JSON, the text report and the status line |
-| `virusmapper/core/plots.py` | Coverage figures, when matplotlib is present |
 | `virusmapper/core/manifest.py` | `run_manifest.json` |
 | `virusmapper/core/flags.py` | The QC flag vocabulary |
 | `virusmapper/core/tools.py` | Finding the external binaries, and proving they run |
 | `virusmapper/core/paths.py` | Install, data and output locations |
 | `virusmapper/core/pipeline.py` | Stage order |
-| `virusmapper/ui.py`, `workflow.py`, `guiconfig.py` | The optional Tk window, its worker thread and its settings |
+| `virusmapper/gui/` | The optional window: a local page in `web/`, the server behind it, and the run history |
 | `virusmapper/simulate/` | Read simulator, for the bundled test files |
 
 Supporting directories: `packaging/` (the portable bundle and the BLAST+
