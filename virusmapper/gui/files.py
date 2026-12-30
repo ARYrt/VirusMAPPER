@@ -160,6 +160,40 @@ class Files:
             found.append(room if below == "." else room + "/" + below.replace(os.sep, "/"))
         return found
 
+    def old(self, days, used=None):
+        """Results and databases nobody has touched for ``days``, the largest first.
+
+        ``used`` gives, for the id of a database, when the last result that
+        names it was written. A database counts from its last use, so an old one
+        that still works every week is not offered. Nothing is changed here.
+        """
+
+        limit, found = time.time() - days * 86400, []
+        for room in ("results", "databases"):
+            root = self.root(room)
+            for folder, inner, _names in os.walk(root):
+                here = [name for name in sorted(inner) if not name.startswith(".")
+                        and not os.path.islink(os.path.join(folder, name))]
+                inner[:] = [name for name in here
+                            if kind(os.path.join(folder, name)) == "folder"]
+                for name in here:
+                    path = os.path.join(folder, name)
+                    what = kind(path)
+                    if HOMES.get(what) != room:
+                        continue
+                    place = "/".join([room] + os.path.relpath(path, root).split(os.sep))
+                    try:
+                        self._item(place)
+                        last = _touched(path)
+                        if what == "database":
+                            last = max(last, (used or {}).get(_catalogue_id(path), 0))
+                        if last < limit:
+                            found.append({"place": place, "name": name, "kind": what,
+                                          "bytes": _size(path), "last": last})
+                    except (Refused, OSError):
+                        continue
+        return sorted(found, key=lambda entry: entry["bytes"], reverse=True)
+
     # -- changing ---------------------------------------------------------
 
     def create(self, place, name):
@@ -326,6 +360,23 @@ def kind(path):
         if os.path.isfile(os.path.join(path, mark)):
             return what
     return "folder"
+
+
+def _touched(path):
+    """When the newest file of a result or a database was last written."""
+
+    return max(os.lstat(os.path.join(folder, name)).st_mtime
+               for folder, _inner, names in os.walk(path) for name in names)
+
+
+def _catalogue_id(path):
+    """The id a database gives itself, which every result made with it repeats."""
+
+    try:
+        with open(os.path.join(path, "catalogue.json"), encoding="utf-8") as handle:
+            return json.load(handle).get("catalogue_id")
+    except (OSError, ValueError, AttributeError):
+        return None
 
 
 def _holds(path):

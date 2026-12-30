@@ -343,10 +343,12 @@ side panel, has the same switches and shows the welcome again.
    your PDF program. *Print version* is the same report on white.
 5. **Databases** adds or builds a catalogue. For a first one, *Build new* has
    ready-made NCBI searches, with the steps in a small panel you can move and
-   leave open. *Get a template* writes a table for the facts that FASTA files
-   do not carry.
+   leave open. Each question has a recommended answer, chosen already. With
+   FASTA files it is a table of names, and *Get a template* writes that table.
 6. **Disk space**, at the foot of the side panel, shows what the program, its
    results and its databases take. `virusmapper storage` prints the same.
+   **Free up space** lists results and databases not used for 6 months or 1
+   year. What you tick goes to the bin. Emptying the bin frees the space.
 7. **Files** has VirusMAPPER's own folders and no others: results, databases, and
    **My files** for what you want to keep beside them. Make folders, rename,
    and drag things into a folder or press **Move…**. A result and a database

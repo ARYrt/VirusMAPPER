@@ -83,7 +83,7 @@ const attempt = (action) => async (...rest) => { try { return await action(...re
 
 const CALLS = { detected: "Signal detected", weak: "Weak signal", below_threshold: "Below threshold" };
 const FLAG_NAMES = {
-  ref_below_species_demarcation: "Below species level", ref_low_breadth: "Low breadth", ref_low_depth: "Low depth",
+  ref_below_species_demarcation: "Below species level", ref_reads_tied: "Reads fit two references", ref_low_breadth: "Low breadth", ref_low_depth: "Low depth",
   ref_single_read: "Single read", ref_tie_position: "Tied positions", ref_uneven_coverage: "Uneven coverage",
   ref_terminal_reads_clipped: "Clipped at ends", ref_circular_wrap: "Wraps origin", host_filter_skipped: "Host reads not removed", host_reads_subtracted: "Host reads removed",
   threshold_overridden: "Threshold changed", dedup_strand_collapsed: "Duplicate reads merged", input_ambiguous_bases: "Ambiguous bases",
@@ -551,6 +551,7 @@ function detail(record) {
   $("detail").replaceChildren(...[
     el("div", { class: "detail-head" }, el("div", { class: "grow" }, el("h2", {}, title(record)), el("p", { class: "quiet selectable" }, subtitle(record) + (record.taxonomy.family ? ", " + record.taxonomy.family.trim() : ""))), el("div", {}, callBadge(record))),
     divergent(record) ? el("div", { class: "callout" }, "Identity is " + identity(record) + ", " + record.note) : null,
+    record.tied_note ? el("p", { class: "callout info" }, record.tied_note) : null,
     el("div", { class: "metrics" }, metric("Identity", identity(record)), el("div", { class: "metric wide" }, el("span", {}, "Flags"), el("div", { style: "margin-top:5px" }, flagTags(record.flags || []))),
       metric("Breadth", (100 * record.coverage.breadth_fraction).toFixed(1) + "%", "of " + count(record.consensus.reference_length) + " bases"), metric("Median depth", count(record.coverage.depth_median)), metric("Reads", count(record.reads.total), count(Math.round(record.reads.rpm)) + " per million"),
       metric("Read-distribution score", record.confidence_percent.toFixed(1), CONFIDENCE, true)),
@@ -714,6 +715,19 @@ function ncbiSteps(searched, closed) {
   return floating("ncbi-steps", "Sequences from NCBI", el("div", { class: "guide-body" }, el("p", { class: "quiet small" }, "Ready-made searches on NCBI's own pages. Nothing is fetched by this program, and no account is needed."),
     el("label", { class: "field" }, el("span", {}, "What are you looking for?"), choice), steps), closed);
 }
+// A question with a few answers. The first is the one we recommend, and it is
+// chosen already. The long explanation is behind the small i.
+function options(id, question, meaning, answers, value, changed) {
+  const state = { value: answers.some(([key]) => key === value) ? value : answers[0][0] };
+  const rows = answers.map(([key, label, line, more], index) => {
+    const input = el("input", { type: "radio", name: id, value: key, checked: key === state.value, onchange: () => { state.value = key; tell(); changed(); } });
+    return { key, more, row: el("div", { class: "option" }, el("label", {}, input, el("span", {}, el("b", {}, label), index ? null : el("em", {}, "Recommended"), el("span", { class: "quiet small" }, line))), more || null) };
+  });
+  const tell = () => rows.forEach((one) => { one.row.classList.toggle("on", one.key === state.value); if (one.more) one.more.hidden = one.key !== state.value; });
+  tell();
+  state.field = el("div", { class: "field options", id: "options-" + id, role: "radiogroup", "aria-label": question }, el("span", {}, question, info(question, meaning)), ...rows.map((one) => one.row));
+  return state;
+}
 const template = attempt(async (files) => {
   const folder = await pick("folder", "Where should the template go?");
   if (!folder) return;
@@ -722,7 +736,7 @@ const template = attempt(async (files) => {
 });
 const buildDatabase = attempt(async () => {
   if (busy()) throw new Error("Another job is running. Wait for it to finish, or stop it.");
-  let draft = { name: "", description: "", query: "", files: [], metadata: null, include_unverified: false };
+  let draft = { name: "", description: "", query: "", files: [], metadata: null, names: null, include_unverified: false };
   // The steps live outside the sheet, so they stay open while files are chosen.
   let queryField = null, closeSteps = null;
   const searched = (one) => {
@@ -733,24 +747,36 @@ const buildDatabase = attempt(async () => {
   try { for (;;) {
     // Choosing files opens another sheet, so the answers so far are carried over.
     const reply = await sheet("Build a database", (inside, footer, close) => {
-      const now = () => ({ ...draft, name: name.value, description: description.value, query: query.value, include_unverified: unverified.checked });
-      const refresh = () => { go.disabled = !(name.value.trim() && draft.files.length); };
+      const now = () => ({ ...draft, name: name.value, description: description.value, query: query.value, names: names.value, include_unverified: unverified.value === "use" });
+      const refresh = () => { const missing = !name.value.trim() ? "Give it a name." : !draft.files.length ? "Choose the sequence files." : own() && !draft.metadata ? "Choose the table, or pick the other option." : ""; go.disabled = Boolean(missing); $("still-needed").textContent = missing; };
       const go = el("button", { class: "button primary", onclick: () => close({ draft: now() }) }, "Build");
       const [name, nameField] = TEXT_FIELD("Name", "", { placeholder: "potato-colombia-2026", value: draft.name, oninput: refresh });
       const [description, descriptionField] = TEXT_FIELD("What it is for", "", { placeholder: "Potato viruses, Antioquia, RefSeq plus our isolates", value: draft.description });
-      const [query, queryLabel] = TEXT_FIELD("How the sequences were chosen", "For example the NCBI search. In two years this is the only record of it.", { value: draft.query });
-      const unverified = el("input", { type: "checkbox", checked: draft.include_unverified });
-      const chooser = (kind, heading, text, label) => el("div", { class: "field" }, el("span", {}, heading), el("p", { class: "quiet small" }, text), el("div", {}, el("button", { class: "button", onclick: () => close({ draft: now(), pick: kind }) }, label)));
+      const [query, queryLabel] = TEXT_FIELD("Where the sequences came from", "", { placeholder: "NCBI search, date, who chose them", value: draft.query });
+      const leave = (kind) => () => close({ draft: now(), pick: kind });
+      const chosen = draft.files.length > 0;
+      const table = el("div", { class: "option-more" }, draft.metadata
+        ? el("p", { class: "small" }, "Chosen: " + baseName(draft.metadata) + " ", el("button", { class: "link", onclick: () => close({ draft: { ...now(), metadata: null }, pick: "none" }) }, "Clear"))
+        : el("ol", { class: "small" }, el("li", {}, el("button", { class: "button", id: "make-template", onclick: leave("template") }, "Get a template…"), " Fill it in with Excel or LibreOffice."), el("li", {}, el("button", { class: "button", onclick: leave("table") }, "Choose table…"), " Save it as CSV, then choose it.")));
+      const own = () => names.value === "table";
+      const names = options("names", "Virus names", "A FASTA file holds only a title and the sequence. A table adds the virus name, genus, family, host, country, and whether the genome is linear or circular. A GenBank file usually states these already.",
+        draft.fasta
+          ? [["table", "Add a table with the names", "One row for each sequence.", table], ["files", "Use the FASTA titles", "Genus and family stay empty. Every genome counts as linear."]]
+          : [["files", "Take them from the GenBank files", "Nothing to do."], ["table", "Correct them with a table", "Only if a name in the files is wrong or missing.", table]],
+        draft.names, () => refresh());
+      const unverified = options("unverified", "Records NCBI marks UNVERIFIED", "NCBI adds this mark when it could not confirm a sequence or its annotation. The mark is read from GenBank files only. The database keeps a list of every record left out.",
+        [["leave", "Leave them out", "Safer: a wrong reference can give a misleading match."], ["use", "Use them too", "Only if you need one of these records."]],
+        draft.include_unverified ? "use" : "leave", () => {});
       queryField = query;
-      inside.append(nameField, chooser("sequences", "Sequence files", draft.files.length ? draft.files.map(baseName).join(", ") : "GenBank or FASTA. On NCBI Nucleotide: Send to, File, GenBank. This program fetches nothing.", "Choose files…"), el("p", { class: "small", id: "ncbi-offer" }, "No sequences yet? ", el("button", { class: "link", id: "ncbi-link", onclick: openSteps }, "Get them from NCBI, step by step")), descriptionField, queryLabel,
-        el("div", { class: "field" }, el("span", {}, "Facts about each sequence (metadata table), optional"),
-          el("p", { class: "quiet small" }, "Useful for FASTA files, which hold only a title and the sequence. The table adds the virus name, genus, family, host, country, and whether the genome is linear or circular. Without it, every FASTA genome counts as linear. GenBank files usually state most of this already."),
-          draft.metadata ? el("p", { class: "small" }, "Chosen: " + baseName(draft.metadata)) : null,
-          el("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, el("button", { class: "button", id: "make-template", onclick: () => close({ draft: now(), pick: "template" }) }, "Get a template…"), el("button", { class: "button", onclick: () => close({ draft: now(), pick: "table" }) }, "Choose table…"),
-            draft.metadata ? el("button", { class: "link", onclick: () => close({ draft: { ...now(), metadata: null }, pick: "none" }) }, "Clear") : null),
-          el("p", { class: "quiet small" }, draft.files.length ? "The template has a row for each sequence you chose, with its accession filled in. Fill it in with Excel or LibreOffice, save it as CSV, then choose it here." : "Choose your sequence files first, and the template comes with a row for each sequence.")),
-        el("label", { class: "check" }, unverified, el("span", {}, "Also use records marked UNVERIFIED", el("span", { class: "quiet small", style: "display:block" }, "NCBI adds this mark when it could not confirm a sequence. Leave this off unless you need one of those records, because a wrong reference can give a misleading match. The mark is read from GenBank files only. The database lists every record left out."))));
-      footer.append(el("button", { class: "button", onclick: () => close(null) }, "Cancel"), go); refresh();
+      const notes = el("details", { class: "notes" }, el("summary", {}, "Notes for later, optional"), el("div", { class: "notes-body" }, descriptionField, queryLabel));
+      notes.open = Boolean(draft.notes); notes.addEventListener("toggle", () => { draft.notes = notes.open; });
+      inside.append(nameField,
+        el("div", { class: "field" }, el("span", {}, "Sequence files", info("Sequence files", "One or more GenBank or FASTA files that you already have. This program does not download sequences.")),
+          el("p", { class: "quiet small" }, chosen ? draft.files.map(baseName).join(", ") : "GenBank is best: it carries the virus names. FASTA works too."),
+          el("div", { class: "beside-link" }, el("button", { class: "button", onclick: leave("sequences") }, chosen ? "Change files…" : "Choose files…"),
+            el("span", { class: "small", id: "ncbi-offer" }, chosen ? null : "None yet? ", el("button", { class: "link", id: "ncbi-link", onclick: openSteps }, chosen ? "Get more from NCBI" : "Get them from NCBI, step by step")))),
+        ...(chosen ? [names.field, draft.genbank ? unverified.field : null] : []).filter(Boolean), notes);
+      footer.append(el("button", { class: "button", onclick: () => close(null) }, "Cancel"), go); footer.prepend(el("span", { class: "quiet small grow", id: "still-needed", role: "status" })); refresh();
     });
     if (!reply) return;
     draft = reply.draft;
@@ -758,9 +784,9 @@ const buildDatabase = attempt(async () => {
     if (reply.pick === "none") continue;
     if (reply.pick === "template") { await template(draft.files); continue; }
     const paths = await pick(reply.pick, reply.pick === "table" ? "Choose the metadata table" : "Choose sequence files");
-    if (paths) { if (reply.pick === "table") draft.metadata = paths[0]; else draft.files = paths; }
+    if (paths) { if (reply.pick === "table") draft.metadata = paths[0]; else await attempt(async () => { const kinds = await call("sequence-kinds", { files: paths }); draft = { ...draft, files: paths, ...kinds, names: null, metadata: null }; })(); }
   } } finally { if (closeSteps) closeSteps(); }
-  app.job = await call("database-build", draft); show("running"); poll();
+  app.job = await call("database-build", { ...draft, metadata: draft.names === "table" ? draft.metadata : null }); show("running"); poll();
 });
 function viewDatabases() {
   const thesis = app.state.databases.some((entry) => entry.kind === "thesis_test");
@@ -799,7 +825,7 @@ const showStorage = attempt(async () => {
       el("div", { class: "card" }, s.kinds.map((one) => el("div", { class: "row" }, el("i", { class: "storage-key s-" + one.kind, "aria-hidden": "true" }), el("div", { class: "grow" }, one.label), el("span", { class: "quiet small num" }, plural(one.files, "file")), el("b", { class: "num" }, bytes(one.bytes))))),
       el("p", {}, "Sequence files take " + bytes(s.sequence_bytes) + " of this."),
       el("p", { class: "quiet small selectable", style: "overflow-wrap:anywhere" }, "Counted: " + s.data_folder + " and " + s.program_folder + ". Reads, databases and results you keep in folders of your own are not counted."));
-    footer.append(el("button", { class: "button", onclick: attempt(() => call("storage-open")) }, "Open folder"), el("button", { class: "button primary", onclick: () => close(null) }, "Close"));
+    footer.append(el("button", { class: "button", id: "free-space", onclick: () => { close(null); freeSpace(); } }, "Free up space…"), el("span", { class: "grow" }), el("button", { class: "button", onclick: attempt(() => call("storage-open")) }, "Open folder"), el("button", { class: "button primary", onclick: () => close(null) }, "Close"));
   });
 });
 

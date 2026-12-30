@@ -117,6 +117,30 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - The window draws the pages itself from the PDF, in `gui/preview.py`. No package
   is added, and it works offline.
 
+### A tool to free disk space
+
+- *Disk space* has **Free up space**. It lists results and databases that nobody
+  has used for 6 months or for 1 year, with their size. Nothing is ticked for
+  you. What you tick goes to the bin, and only emptying the bin deletes it.
+- A database counts from the last result made with it. The demo database, *My
+  files* and folders of your own are never listed.
+
+### Building a database asks simple questions
+
+- Each question shows a recommended answer, chosen already, and one other. The
+  explanation is behind a small *i*.
+- The window reads the chosen files first. With GenBank files there is nothing
+  to do about names. With FASTA files a table of names is recommended. The
+  question about `UNVERIFIED` records appears only for GenBank files.
+- A line beside *Build* says what is still missing.
+
+### The window says when reads fit two references
+
+- The detail of a match shows the same sentence as the report when some of its
+  reads fit another reference equally well.
+- `virusmapper gui --mode window` says in the plain form what to do when no
+  window can be opened.
+
 ### A new opening for the README
 
 - **An animation of 43 seconds follows one sample** from its reads to its report.

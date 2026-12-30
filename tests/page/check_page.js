@@ -280,7 +280,10 @@ const [address, shots] = process.argv.slice(2);
   // The steps are out of the way until asked for, then stay beside the form.
   assert.strictEqual(await page.locator(".sheet ol").count(), 0, "the steps lengthen the form");
   const form = await page.locator(".sheet .inside").evaluate((node) => node.scrollHeight - node.clientHeight);
-  await page.fill('.sheet input[type="text"] >> nth=0', "first");
+  const needed = () => page.locator("#still-needed").innerText(), ready = () => page.locator('.sheet footer button:has-text("Build")').isEnabled();
+  assert.strictEqual(await needed(), "Give it a name."); assert.strictEqual(await page.locator(".option").count(), 0, "questions come before the files");
+  await page.fill('.sheet input[type="text"] >> nth=0', "first"); assert.strictEqual(await needed(), "Choose the sequence files.");
+  await page.click(".notes > summary");
   await page.click("#ncbi-link");
   await page.click("#ncbi-open");
   assert(await page.locator("#ncbi-steps ol li").count() > 4, "the steps for a first database are missing");
@@ -315,11 +318,25 @@ const [address, shots] = process.argv.slice(2);
   };
   const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vm-template-")));
   await page.click('button:has-text("Choose files")'); await choose(path.resolve("testdata", "catalogue"), "sequences.fasta");
-  await page.click("#make-template"); await choose(folder);
+  // For FASTA the table is recommended, and the build waits for it or for the other answer.
+  await page.waitForSelector("#options-names");
+  assert.deepStrictEqual(await page.locator(".option:has(em) b").allInnerTexts(), ["Add a table with the names"]);
+  assert(!(await ready()) && /^Choose the table/.test(await needed()));
+  await page.check('input[name="names"][value="files"]'); assert(await ready(), "the build waits for a table nobody wants"); assert(!(await page.locator("#make-template").isVisible()));
+  await page.check('input[name="names"][value="table"]'); await page.click("#make-template"); await choose(folder);
   await page.waitForSelector('#toast:has-text("metadata_template.csv is ready, with 5 rows")');
   await page.waitForTimeout(300); await shot("window-build-form");
   await page.click('button:has-text("Choose table")'); await choose(folder, "metadata_template.csv");
-  await page.waitForSelector('.sheet :text("Chosen: metadata_template.csv")');
+  await page.waitForSelector('.sheet :text("Chosen: metadata_template.csv")'); assert(await ready());
+  // A file that is neither kind is refused, and the answers so far stay.
+  fs.writeFileSync(path.join(folder, "wrong.fasta"), "hello\n"); await page.click('button:has-text("Change files")'); await choose(folder, "wrong.fasta");
+  await page.waitForSelector(".sheet :text(\"Chosen: metadata_template.csv\")"); assert(await ready(), "a wrong file emptied the form");
+  assert(problems.length === 1 && /status of 400/.test(problems[0]), problems.join()); problems.length = 0;
+  // For GenBank there is nothing to do, and the marked records stay out.
+  const records = path.join(folder, "records.gb"); fs.writeFileSync(records, "LOCUS       X 4 bp DNA linear VRL\n//\n");
+  await page.click('button:has-text("Change files")'); await choose(folder, "records.gb"); await page.waitForSelector("#options-unverified");
+  assert.deepStrictEqual(await page.locator(".option.on b").allInnerTexts(), ["Take them from the GenBank files", "Leave them out"]); assert(await ready());
+  await page.waitForTimeout(300); await shot("window-build-genbank");
   await page.click("#ncbi-link");
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
   assert.strictEqual(await page.locator("#ncbi-steps, .sheet").count(), 0);
@@ -365,7 +382,20 @@ const [address, shots] = process.argv.slice(2);
   await shot("window-disk-info");
   await page.click("#storage"); await page.waitForSelector(".storage-total");
   assert(/Databases and their search indexes/.test(await page.locator(".sheet").innerText()));
-  await page.waitForTimeout(250); await shot("window-storage"); await page.click('.sheet footer button:has-text("Close")');
+  await page.waitForTimeout(250); await shot("window-storage");
+  // Old results go to the bin by hand, and come back.
+  const home = await page.evaluate(() => app.storage.data_folder);
+  for (const [name, days, size] of [["results-RUN-greenhouse_4-local_potato", 240, 180000], ["results-RUN-field_12-local_potato", 500, 420000]]) {
+    const old = path.join(home, "results", name), at = Date.now() / 1000 - days * 86400; fs.mkdirSync(old, { recursive: true });
+    fs.writeFileSync(path.join(old, "run_manifest.json"), '{"status": "completed"}'); fs.writeFileSync(path.join(old, "report.pdf"), "x".repeat(size));
+    for (const file of fs.readdirSync(old)) fs.utimesSync(path.join(old, file), at, at);
+  }
+  await page.click("#free-space"); await page.waitForSelector("#old-list .old");
+  assert.strictEqual(await page.locator("#old-list .old").count(), 2); assert(await page.locator("#old-go").isDisabled(), "old results are chosen for the person");
+  await page.click("#old-12"); assert.strictEqual(await page.locator("#old-list .old").count(), 1); await page.click("#old-6");
+  await page.click("#old-all"); assert(/^2 items, /.test(await page.locator("#old-said").innerText())); await page.waitForTimeout(250); await shot("window-free-space");
+  await page.click("#old-go"); await page.waitForSelector("#old-bin"); assert(!fs.existsSync(path.join(home, "results", "results-RUN-field_12-local_potato"))); await page.waitForTimeout(250); await shot("window-free-space-bin");
+  await page.click("#old-undo"); await page.waitForSelector('#toast:has-text("back in its place")'); assert(fs.existsSync(path.join(home, "results", "results-RUN-field_12-local_potato")));
 
   // The robot moves smoothly: nothing jumps between two frames, in place or in speed.
   for (const scene of ["leaf", "vortex", "pipette", "reader", "store"]) {

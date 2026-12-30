@@ -15,7 +15,7 @@ import time
 import webbrowser
 
 from virusmapper import DISPLAY_NAME
-from virusmapper.core import paths
+from virusmapper.core import paths, tools
 from virusmapper.gui import desktop
 from virusmapper.gui.server import Application, Server
 
@@ -58,7 +58,8 @@ def open_window(mode="auto", port=0):
                                   or _app_mode(application, server.url)):
             return 0
         if mode == "window":
-            _say("No window could be opened. Try `virusmapper gui --mode browser`.")
+            _say("Not done. No window could be opened.\nWhat to do: %s"
+                 % tools.as_typed_here("run `virusmapper gui --mode browser`."))
             return 1
         _browser_tab(application, server.url)
     except KeyboardInterrupt:

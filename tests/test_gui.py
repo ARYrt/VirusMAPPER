@@ -308,6 +308,21 @@ class RunTests(GuiTestCase):
         self.assertAlmostEqual(call["identity"][0], record["identity"]["mean_percent"])
         self.assertIn("ref_below_species_demarcation", call["flags"])
 
+    def test_reads_that_fit_two_references_are_said_in_the_words_of_the_report(self):
+        self.start("positive")
+        directory = self.finish(self.runner)["result"]["directory"]
+        self.assertIsNone(runs.load(directory)["payload"]["viruses"][0]["tied_note"])
+        path = runs._results_file(directory)
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        payload["viruses"][0]["reads"]["tied"] = 7
+        payload["viruses"][0]["tied_with"] = ["NC_000001.1"]
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+        record = runs.load(directory)["payload"]["viruses"][0]
+        self.assertEqual(record["tied_note"], report.tied_note(record))
+        self.assertIn("fit another reference equally well (NC_000001.1)", record["tied_note"])
+
     def test_the_drawn_depth_agrees_with_the_engine(self):
         result = pipeline.run(r1=reads("positive", 1), r2=reads("positive", 2),
                               database=self.demo, output_root=self.out)

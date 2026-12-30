@@ -15,6 +15,7 @@ import threading
 import time
 import urllib.parse
 import webbrowser
+from datetime import datetime
 
 from virusmapper import LICENCE_NOTICE, LICENCE_STATUS, __version__
 from virusmapper.core import (
@@ -340,6 +341,19 @@ class Application:
 
         return self.files.binned()
 
+    def api_files_old(self, query):
+        """Old results and databases, offered for the bin. Nothing is moved here."""
+
+        months = query["months"]
+        if months not in (6, 12):
+            raise ValueError("choose 6 months or 1 year")
+        used = {}
+        for run in runs.history(runs.default_roots(self.output_root)):
+            if run["started_at"]:
+                at = datetime.fromisoformat(run["started_at"]).timestamp()
+                used[run["database"]] = max(at, used.get(run["database"], 0))
+        return {"entries": self.files.old(183 if months == 6 else 365, used)}
+
     def api_files_change(self, query):
         """One change, by name. Refused while a job may be using the files."""
 
@@ -407,6 +421,12 @@ class Application:
             description=query.get("description") or None,
             query=query.get("query") or None))
         return self.runner.snapshot()
+
+    def api_sequence_kinds(self, query):
+        """Whether the chosen files are GenBank, FASTA or both, read from their first lines."""
+
+        kinds = {build.sniff(path) for path in query["files"]}
+        return {"genbank": "genbank" in kinds, "fasta": "fasta" in kinds}
 
     def api_metadata_template(self, query):
         """A metadata table to fill in, written where the person said and shown there."""

@@ -51,6 +51,43 @@ const discard = attempt(async (places) => {
   filesAt.undo = { text: plainNames(places.map(baseName)) + " moved to the bin", run: () => changeFiles("restore", { ids }) };
   filesAt.ticked.clear(); viewFiles();
 });
+// Old results and databases, chosen by hand and moved to the bin together. The
+// bin still takes room, so the last step says so and leads there.
+const freeSpace = attempt(async () => {
+  if (busy()) throw new Error("Wait until the analysis or the build has finished.");
+  const lists = { 6: (await call("files-old", { months: 6 })).entries, 12: (await call("files-old", { months: 12 })).entries };
+  const chosen = await sheet("Free up space", (inside, footer, close) => {
+    let months = 6; const ticks = new Set(); const list = el("div", { class: "card file-list", id: "old-list" });
+    const ages = [[6, "6 months"], [12, "1 year"]].map(([value, label]) => el("button", { id: "old-" + value, onclick: () => { months = value; ticks.clear(); draw(); } }, label));
+    const all = el("button", { class: "link", id: "old-all", onclick: () => { const every = ticks.size === lists[months].length; ticks.clear(); if (!every) lists[months].forEach((one) => ticks.add(one)); draw(); } });
+    const said = el("span", { class: "quiet small grow", id: "old-said", role: "status" });
+    const go = el("button", { class: "button primary", id: "old-go", onclick: () => close([...ticks]) }, "Move to the bin");
+    const tell = () => {
+      go.disabled = !ticks.size; all.textContent = ticks.size && ticks.size === lists[months].length ? "Untick all" : "Tick all"; all.hidden = !lists[months].length;
+      said.textContent = ticks.size ? plural(ticks.size, "item") + ", " + bytes([...ticks].reduce((sum, one) => sum + one.bytes, 0)) : "";
+    };
+    const draw = () => {
+      ages.forEach((button, i) => button.setAttribute("aria-pressed", String(months === [6, 12][i])));
+      list.replaceChildren(...(lists[months].length ? lists[months].map((one) => {
+        const box = el("input", { type: "checkbox", checked: ticks.has(one), onchange: () => { if (box.checked) ticks.add(one); else ticks.delete(one); tell(); } });
+        return el("label", { class: "old" }, box, icon(one.kind === "database" ? "database" : "result"), el("span", { class: "grow" }, el("b", { class: "ellipsis", title: one.name }, one.name), el("span", { class: "quiet small" }, KIND_WORDS[one.kind] + (one.kind === "database" ? ", last used " : ", from ") + new Date(one.last * 1000).toLocaleDateString([], { dateStyle: "medium" }))), el("b", { class: "num" }, bytes(one.bytes)));
+      }) : [el("p", { class: "quiet file-none" }, "Nothing is that old.")]));
+      tell();
+    };
+    inside.append(el("div", { class: "beside-link" }, el("span", {}, "Not used for"), el("div", { class: "segmented", role: "group", "aria-label": "Not used for" }, ages), info("Free up space", "Only results and databases in VirusMAPPER's own folders are listed. The demo database, My files and folders of your own are never touched. A database counts from the last result made with it."), el("span", { class: "grow" }), all), list);
+    footer.append(said, el("button", { class: "button", onclick: () => close(null) }, "Cancel"), go); draw();
+  });
+  if (!chosen || !chosen.length) return;
+  const ids = await changeFiles("discard", { places: chosen.map((one) => one.place) });
+  const back = () => changeFiles("restore", { ids }), size = bytes(chosen.reduce((sum, one) => sum + one.bytes, 0));
+  filesAt.undo = { text: plainNames(chosen.map((one) => one.name)) + " moved to the bin", run: back };
+  const next = await sheet("In the bin, not deleted yet", (inside, footer, close) => {
+    inside.append(el("p", {}, plural(chosen.length, "item") + " can still be put back. Empty the bin to free " + size + "."));
+    footer.append(el("button", { class: "button", id: "old-undo", onclick: () => close("undo") }, "Put back"), el("span", { class: "grow" }), el("button", { class: "button", onclick: () => close(null) }, "Later"), el("button", { class: "button primary", id: "old-bin", onclick: () => close("bin") }, "Open the bin"));
+  });
+  if (next === "undo") { await back(); filesAt.undo = null; toast("Everything is back in its place"); }
+  if (next === "bin") { filesAt.bin = true; show("files"); } else if (["files", "databases", "history"].includes(app.view)) show(app.view);
+});
 const newFolder = attempt(async () => {
   const name = await askName("New folder", "", "Create"); if (!name) return;
   await changeFiles("create", { place: filesAt.place, name }); viewFiles();

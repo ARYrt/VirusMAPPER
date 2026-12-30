@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -51,6 +52,41 @@ class FilesTests(unittest.TestCase):
                       self.home, "/etc"):
             with self.subTest(place=place):
                 self.assertRaises((Refused, ValueError), self.files.locate, place)
+
+    def age(self, days, *parts):
+        """Make every file of a result or a database look written ``days`` ago."""
+
+        for folder, _inner, names in os.walk(self.path(*parts)):
+            for name in names:
+                os.utime(os.path.join(folder, name), (time.time() - days * 86400,) * 2)
+
+    def test_only_old_results_and_unused_databases_are_offered(self):
+        self.result("new")
+        self.result("old")
+        self.result("sorted", "older")
+        for name in ("idle", "busy", "demo-potato"):
+            self.write("databases", name, "catalogue.json",
+                       text=json.dumps({"catalogue_id": name}))
+            self.age(400, "databases", name)
+        self.write("files", "reads.fastq")
+        self.age(200, "results", "old")
+        self.age(400, "results", "sorted", "older")
+        self.age(900, "files")
+        used = {"busy": time.time() - 86400}
+
+        def offered(days):
+            return sorted(one["place"] for one in self.files.old(days, used))
+
+        self.assertEqual(offered(183), ["databases/idle", "results/old", "results/sorted/older"])
+        self.assertEqual(offered(365), ["databases/idle", "results/sorted/older"])
+        self.files.restore(self.files.discard(offered(183)))
+        self.assertEqual(offered(365), ["databases/idle", "results/sorted/older"])
+
+    def test_a_result_with_one_new_file_is_not_old(self):
+        self.result("read-again")
+        self.age(400, "results", "read-again")
+        self.write("results", "read-again", "report_light.pdf")
+        self.assertEqual(self.files.old(183), [])
 
     @unittest.skipIf(sys.platform == "win32", "links need a privilege on Windows")
     def test_a_link_is_not_followed(self):

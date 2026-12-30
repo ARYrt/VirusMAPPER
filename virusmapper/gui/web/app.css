@@ -318,3 +318,20 @@ details > summary::before { border-color: var(--unal); }
 @media (max-width: 1040px) { .file-date { display: none; } }
 /* a low window: every page of the program stays in sight */
 @media (max-height: 700px) { .nav-item { padding-block: 5px; } .brand { padding-bottom: 10px; } .launch { padding-top: 8px; } .launch-pad { flex-basis: 84px; min-height: 84px; } }
+
+/* A question whose recommended answer comes first and is already chosen. */
+.options { gap: 8px; }
+.option { border: 1px solid var(--line); border-radius: 11px; padding: 10px 13px; }
+.option.on { border-color: var(--accent); background: var(--accent-soft); }
+.option > label { display: flex; gap: 10px; align-items: flex-start; }
+.option input { margin-top: 3px; accent-color: var(--accent); }
+.option label .small { display: block; }
+.option em { font-style: normal; font-size: 11px; font-weight: 600; margin-left: 8px; padding: 1px 8px; border-radius: 9px; background: var(--accent-deep); color: #fff; }
+.option-more { margin: 8px 0 2px 24px; } .option-more[hidden] { display: none; }
+.option-more li .button { margin-right: 8px; } .option-more ol { margin: 0; padding-left: 18px; display: grid; gap: 7px; }
+.beside-link { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.notes { border: 1px solid var(--line); border-radius: 11px; } .notes > summary { padding: 10px 13px; }
+.notes-body { display: grid; gap: 12px; padding: 2px 13px 13px; }
+.old { display: flex; gap: 11px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line-soft); } .old:first-child { border-top: 0; }
+.old .grow { flex: 1; min-width: 0; } .old .grow > * { display: block; } #old-list { max-height: 330px; overflow: auto; }
+.beside-link .grow { flex: 1; }
