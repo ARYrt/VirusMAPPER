@@ -17,8 +17,8 @@ name: Promote qa to master
 #    be exempted from a ruleset on a personal repository, which is why the push
 #    is not made with it and why this workflow asks for no write permission.
 #
-# Approval for this repository is the principal author's, relayed by the
-# maintainer. See docs/project/PROPOSAL.md.
+# Approval is given by the reviewer named on the `release` environment. See
+# docs/project/release-gate.md.
 
 on:
   workflow_dispatch:

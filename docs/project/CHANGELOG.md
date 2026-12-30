@@ -18,8 +18,17 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   their headers changed, their bases and qualities did not.
 - **`.gitignore` covers secrets, PDF files and sequencing reads.** Only the
   simulated test files are tracked.
-- **The questions for PVDP's author are no longer kept in this repository**,
-  and the documents describe PVDP in neutral words.
+
+### Public pages keep to what a user needs
+
+- **The README's status table, the project page and the guides say what the
+  tool is and does**, and no longer carry notes about how the project is run.
+  The plain fact stays in each: the program runs on your own computer and
+  uploads nothing, and no laboratory has reviewed or endorsed this version.
+- **Removed from the repository:** `docs/project/PROPOSAL.md` and the two
+  documents in `docs/archive/`. They were project notes, and they are kept
+  outside the repository.
+- `tests/test_public_pages.py` keeps such notes out of the pages a user reads.
 
 ### The name is VirusMAPPER 2.0
 
@@ -60,7 +69,7 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - **The README says what each of the ten things is**, at the end of its first
   part, and `docs/README.md` lists the guides.
 - **Web addresses of the moved documents changed.** A link from outside to,
-  for example, `blob/dev/PROPOSAL.md` now needs `blob/dev/docs/project/PROPOSAL.md`.
+  for example, `blob/dev/DECISIONS.md` now needs `blob/dev/docs/project/DECISIONS.md`.
 - Decision records ADR-031 (long reports shown by name group, which the
   section "Reports as pages" below describes) and ADR-032 (this layout) are
   written.

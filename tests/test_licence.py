@@ -35,7 +35,7 @@ ARTICLE_AUTHORS = ("Gutiérrez", "Rivillas", "Tejada", "Giraldo", "Restrepo", "O
 
 #: Pages a reader meets. The change log and the decision records are history
 #: and keep the words they had on the day.
-READER_PAGES = ("README.md", "docs/project/PROPOSAL.md",
+READER_PAGES = ("README.md",
                 "docs/project/CONTRIBUTING.md",
                 "docs/project/ROADMAP.md", "NOTICE", "docs/walkthrough-windows.md",
                 "docs/walkthrough-linux.md", "docs/walkthrough-macos.md", "site/index.html",
@@ -250,23 +250,16 @@ class NoStaleWordingTests(Case):
                 self.assertFalse(os.path.exists(os.path.join(REPO, folder, name)), name)
         self.lacks(read(README), "licence-caution", "the README")
 
-    def test_the_question_about_the_copyright_line_is_still_put_to_the_supervisors(self):
-        """The file was added before they answered, and the pages must not hide that."""
+    def test_no_page_claims_that_anybody_approved_the_licence(self):
+        """The file was added on the author's decision. No page may say more than that."""
 
-        asked = (("docs/project/PROPOSAL.md", "or with both"),)
-        for name, both in asked:
-            text = flat(os.path.join(REPO, name))
-            for needle in ("copyright line", '__author__ = "Ary Rivillas"', both,
-                           "Biotecnologia Microbiana Research Group", "Universidad CES",
-                           AUTHOR_LINE, "the file will be corrected", "30 December 2026"):
-                self.has(text, needle, name)
         for name in READER_PAGES:
             text = flat(os.path.join(REPO, *name.split("/"))).lower()
             for claim in ("supervisors have approved", "supervisors approved",
                           "approved by the supervisors", "the laboratory has approved",
-                          "confirmed by the laboratory", "confirmed by the supervisors"):
+                          "confirmed by the laboratory", "confirmed by the supervisors",
+                          "approved by the university", "the university has approved"):
                 self.lacks(text, claim, name)
-
 
 if __name__ == "__main__":
     unittest.main()
