@@ -1,0 +1,8 @@
+# Only what the image copies. Docker reads this file because it sits beside the
+# Dockerfile and carries its name.
+*
+!virusmapper
+!testdata/catalogue
+!online_beta/job/worker.py
+**/__pycache__
+testdata/catalogue/sequences.n*

@@ -5,6 +5,13 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### Closed online beta (not deployed)
+
+- **`online_beta/`**: a private page over the unchanged command line tool, for
+  three invited people using their own research data, never the laboratory's
+  (ADR-026). It holds the page, the API, the job container, the AWS templates
+  with the spending stops, and a runbook. Nothing has been deployed.
+
 ### On `master`
 
 - **`master` holds the rework since 30 December 2026**, by its author's decision

@@ -1,0 +1,18 @@
+# Only for deploying the Worker with wrangler. Pasting worker.js into the
+# dashboard does the same; RUNBOOK.md has both.
+name = "virusmapper-beta"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Both off. Either one is a second public address, and the Access application
+# protects only the hostname below.
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "virusmapper-beta.actuallysmart.dev"
+custom_domain = true
+
+[vars]
+# The function's address, printed by scripts/deploy.sh. It is not a secret.
+ORIGIN = ""

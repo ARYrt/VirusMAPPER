@@ -1,0 +1,651 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  VirusMAPPER closed online beta, part 2 of 2. Everything that runs, and the
+  controls that stop it. See online_beta/RUNBOOK.md.
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: The job image, with its tag. deploy.sh fills this in.
+  CodeBucket:
+    Type: String
+  ApiCodeKey:
+    Type: String
+  StopCodeKey:
+    Type: String
+  PageOrigin:
+    Type: String
+    Description: Where the page is served from, for example https://beta.example.org
+    AllowedPattern: "https://[a-z0-9.-]+"
+  AccessTeamDomain:
+    Type: String
+    AllowedPattern: "[a-z0-9-]+\\.cloudflareaccess\\.com"
+  AccessAud:
+    Type: String
+    Description: The audience tag of the Cloudflare Access application
+    AllowedPattern: "[0-9a-f]{64}"
+  InvitedEmails:
+    Type: String
+    Description: Comma separated. people.sh changes this.
+    MinLength: 3
+  AlertEmail:
+    Type: String
+    Description: Who is told about spending
+    AllowedPattern: "[^@\\s]+@[^@\\s]+"
+  # The next four decide the worst case. deploy.sh refuses a combination that
+  # could pass the monthly ceiling (scripts/cost.py).
+  Vcpu:
+    Type: Number
+    Default: 4
+    AllowedValues: [1, 2, 4]
+  MemoryMb:
+    Type: Number
+    Default: 8192
+  MaxMinutes:
+    Type: Number
+    Default: 60
+    MinValue: 5
+    MaxValue: 720
+  TimeoutSeconds:
+    Type: Number
+    Default: 3600
+    Description: MaxMinutes in seconds. deploy.sh works it out; templates cannot multiply.
+  RunsPerMonth:
+    Type: Number
+    Default: 60
+    MinValue: 1
+  MaxTotalBytes:
+    Type: Number
+    Default: 200000000
+  StopAtUsd:
+    Type: Number
+    Default: 15
+    Description: The month's spend at which AWS stops the service
+    MinValue: 1
+    MaxValue: 19
+  BudgetScope:
+    Type: String
+    Default: account
+    AllowedValues: [account, tag]
+    Description: >-
+      account counts everything in the AWS account, so it can only stop too
+      early. tag counts resources tagged project=virusmapper-beta, and reads
+      zero until that tag is activated in the Billing console.
+
+Conditions:
+  TagScope: !Equals [!Ref BudgetScope, tag]
+
+Resources:
+  # ---- network: one public subnet, nothing listening ----------------------
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.90.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - {Key: Name, Value: !Ref AWS::StackName}
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.90.0.0/25
+
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref RouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref Subnet
+      RouteTableId: !Ref RouteTable
+
+  # Free, and keeps reads and results off the public internet path.
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Gateway
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      RouteTableIds: [!Ref RouteTable]
+
+  JobSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Jobs reach AWS over HTTPS and nothing reaches them
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - Description: HTTPS to ECR, CloudWatch Logs and S3
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+
+  # ---- storage --------------------------------------------------------------
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      # One day means the midnight UTC after a full day has passed: 24 to 48
+      # hours. The job deletes its own upload when it ends; this is the net.
+      LifecycleConfiguration:
+        Rules:
+          - Id: uploads
+            Status: Enabled
+            Prefix: uploads/
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+          - Id: results
+            Status: Enabled
+            Prefix: results/
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Ref PageOrigin]
+            AllowedMethods: [POST, GET]
+            AllowedHeaders: ["*"]
+            MaxAge: 3000
+
+  DataBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DataBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt DataBucket.Arn
+              - !Sub "${DataBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  Table:
+    Type: AWS::DynamoDB::Table
+    UpdateReplacePolicy: Delete
+    DeletionPolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+      TimeToLiveSpecification:
+        AttributeName: expires
+        Enabled: true
+
+  # ---- the job --------------------------------------------------------------
+  JobLogs:
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
+    DeletionPolicy: Delete
+    Properties:
+      LogGroupName: !Sub /${AWS::StackName}/job
+      RetentionInDays: 7
+
+  JobExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  # What the code inside the container may do: read and delete uploads, write
+  # results. It cannot list the bucket, read results or start anything.
+  JobRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: files
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:DeleteObject]
+                Resource: !Sub "${DataBucket.Arn}/uploads/*"
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${DataBucket.Arn}/results/*"
+
+  ComputeEnvironment:
+    Type: AWS::Batch::ComputeEnvironment
+    Properties:
+      Type: MANAGED
+      State: ENABLED
+      ReplaceComputeEnvironment: false
+      ComputeResources:
+        Type: FARGATE
+        # Exactly one job's worth, so a second run waits for the first.
+        MaxvCpus: !Ref Vcpu
+        Subnets: [!Ref Subnet]
+        SecurityGroupIds: [!Ref JobSecurityGroup]
+
+  JobQueue:
+    Type: AWS::Batch::JobQueue
+    Properties:
+      Priority: 1
+      State: ENABLED
+      ComputeEnvironmentOrder:
+        - Order: 1
+          ComputeEnvironment: !Ref ComputeEnvironment
+
+  JobDefinition:
+    Type: AWS::Batch::JobDefinition
+    DependsOn: [DefaultRoute, SubnetRoutes]
+    Properties:
+      JobDefinitionName: !Sub ${AWS::StackName}-run
+      Type: container
+      PlatformCapabilities: [FARGATE]
+      PropagateTags: true
+      Tags:
+        project: virusmapper-beta
+      RetryStrategy:
+        Attempts: 1
+      Timeout:
+        # Counted by AWS from the moment the container starts.
+        AttemptDurationSeconds: !Ref TimeoutSeconds
+      ContainerProperties:
+        Image: !Ref ImageUri
+        JobRoleArn: !GetAtt JobRole.Arn
+        ExecutionRoleArn: !GetAtt JobExecutionRole.Arn
+        RuntimePlatform:
+          OperatingSystemFamily: LINUX
+          CpuArchitecture: X86_64
+        FargatePlatformConfiguration:
+          PlatformVersion: LATEST
+        NetworkConfiguration:
+          AssignPublicIp: ENABLED
+        ResourceRequirements:
+          - {Type: VCPU, Value: !Ref Vcpu}
+          - {Type: MEMORY, Value: !Ref MemoryMb}
+        Environment:
+          - {Name: BUCKET, Value: !Ref DataBucket}
+          - {Name: THREADS, Value: !Ref Vcpu}
+        LogConfiguration:
+          LogDriver: awslogs
+          Options:
+            awslogs-group: !Ref JobLogs
+            awslogs-region: !Ref AWS::Region
+            awslogs-stream-prefix: run
+
+  # ---- the API ---------------------------------------------------------------
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
+    DeletionPolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-api
+      RetentionInDays: 7
+
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: api
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ApiLogs.Arn
+              # PutObject is what lets this role sign an upload form.
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+                Resource: !Sub "${DataBucket.Arn}/uploads/*"
+              - Effect: Allow
+                Action: [s3:GetObject, s3:DeleteObject]
+                Resource: !Sub "${DataBucket.Arn}/results/*"
+              # Without this, asking about a missing file answers 403, not 404.
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt DataBucket.Arn
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Scan
+                Resource: !GetAtt Table.Arn
+              - Effect: Allow
+                Action: [batch:SubmitJob, batch:TagResource]
+                Resource:
+                  - !Ref JobQueue
+                  - !Sub arn:${AWS::Partition}:batch:${AWS::Region}:${AWS::AccountId}:job-definition/${AWS::StackName}-run
+                  - !Sub arn:${AWS::Partition}:batch:${AWS::Region}:${AWS::AccountId}:job-definition/${AWS::StackName}-run:*
+                  - !Sub arn:${AWS::Partition}:batch:${AWS::Region}:${AWS::AccountId}:job/*
+              - Effect: Allow
+                Action: [batch:TerminateJob, batch:CancelJob]
+                Resource: !Sub arn:${AWS::Partition}:batch:${AWS::Region}:${AWS::AccountId}:job/*
+              # AWS offers no narrower scope for this one.
+              - Effect: Allow
+                Action: batch:DescribeJobs
+                Resource: "*"
+
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-api
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: app.handler
+      MemorySize: 256
+      Timeout: 20
+      Role: !GetAtt ApiRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref ApiLogs
+      Code:
+        S3Bucket: !Ref CodeBucket
+        S3Key: !Ref ApiCodeKey
+      Environment:
+        Variables:
+          BUCKET: !Ref DataBucket
+          TABLE: !Ref Table
+          JOB_QUEUE: !Ref JobQueue
+          JOB_DEFINITION: !Ref JobDefinition
+          ACCESS_TEAM_DOMAIN: !Ref AccessTeamDomain
+          ACCESS_AUD: !Ref AccessAud
+          INVITED_EMAILS: !Ref InvitedEmails
+          RUNS_PER_MONTH: !Ref RunsPerMonth
+          MAX_TOTAL_BYTES: !Ref MaxTotalBytes
+          MAX_MINUTES: !Ref MaxMinutes
+
+  # Reachable by anyone who has the address, which is why the function checks
+  # the identity Cloudflare signed on every request.
+  ApiUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: NONE
+      TargetFunctionArn: !Ref ApiFunction
+
+  # Function URLs made since October 2025 need both of these.
+  ApiUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  # ---- the stop ---------------------------------------------------------------
+  StopLogs:
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
+    DeletionPolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-stop
+      RetentionInDays: 30
+
+  StopRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: stop
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt StopLogs.Arn
+              - Effect: Allow
+                Action: [lambda:PutFunctionConcurrency, lambda:UpdateFunctionUrlConfig]
+                Resource: !GetAtt ApiFunction.Arn
+              - Effect: Allow
+                Action: batch:UpdateJobQueue
+                Resource: !Ref JobQueue
+              - Effect: Allow
+                Action: batch:TerminateJob
+                Resource: !Sub arn:${AWS::Partition}:batch:${AWS::Region}:${AWS::AccountId}:job/*
+              - Effect: Allow
+                Action: batch:ListJobs
+                Resource: "*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt DataBucket.Arn
+              - Effect: Allow
+                Action: s3:DeleteObject
+                Resource: !Sub "${DataBucket.Arn}/uploads/*"
+
+  StopFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-stop
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: stop.handler
+      MemorySize: 256
+      Timeout: 120
+      Role: !GetAtt StopRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref StopLogs
+      Code:
+        S3Bucket: !Ref CodeBucket
+        S3Key: !Ref StopCodeKey
+      Environment:
+        Variables:
+          JOB_QUEUE: !Ref JobQueue
+          API_FUNCTION: !Ref ApiFunction
+          BUCKET: !Ref DataBucket
+
+  StopTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - Protocol: lambda
+          Endpoint: !GetAtt StopFunction.Arn
+
+  StopTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref StopTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: BudgetsMayPublish
+            Effect: Allow
+            Principal: {Service: budgets.amazonaws.com}
+            Action: SNS:Publish
+            Resource: !Ref StopTopic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:budgets::${AWS::AccountId}:*
+
+  StopPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref StopFunction
+      Action: lambda:InvokeFunction
+      Principal: sns.amazonaws.com
+      SourceArn: !Ref StopTopic
+
+  # Attached to the API's role by the budget. The role then can do nothing,
+  # and every upload form it signed stops working too.
+  DenyPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Attached by the budget action when the month reaches its limit
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: BudgetReached
+            Effect: Deny
+            Action: "*"
+            Resource: "*"
+
+  BudgetActionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: budgets.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/*
+      Policies:
+        - PolicyName: attach-the-deny-policy-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [iam:AttachRolePolicy, iam:DetachRolePolicy]
+                Resource: !GetAtt ApiRole.Arn
+                Condition:
+                  ArnEquals:
+                    iam:PolicyARN: !Ref DenyPolicy
+
+  # No BudgetName: with a fixed name, a change that replaces the budget fails.
+  Budget:
+    Type: AWS::Budgets::Budget
+    DependsOn: [StopTopicPolicy, StopPermission]
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref StopAtUsd
+          Unit: USD
+        # Credits and refunds are left out, so spending counts before they
+        # hide it. Tax counts.
+        CostTypes:
+          IncludeCredit: false
+          IncludeRefund: false
+          IncludeTax: true
+        CostFilters: !If
+          - TagScope
+          - TagKeyValue: ["user:project$virusmapper-beta"]
+          - !Ref AWS::NoValue
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 33}
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref AlertEmail}
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 66}
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref AlertEmail}
+        # Reaching the limit calls the stop function.
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 99}
+          Subscribers:
+            - {SubscriptionType: SNS, Address: !Ref StopTopic}
+            - {SubscriptionType: EMAIL, Address: !Ref AlertEmail}
+
+  BudgetAction:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: !Ref Budget
+      ActionType: APPLY_IAM_POLICY
+      ApprovalModel: AUTOMATIC
+      NotificationType: ACTUAL
+      ActionThreshold:
+        Type: PERCENTAGE
+        Value: 99
+      ExecutionRoleArn: !GetAtt BudgetActionRole.Arn
+      Definition:
+        IamActionDefinition:
+          PolicyArn: !Ref DenyPolicy
+          Roles: [!Ref ApiRole]
+      Subscribers:
+        - {Type: EMAIL, Address: !Ref AlertEmail}
+
+Outputs:
+  FunctionUrl:
+    Description: What the Cloudflare Worker forwards to
+    Value: !GetAtt ApiUrl.FunctionUrl
+  ApiFunction:
+    Value: !Ref ApiFunction
+  ApiRole:
+    Value: !Ref ApiRole
+  StopFunction:
+    Value: !Ref StopFunction
+  DataBucket:
+    Value: !Ref DataBucket
+  Table:
+    Value: !Ref Table
+  JobQueue:
+    Value: !Ref JobQueue
+  DenyPolicy:
+    Value: !Ref DenyPolicy
+  BudgetName:
+    Value: !Ref Budget
+  BudgetActionId:
+    Value: !GetAtt BudgetAction.ActionId

@@ -1,0 +1,127 @@
+{
+ "run": {
+  "run_id": "5d9a96609f98",
+  "sample": "demo_divergent_R1",
+  "total_reads": 2400,
+  "collapsed_reads": 2091,
+  "aligner": "dc-megablast",
+  "host_subtraction": null
+ },
+ "catalogue": {
+  "catalogue_id": "virusmapper-demo",
+  "version": "1",
+  "catalogue_class": "demo",
+  "catalogue_class_description": "The five-genome demo catalogue shipped for the walkthrough. Not a screening database.",
+  "built_by": "scripts/make_testdata.py",
+  "ictv_msl": null,
+  "sequence_file": "sequences.fasta",
+  "record_count": 5,
+  "notes": "Demo catalogue for the bundled walkthrough. Five complete potato virus reference genomes. Not a screening database: build a real one with `virusmapper db build`. ICTV species names are unset because they were not verified against a release.",
+  "format": "json",
+  "catalogue_sha256": "sha256:74321e82fbcfc2d2fa0d6cee5c77a5bac308f56972b981eef3e8800c43c14b60",
+  "sequence_sha256": "sha256:cfbecd04a57ca2c2064b82cf07aaf561ba45db96e541a7c948afc0899c9a58f9"
+ },
+ "flags": [
+  {
+   "flag": "dedup_strand_collapsed",
+   "stage": "dedup",
+   "severity": "info",
+   "description": "reads collapsed with their reverse complement",
+   "count": 309
+  },
+  {
+   "flag": "host_filter_skipped",
+   "stage": "host",
+   "severity": "info",
+   "description": "no host database supplied",
+   "count": 1
+  },
+  {
+   "flag": "ref_below_species_demarcation",
+   "stage": "call",
+   "severity": "warn",
+   "description": "identity below the species demarcation: evidence of a virus in the genus, not of this species",
+   "count": 1,
+   "detail": [
+    "NC_001616.1"
+   ]
+  },
+  {
+   "flag": "ref_tie_position",
+   "stage": "call",
+   "severity": "warn",
+   "description": "positions where no base won the vote",
+   "count": 4,
+   "detail": [
+    "NC_001616.1"
+   ]
+  }
+ ],
+ "viruses": [
+  {
+   "reference": "NC_001616.1",
+   "taxonomy": {
+    "name": "Potato virus Y",
+    "genus": "Potyvirus",
+    "family": "Potyviridae",
+    "ictv_species": null,
+    "ictv_msl": null
+   },
+   "reads": {
+    "unique": 1997,
+    "total": 2292,
+    "rpm": 955000.0
+   },
+   "coverage": {
+    "breadth_fraction": 0.9998,
+    "depth_mean": 23.37,
+    "depth_median": 23.0,
+    "depth_max": 42,
+    "uncovered_positions": 2
+   },
+   "identity": {
+    "mean_percent": 86.19,
+    "basis": "alignment",
+    "below_species_demarcation": true
+   },
+   "evalue": {
+    "median": 2.43e-29,
+    "best": 2.27e-42
+   },
+   "evenness": 0.9934,
+   "dispersion": 2.0072,
+   "confidence_percent": 100.0,
+   "confidence_basis": "pvdp-2021-logistic",
+   "consensus": {
+    "length": 9702,
+    "called_positions": 9704,
+    "reference_length": 9704,
+    "ambiguous_positions": 2,
+    "tie_positions": 4,
+    "coverage_percent": 99.98,
+    "identity_percent": 85.02,
+    "identity_basis": "covered_positions"
+   },
+   "call": "weak",
+   "call_reasons": [
+    "breadth=0.9997938994229184 (floor 0.5)",
+    "depth_median=23.0 (floor 10)",
+    "reads=2292 (floor 10)",
+    "confidence=100.0 (floor 50.0)",
+    "rpm=955000.0 (floor 0.1)",
+    "evenness=0.9934 (floor 0.5)"
+   ],
+   "call_failures": [
+    "mean_identity=86.19 (floor 90.0)"
+   ],
+   "is_demo_slice": false,
+   "confirmation_required": true,
+   "flags": [
+    "ref_below_species_demarcation",
+    "ref_tie_position"
+   ]
+  }
+ ],
+ "viruses_total": 1,
+ "report_text": "! VirusMAPPER is a screening and triage tool, not a diagnostic. It reports\n! sequence similarity between reads and a reference catalogue. High-throughput\n! sequencing does not establish causality. Confirm every reported record with an\n! independent targeted assay (EPPO PM 7/151).\n\nVirusMAPPER run 5d9a96609f98\nsample: demo_divergent_R1\ncatalogue: virusmapper-demo 1 (5 references searched)\ncatalogue class: demo\n  ! The five-genome demo catalogue shipped for the walkthrough. Not a screening\n  ! database.\nreads: 2400 total, 2091 non-redundant\nhost subtraction: none (no --host-db given)\n\nReads aligned to the following references. This is sequence similarity, not a diagnosis.\n\nACCESSION      CLOSEST REFERENCE              CALL                READS        RPM  BREADTH   IDENT   CONF\nNC_001616.1    Potato virus Y                 weak                 2292   955000.0   100.0%   86.2% 100.0\n                 -> below the species demarcation: evidence of a virus in genus Potyvirus, NOT of Potato virus Y.\n\nQC flags:\n  [info] dedup_strand_collapsed x309 - reads collapsed with their reverse complement\n  [info] host_filter_skipped x1 - no host database supplied\n  [warn] ref_below_species_demarcation x1 - identity below the species demarcation: evidence of a virus in the genus, not of this species\n  [warn] ref_tie_position x4 - positions where no base won the vote\n\nA reported record means reads were found that align to that reference. It does\nnot mean the plant is infected, and it does not establish that the named\nspecies is what is present.\n\nConfidence is a read-distribution score: an empirical logistic fit over\ncoverage evenness and dispersion, trained on the twelve characterised datasets\nof Gutierrez et al. 2021 (PMPP 113:101604). It measures how much the shape of\nthe alignment distribution along the reference resembles a true positive. It is\nNOT a probability of infection and must never be presented as one. Read it\ntogether with the call, the flags and the mean identity; a record can score 100\nand still be a divergent virus in the genus rather than the species named\nbeside it.\n\nHigh-throughput sequencing does not establish causality. Confirm every reported\nrecord with an independent targeted assay (EPPO PM 7/151).\n\nNo sensitivity, specificity, false positive rate, limit of detection or\naccuracy figure is stated anywhere in this tool, because none has been measured\nfor it. There is no wet-lab validation."
+}

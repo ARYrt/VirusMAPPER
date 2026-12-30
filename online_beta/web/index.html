@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1f2738">
+<title>VirusMAPPER closed beta</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="palette.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<nav class="sidebar" aria-label="Main">
+  <div class="brand">
+    <img src="icon.svg" alt="" width="34" height="34">
+    <div><b>VirusMAPPER</b><span>Closed online beta</span></div>
+  </div>
+  <button type="button" class="nav-item" id="nav-new">New run</button>
+  <h2 class="nav-title" id="runs-title">Your runs</h2>
+  <div class="nav-group" id="run-list" role="group" aria-labelledby="runs-title"></div>
+  <div class="nav-foot"><span class="quiet">Signed in as </span><b id="who">checking</b></div>
+</nav>
+
+<main>
+  <header class="toolbar">
+    <div class="grow">
+      <h1 id="title" tabindex="-1">New run</h1>
+      <div class="sub" id="subtitle"></div>
+    </div>
+    <div class="actions" id="actions"></div>
+  </header>
+
+  <div class="content">
+    <div id="alert" role="alert"></div>
+    <noscript><p class="callout error">This page needs JavaScript to upload files and show results.</p></noscript>
+
+    <form id="new-view" class="stack" novalidate hidden>
+      <section class="callout stop" aria-labelledby="lab-title">
+        <h2 id="lab-title">Do not upload the laboratory's material</h2>
+        <p>Sequence data from the Laboratorio de Microbiología Industrial, Universidad Nacional de Colombia Sede Medellín, stays on that laboratory's computers and must never be uploaded here. Upload only reads from your own research that you are allowed to share with a cloud service. This page runs on a private Amazon Web Services account, outside your institution.</p>
+        <label class="check"><input type="checkbox" id="own-data" required>
+          <span>These files are my own research data, not that laboratory's material, and I may share them with a cloud service.</span></label>
+      </section>
+
+      <section class="group" aria-labelledby="reads-title">
+        <h2 id="reads-title">Reads</h2>
+        <div class="card">
+          <div class="row file" data-role="r1"><span class="label" id="l-r1">Reads, or mate 1</span>
+            <span class="grow name quiet" id="n-r1">FASTQ, plain or gzipped</span>
+            <button type="button" class="link clear" hidden aria-label="Remove the reads file">Remove</button>
+            <label class="button"><input type="file" id="f-r1" accept=".fastq,.fq,.gz" aria-describedby="n-r1" aria-labelledby="l-r1"><span aria-hidden="true">Choose</span></label></div>
+          <div class="row file" data-role="r2"><span class="label" id="l-r2">Mate 2</span>
+            <span class="grow name quiet" id="n-r2">Optional, for paired-end reads</span>
+            <button type="button" class="link clear" hidden aria-label="Remove the mate 2 file">Remove</button>
+            <label class="button"><input type="file" id="f-r2" accept=".fastq,.fq,.gz" aria-describedby="n-r2" aria-labelledby="l-r2"><span aria-hidden="true">Choose</span></label></div>
+          <div class="row"><label class="label" for="label">Run name</label>
+            <input type="text" id="label" class="grow" maxlength="80" autocomplete="off" placeholder="Optional, so you can recognise it later"></div>
+        </div>
+      </section>
+
+      <fieldset class="group">
+        <legend>Compare against</legend>
+        <div class="choices">
+          <label class="card choice"><input type="radio" name="catalogue" value="own" checked>
+            <span class="body"><b>My own references</b>
+              <span class="quiet">Reads are compared only with the sequences in the file you give. This is the choice for real work.</span></span></label>
+          <label class="card choice"><input type="radio" name="catalogue" value="demo">
+            <span class="body"><b>Demo catalogue</b>
+              <span class="quiet">Five potato virus genomes (PVY, PVX, PVS, PLRV and one segment of PYVV). It is for trying the page, not for screening a sample.</span></span></label>
+        </div>
+        <div class="card" id="reference-card">
+          <div class="row file" data-role="reference"><span class="label" id="l-reference">Reference file</span>
+            <span class="grow name quiet" id="n-reference">FASTA or GenBank, plain or gzipped</span>
+            <button type="button" class="link clear" hidden aria-label="Remove the reference file">Remove</button>
+            <label class="button"><input type="file" id="f-reference" accept=".fasta,.fa,.fna,.fas,.gb,.gbk,.gbff,.gz" aria-describedby="n-reference" aria-labelledby="l-reference"><span aria-hidden="true">Choose</span></label></div>
+        </div>
+      </fieldset>
+
+      <section class="card submit" aria-label="Size and start">
+        <div class="meter">
+          <div class="meter-text"><span>Total size</span><b class="num" id="total" aria-live="polite"></b></div>
+          <progress id="total-bar" max="1" value="0" aria-label="Size used of the limit"></progress>
+          <p class="problem small" id="form-problem" role="status"></p>
+        </div>
+        <div class="go"><button type="submit" class="button primary large" id="start">Upload and run</button>
+          <span class="quiet small" id="left"></span></div>
+      </section>
+      <p class="quiet small retention">Your uploaded files are deleted when the run ends. Results are deleted within two days, so download what you want to keep.</p>
+    </form>
+
+    <div id="run-view" class="results" hidden></div>
+  </div>
+
+  <footer class="notice" role="note"><p id="notice">VirusMAPPER is a screening and triage tool, not a diagnostic.</p></footer>
+</main>
+</body>
+</html>

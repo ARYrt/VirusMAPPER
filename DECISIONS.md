@@ -659,3 +659,39 @@ the thesis version and carries a note instead.
 *What would change it.* The supervisors' answers. A licence makes a release possible; an
 objection to the rework being on `master` at all would be met by moving `master` back to
 `thesis-v1.0`, which stays possible because that branch and this history are kept.
+
+---
+
+## ADR-026 — A closed online beta for three invited people, with their own data and never the laboratory's
+**2026-12-30. Accepted as code, not deployed. Asked for by the thesis author.**
+
+The author wants two friends who are doing a PhD, and himself, to be able to try the tool on their
+own reads without installing it. `online_beta/` is that: a private page, on the author's own AWS
+account, over the unchanged command line tool.
+
+**This does not reopen ADR-024.** That record withdrew a service for the laboratory, because the
+laboratory's sequence data does not leave its computers. This one takes no laboratory data. The
+page says so above the upload control and refuses a run until the person confirms it. A sentence
+and a checkbox cannot tell one FASTQ from another, so the rule rests on three people the author
+knows, which is one reason the list is limited to three.
+
+**Decided.**
+
+1. **Each run is a short container job** (AWS Batch on Fargate), so nothing can be left running.
+2. **Runs are counted, and the count is the ceiling.** Runs per month × longest run × price stays
+   under 20 dollars, and `scripts/cost.py` refuses to deploy settings where it does not. An AWS
+   budget with an action is the second stop. It is not the first, because billing data arrives
+   hours late and AWS offers no true cap.
+3. **Identity is checked twice.** Cloudflare Access e-mails a code to invited addresses, and the
+   function verifies Cloudflare's signature and its own list.
+4. **The reference is the person's own file, or the bundled demo catalogue.** The April 2020 thesis
+   test database is not offered: its curation is undocumented and nobody has granted its
+   redistribution.
+5. **Uploads are deleted when the run ends**, whatever the outcome, with a storage rule behind it.
+
+*Rejected.* An open sign-up. A budget alert alone, which tells and does not stop. A function without
+a job, because a run of 200 MB took between 3 and 24 minutes in tests, depending mostly on the size
+of the reference, too close to the function's own limit.
+
+*What would change it.* Either supervisor asking for it to be taken down, which is one script. More
+than three people, which would need this decision made again and not a larger number in a file.

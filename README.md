@@ -603,6 +603,7 @@ What is asked of the group's two supervisors about the licence is in
 | [`NCBI_CLIENT.md`](NCBI_CLIENT.md) | The designed, not yet built, NCBI fetch client |
 | [`PACKAGING.md`](PACKAGING.md) | The Phase 2 packaging plan, now largely superseded by `packaging/` |
 | [`LAB_CLOUD.md`](LAB_CLOUD.md) | A proposal for computing the laboratory itself would own, for heavy jobs. **Nothing built.** It replaces a withdrawn proposal for a hosted page |
+| [`online_beta/`](online_beta/README.md) | A closed online beta for three invited people using their own research data, never the laboratory's. **Written, not deployed** |
 
 ## Historical notes
 
