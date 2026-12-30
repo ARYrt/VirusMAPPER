@@ -294,7 +294,8 @@ class SlotTests(unittest.TestCase):
         work = tempfile.mkdtemp(prefix="virusmapper-site-")
         self.addCleanup(shutil.rmtree, work, ignore_errors=True)
         site = os.path.join(work, "site")
-        shutil.copytree(build_site.SITE, site)
+        # Without the real pictures, so that each test chooses which exist.
+        shutil.copytree(build_site.SITE, site, ignore=shutil.ignore_patterns("*.png", "*.gif"))
         for name in media:
             with open(os.path.join(site, "media", name), "wb") as handle:
                 handle.write(b"GIF89a")
