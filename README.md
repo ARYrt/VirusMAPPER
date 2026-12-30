@@ -119,10 +119,32 @@ The download leaves out what only somebody who changes the code needs: the
 tests, the scripts that draw the pictures and the project page. `git clone`
 gets all of it; see [Contributing](docs/project/CONTRIBUTING.md).
 
+### That's it
+
+If the program opened and showed you a first result, you are done with this
+page. The part above is all you need to use VirusMAPPER day to day.
+
+---
+
 # In detail
 
-Everything below is reference: what the tool claims and does not, the command
-line, databases, and how the project is kept.
+**From here on it is the long read: the novel, after the quick card above.**
+This part is the reference. It is long and dense, and it is written to be
+looked up when you have a question, not read in one sitting. It is also where
+the important things are said in full, so do not skip it for good.
+
+| If you want to know | Read |
+| --- | --- |
+| What a result means, and what it does not | [Scope and disclaimer](#scope-and-disclaimer), then [Interpreting results](#interpreting-results) |
+| How to use the command line | [Use](#use) |
+| How to search a database of your own | [Custom Databases](#custom-databases) |
+| What comes with the program to try it | [Test files](#test-files) |
+| What to do when something fails | [Troubleshooting](#troubleshooting) |
+| Where the code and the method come from | [Licence and provenance](#licence-and-provenance), [Acknowledgements and references](#acknowledgements-and-references) |
+
+**If you read only one part of it, read
+[Interpreting results](#interpreting-results).** It says how to read a call, an
+identity and a score together, and why one of them alone misleads.
 
 Reference-guided screening of sequencing reads for plant viruses, for a computer
 on a laboratory bench. It takes Illumina FASTQ, searches it against a reference
@@ -151,7 +173,9 @@ in the database.
 
 ![A run on the bundled positive sample, captured from the terminal](docs/images/terminal-run-positive.svg)
 
-*A real run on the bundled `demo_positive` sample. The terminal pictures are
+*A real run on the bundled `demo_positive` sample, down to the table; the blocks,
+the flags and the closing paragraphs follow it and are shown in full under
+[Interpreting results](#interpreting-results). The terminal pictures are
 regenerated from actual runs by `scripts/make_readme_images.py`. The pictures of
 the window are photographs of it running on each system, taken by
 `scripts/capture_window.py`. None is a mock-up. In the animation at the top the
@@ -378,6 +402,28 @@ does not use one:
 [`docs/stress-test.md`](docs/stress-test.md) has the plain answer and what does
 help.
 
+### What a run prints
+
+The terminal tells a run as a numbered story, in plain text with no colour:
+
+1. the program's name and, under `Parameters`, every setting it understood,
+   also the ones you did not give;
+2. five numbered steps (collapse repeated reads, host filter, catalogue search,
+   scoring, report files), each ending with its own numbers and its own time. A
+   step that was not chosen is still shown and says so;
+3. `Results`: the notice, the table, one short block for each reference with one
+   fact to a line, the QC flags and the constraints in full;
+4. the time of the whole run, as the last line.
+
+The steps go to the error stream and the result to the standard output, so
+`virusmapper run ... > result.txt` holds the result and nothing else, and
+`--json` prints JSON only. **If a step fails, the output ends there** with
+`Stopped in step N.` and the error: no `Results` heading is printed over an
+empty list, which would read as a sample in which nothing was found. The other
+commands that do long work (`db build`, `db import`, `stress`, `benchmark`)
+print in the same form. The form follows the terminal output of PVDP; the words
+are this tool's own.
+
 ### What a run writes
 
 ```
@@ -460,9 +506,9 @@ row so that you can, and no interface shows one without the others.
 
 ![The report for the bundled divergent sample](docs/images/report-divergent.svg)
 
-*The top of the report for the bundled `demo_divergent` sample, which was
-simulated at 85% identity to Potato virus Y. The closing constraint paragraphs
-are the same as in the first picture and are not repeated here.*
+*The whole `Results` part of a run on the bundled `demo_divergent` sample, which
+was simulated at 85% identity to Potato virus Y. The steps before it are the
+same as in the first picture and are not repeated here.*
 
 That sample is the reason for the rule. Its `CONF` is 100.0 and its call is
 still `weak`, because its identity is below the 90% species demarcation. The

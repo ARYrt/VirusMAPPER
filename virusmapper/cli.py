@@ -11,7 +11,7 @@ import os
 import pathlib
 import sys
 
-from virusmapper import DISPLAY_NAME, __version__
+from virusmapper import __version__
 
 
 # Taken from core.constraints, so the help text, every report and the run
@@ -330,6 +330,12 @@ def build_parser():
     return parser
 
 
+def _program_heading():
+    from virusmapper.core import console
+
+    return console.program_heading()
+
+
 def _thresholds_from(args):
     from virusmapper.core.evidence import Thresholds
 
@@ -348,16 +354,121 @@ def _thresholds_from(args):
     )
 
 
+#: Messages of the engine that a step heading already says. Anything else the
+#: engine reports is printed inside the step it belongs to: an index built on
+#: first use, a PDF that could not be written.
+_SAID_BY_A_HEADING = (
+    "collapsing reads", "collapsed ", "subtracting host reads", "searching with ",
+    "aligning with ", "building consensus", "scored ", "writing the report",
+)
+
+
+class _RunStory(object):
+    """Turns the engine's stage events into the numbered steps of a run.
+
+    The engine reports four stages, with host subtraction as the first part of
+    the search. A reader follows five steps, and the host filter is always one
+    of them: a run without a host database says that it had none, so that the
+    step is seen to have been left out and not forgotten.
+    """
+
+    STEPS = 5
+
+    def __init__(self, story, inputs, host=None):
+        self.story = story
+        self.inputs = inputs
+        # The host database by the name the person gave it. The engine knows it
+        # by the name of its index files, which for a catalogue is "sequences".
+        self.host = os.path.basename(os.path.normpath(host)) if host else None
+        self._host_open = False
+
+    def progress(self, message):
+        if not message.startswith(_SAID_BY_A_HEADING):
+            self.story.say(message[:1].upper() + message[1:])
+
+    def on_stage(self, name, fraction, counts):
+        from virusmapper.core.console import count
+
+        story = self.story
+        if name == "collapse":
+            if fraction <= 0.0 and not story.open:
+                story.begin("Collapse repeated reads")
+                story.say(*["Reading %s" % os.path.basename(path) for path in self.inputs])
+            elif fraction >= 1.0 and "unique" in counts:
+                reads, unique = counts.get("reads", 0), counts["unique"]
+                story.end([
+                    ("Total reads", count(reads)),
+                    ("Non-redundant sequences", count(unique)),
+                    ("Redundancy", "%.1f%%" % (100.0 * (reads - unique) / reads if reads else 0.0)),
+                ])
+        elif name == "search" and fraction <= 0.0 and counts.get("doing") == "host":
+            self._host_open = True
+            story.begin("Host filter")
+            story.say("Running %s non-redundant sequences against %s" % (
+                count(counts.get("sequences", "?")),
+                self.host or counts.get("host") or "the host database"))
+        elif name == "search" and fraction <= 0.0:
+            if self._host_open:
+                story.end([
+                    ("Reads removed as host", count(counts.get("host_reads_removed") or 0)),
+                    ("Sequences left", count(counts.get("sequences", "?"))),
+                ])
+            else:
+                story.skip("Host filter", "No host database was given.",
+                           "Continuing with the catalogue search.")
+            story.begin("Catalogue search")
+            story.say(
+                "Running %s non-redundant sequences against %s" % (
+                    count(counts.get("sequences", "?")), counts.get("catalogue", "the catalogue")),
+                "This is usually the longest step.")
+        elif name == "search" and fraction >= 1.0:
+            story.end([("Alignments kept", count(counts.get("hits", 0)))])
+        elif name == "score" and fraction <= 0.0 and story.number < 4:
+            story.begin("Scoring")
+        elif name == "score" and fraction >= 1.0:
+            story.end([("References scored", count(counts.get("references", 0)))])
+        elif name == "write" and fraction <= 0.0:
+            story.begin("Report files")
+        elif name == "write" and fraction >= 1.0:
+            story.end([("Files written", count(counts["files"]))] if "files" in counts else ())
+
+
+def _run_parameters(args, thresholds):
+    from virusmapper.core import paths
+
+    changed = len(thresholds.overridden)
+    return [
+        ("Sequence file 1", args.r1),
+        ("Sequence file 2", args.r2 or "none"),
+        ("Catalogue", args.db),
+        ("Host database", args.host_db or "none"),
+        ("Search", args.aligner),
+        ("Processors", args.threads or "1 (the default)"),
+        ("Thresholds", "default" if not changed else "%d changed, listed below" % changed),
+        ("Intermediate files", "kept" if args.keep_intermediates else "removed"),
+        ("Output folder", args.out or paths.default_output_root()),
+    ]
+
+
 def command_run(args):
-    from virusmapper.core import pipeline, report
+    from virusmapper.core import console, pipeline, report
 
     thresholds = _thresholds_from(args)
+    # The story of the run goes to stderr and the result to stdout, so that
+    # `virusmapper run ... > result.txt` holds the result and nothing else.
+    # With --json nothing is printed but the JSON. The scope notice is printed
+    # with the result, directly under `Results`: that is where it is needed,
+    # and the same four lines twice on one screen would only make it heavier.
+    story = console.Story(steps=_RunStory.STEPS, stream=sys.stderr, quiet=args.json)
+    story.program()
+    story.parameters(_run_parameters(args, thresholds))
     if thresholds.overridden:
-        sys.stderr.write(
+        from virusmapper.core import constraints
+
+        sys.stderr.write("\n" + "\n".join(constraints._wrap(
             "WARNING: non-default thresholds are in effect. Results produced with "
             "these settings are not comparable to default runs, and the override is "
-            "recorded on the report.\n"
-        )
+            "recorded on the report.", 79)) + "\n")
         for line in thresholds.warning():
             sys.stderr.write("  " + line + "\n")
         if not args.yes and sys.stdin.isatty():
@@ -366,24 +477,33 @@ def command_run(args):
                 sys.stderr.write("aborted\n")
                 return 2
 
-    def progress(message):
-        if not args.json:
-            sys.stderr.write("  " + message + "\n")
-            sys.stderr.flush()
-
-    result = pipeline.run(
-        r1=args.r1, r2=args.r2, database=args.db, host_db=args.host_db,
-        output_root=args.out, thresholds=thresholds, aligner=args.aligner,
-        threads=args.threads, progress=progress, interface="cli",
-        keep_intermediates=args.keep_intermediates,
-    )
+    teller = _RunStory(story, [args.r1] + ([args.r2] if args.r2 else []), host=args.host_db)
+    try:
+        result = pipeline.run(
+            r1=args.r1, r2=args.r2, database=args.db, host_db=args.host_db,
+            output_root=args.out, thresholds=thresholds, aligner=args.aligner,
+            threads=args.threads, progress=teller.progress, on_stage=teller.on_stage,
+            interface="cli", keep_intermediates=args.keep_intermediates,
+        )
+    except BaseException:
+        # A step that fails ends the story there. A "Results" heading after an
+        # error, over nothing, would read as a sample in which nothing was found.
+        story.stopped()
+        raise
 
     if args.json:
         json.dump(result.payload, sys.stdout, indent=2)
         sys.stdout.write("\n")
     else:
+        sys.stdout.write("\n".join(console.results_heading()) + "\n")
         sys.stdout.write(report.render_text_report(result.payload) + "\n")
         sys.stdout.write("\nResults written to %s\n" % result.directory)
+        pdf = (result.payload.get("outputs") or {}).get("report_pdf")
+        if pdf:
+            sys.stdout.write("The report with figures is %s in that folder.\n"
+                             % os.path.basename(pdf))
+        sys.stdout.flush()
+    story.total()
     return 0
 
 
@@ -401,8 +521,10 @@ def command_storage(args):
     from virusmapper.core import storage
 
     measured = storage.measure()
-    sys.stdout.write(
-        (json.dumps(measured, indent=2) if args.json else storage.render(measured)) + "\n")
+    if args.json:
+        sys.stdout.write(json.dumps(measured, indent=2) + "\n")
+    else:
+        sys.stdout.write("\n".join(_program_heading() + [storage.render(measured)]) + "\n")
     return 0
 
 
@@ -452,7 +574,10 @@ def command_doctor(args):
         json.dump(payload, sys.stdout, indent=2)
         sys.stdout.write("\n")
     else:
-        sys.stdout.write("%s, v%s\n\n" % (DISPLAY_NAME, __version__))
+        from virusmapper.core import console
+
+        sys.stdout.write("\n".join(
+            _program_heading() + [console.row("Version", "v%s" % __version__), ""]) + "\n")
         for name, tool in found.items():
             if tool.available:
                 mark, note = "ok  ", "%s  (%s)" % (tool.version or "version not reported",
@@ -470,11 +595,12 @@ def command_doctor(args):
             sys.stdout.write("[%s] %-12s %s\n" % (mark, name, note))
         sys.stdout.write("[%s] %-12s %s\n" % (
             "ok  " if self_test_ok else "FAIL", "self-test", self_test_detail))
-        sys.stdout.write("\ninstall root : %s\n" % payload["install_root"])
-        sys.stdout.write("data home    : %s\n" % payload["data_home"])
-        sys.stdout.write("output       : %s\n" % payload["output_writable"])
+        sys.stdout.write("\n%s\n" % console.row("Install root", payload["install_root"]))
+        sys.stdout.write("%s\n" % console.row("Data home", payload["data_home"]))
+        sys.stdout.write("%s\n" % console.row("Output folder", payload["output_writable"]))
         if payload["catalogue"] is not None:
-            sys.stdout.write("catalogue    : %s\n" % json.dumps(payload["catalogue"])[:400])
+            sys.stdout.write("%s\n" % console.row(
+                "Catalogue", json.dumps(payload["catalogue"])[:400]))
         if healthy:
             sys.stdout.write("\nEverything a run needs is present.\n")
         else:
@@ -536,103 +662,217 @@ def command_db(args):
 
 
 
+class _BuildStory(object):
+    """The steps of `db build` and `db import`, from the builder's own events."""
+
+    def __init__(self, story, importing=False):
+        self.story = story
+        self.importing = importing
+
+    def progress(self, message):
+        # An import is read into a staging file and built from that; the name
+        # of the staging file means nothing to the person importing.
+        if self.importing and message.startswith("reading "):
+            return
+        self.story.say(message[:1].upper() + message[1:])
+
+    def on_step(self, name, counts):
+        from virusmapper.core.console import count
+
+        story = self.story
+        if name == "read" and not story.open:
+            story.begin("Read the sequence files")
+        elif name == "mask" and not self.importing:
+            story.end([("Records kept", count(counts["records"])),
+                       ("Records left out", count(counts["left_out"]))])
+            if counts["chosen"]:
+                story.begin("Masking")
+            else:
+                story.skip("Masking", "Masking was not chosen.",
+                           "Continuing with the catalogue files.")
+        elif name == "write":
+            story.begin("Write the catalogue")
+
+    def written(self, metadata):
+        from virusmapper.core.console import count
+
+        self.story.end([("Records", count(metadata["record_count"])),
+                        ("Bases", count(metadata["total_bases"]))])
+
+
+def _index_step(story, out, skip):
+    """The last step of a build: the BLAST index, or the line that says it was left out."""
+
+    from virusmapper.core import console, index
+
+    if skip:
+        story.skip("Build the index", "The index was not asked for (--no-index).",
+                   "Build it later with `virusmapper db index %s`." % out)
+        return "not built; run `virusmapper db index %s`" % out
+    story.begin("Build the index")
+    stem, records, _built = index.build(out, force=True)
+    story.end([("Records indexed", console.count(records))])
+    return stem
+
+
+def _excluded_rows(metadata):
+    rows = []
+    for reason, accessions in sorted(metadata["excluded"].items()):
+        if accessions:
+            shown = ", ".join(accessions[:5])
+            more = "" if len(accessions) <= 5 else " and %d more" % (len(accessions) - 5)
+            rows.append(("Left out (%s)" % reason.replace("_", " "), shown + more))
+    return rows
+
+
+def _print_results(rows, notes=()):
+    """`Results`, label rows, then what the builder should know, one note to a line."""
+
+    from virusmapper.core import console, constraints
+
+    lines = console.results_heading() + [console.row(label, value) for label, value in rows]
+    if notes:
+        lines += ["", "Notes:"]
+        for note in notes:
+            wrapped = constraints._wrap(note, 75)
+            lines += ["  - " + wrapped[0]] + ["    " + line for line in wrapped[1:]]
+    sys.stdout.write("\n".join(lines) + "\n")
+    sys.stdout.flush()
+
+
 def _build_catalogue(args):
-    from virusmapper.core import build
+    from virusmapper.core import build, console
 
     for path in args.genbank:
         if not os.path.isfile(path):
             raise FileNotFoundError("no such GenBank file: " + path)
 
-    metadata = build.build(
-        args.genbank,
-        args.out,
-        catalogue_id=args.name,
-        exclude_unverified=not args.include_unverified,
-        mask=args.mask,
-        ictv_msl=args.ictv_msl,
-        metadata_path=args.metadata,
-        description=args.description,
-        query=args.query,
-        progress=lambda message: sys.stderr.write("  %s\n" % message),
-    )
-    sys.stdout.write(
-        "built %s: %d records, %d bases\n"
-        % (metadata["catalogue_id"], metadata["record_count"],
-           metadata["total_bases"])
-    )
-    _report_build_notes(metadata, args.description, args.query)
-    for reason, accessions in sorted(metadata["excluded"].items()):
-        if accessions:
-            shown = ", ".join(accessions[:5])
-            more = "" if len(accessions) <= 5 else " and %d more" % (len(accessions) - 5)
-            sys.stdout.write("  excluded (%s): %s%s\n" % (reason, shown, more))
-    if args.no_index:
-        sys.stdout.write("  index not built; run `virusmapper db index %s`\n" % args.out)
-        return 0
-    return _index_catalogue(args.out, force=True)
+    story = console.Story(steps=4, stream=sys.stderr)
+    story.program()
+    story.parameters([
+        ("Sequence files", ", ".join(os.path.basename(path) for path in args.genbank)),
+        ("Catalogue name", args.name or os.path.basename(os.path.abspath(args.out))),
+        ("Metadata table", args.metadata or "none"),
+        ("Unverified records", "included" if args.include_unverified else "left out"),
+        ("Masking", "chosen" if args.mask else "not chosen"),
+        ("ICTV list", args.ictv_msl or "none"),
+        ("Index", "not built (--no-index)" if args.no_index else "built"),
+        ("Output folder", args.out),
+    ])
+    teller = _BuildStory(story)
+    try:
+        metadata = build.build(
+            args.genbank,
+            args.out,
+            catalogue_id=args.name,
+            exclude_unverified=not args.include_unverified,
+            mask=args.mask,
+            ictv_msl=args.ictv_msl,
+            metadata_path=args.metadata,
+            description=args.description,
+            query=args.query,
+            progress=teller.progress,
+            on_step=teller.on_step,
+        )
+        teller.written(metadata)
+        index_at = _index_step(story, args.out, args.no_index)
+    except BaseException:
+        story.stopped()
+        raise
+    _print_results(
+        [("Catalogue", metadata["catalogue_id"]),
+         ("Records", console.count(metadata["record_count"])),
+         ("Bases", console.count(metadata["total_bases"]))]
+        + _excluded_rows(metadata) + [("Index", index_at)],
+        _build_notes(metadata, args.description, args.query))
+    story.total()
+    return 0
 
 
 
-def _report_build_notes(metadata, description, query):
-    """Tell the builder what was assumed and what was left unrecorded."""
+def _build_notes(metadata, description, query):
+    """What was assumed and what was left unrecorded, for the builder to read."""
 
+    notes = []
     assumed = metadata.get("topology_assumed_linear") or []
     if assumed:
-        sys.stdout.write(
-            "  topology not stated for %d record(s); assumed linear. A circular "
+        notes.append(
+            "Topology not stated for %d record(s); assumed linear. A circular "
             "genome recorded as linear loses coverage at both ends: state it "
-            "with --metadata.\n" % len(assumed)
+            "with --metadata." % len(assumed)
         )
     if not description or not query:
         missing = [name for name, value in (("--description", description),
                                             ("--query", query)) if not value]
-        sys.stdout.write(
-            "  not recorded: %s. Say what this catalogue is for and how its "
-            "sequences were chosen, or in a year nobody will know.\n"
+        notes.append(
+            "Not recorded: %s. Say what this catalogue is for and how its "
+            "sequences were chosen, or in a year nobody will know."
             % " and ".join(missing)
         )
+    return notes
 
 
 def _import_catalogue(args):
-    from virusmapper.core import build
+    from virusmapper.core import build, console
 
-    metadata = build.import_database(
-        args.source,
-        args.out,
-        catalogue_id=args.name,
-        thesis_test=args.thesis_test_db,
-        metadata_path=args.metadata,
-        description=args.description,
-        progress=lambda message: sys.stderr.write("  %s\n" % message),
-    )
-    sys.stdout.write(
-        "imported %s: %d records, %d bases, class %s\n"
-        % (metadata["catalogue_id"], metadata["record_count"],
-           metadata["total_bases"], metadata["catalogue_class"])
-    )
+    story = console.Story(steps=3, stream=sys.stderr)
+    story.program()
+    story.parameters([
+        ("Source", args.source),
+        ("Catalogue name", args.name or os.path.basename(os.path.abspath(args.out))),
+        ("Metadata table", args.metadata or "none"),
+        ("Thesis test database", "yes" if args.thesis_test_db else "no"),
+        ("Index", "not built (--no-index)" if args.no_index else "built"),
+        ("Output folder", args.out),
+    ])
+    teller = _BuildStory(story, importing=True)
+    try:
+        story.begin("Read the source")
+        metadata = build.import_database(
+            args.source,
+            args.out,
+            catalogue_id=args.name,
+            thesis_test=args.thesis_test_db,
+            metadata_path=args.metadata,
+            description=args.description,
+            progress=teller.progress,
+            on_step=teller.on_step,
+        )
+        teller.written(metadata)
+        index_at = _index_step(story, args.out, args.no_index)
+    except BaseException:
+        story.stopped()
+        raise
+    notes = []
     snapshot = metadata.get("thesis_snapshot")
     if snapshot:
         if snapshot["matches_documented_snapshot"]:
-            sys.stdout.write(
-                "  size matches the documented 27 April 2020 snapshot "
-                "(37,019 sequences, 112,542,625 bases)\n")
+            notes.append(
+                "Size matches the documented 27 April 2020 snapshot "
+                "(37,019 sequences, 112,542,625 bases).")
         else:
-            sys.stdout.write(
-                "  NOTE: size does not match the documented 27 April 2020 snapshot "
+            notes.append(
+                "NOTE: size does not match the documented 27 April 2020 snapshot "
                 "(37,019 sequences, 112,542,625 bases); this import has %d and %d. "
-                "Recorded in the catalogue.\n"
+                "Recorded in the catalogue."
                 % (snapshot["imported_sequences"], snapshot["imported_bases"]))
-        sys.stdout.write(
-            "  This is a thesis test database, not an audited reference "
-            "catalogue. Its curation criteria were not recorded.\n")
+        notes.append(
+            "This is a thesis test database, not an audited reference "
+            "catalogue. Its curation criteria were not recorded.")
     assumed = metadata.get("topology_assumed_linear") or []
     if assumed:
-        sys.stdout.write(
-            "  topology not stated for %d record(s); assumed linear. State "
-            "circular genomes with --metadata.\n" % len(assumed))
-    if args.no_index:
-        return 0
-    return _index_catalogue(args.out, force=True)
+        notes.append(
+            "Topology not stated for %d record(s); assumed linear. State "
+            "circular genomes with --metadata." % len(assumed))
+    _print_results(
+        [("Catalogue", metadata["catalogue_id"]),
+         ("Class", metadata["catalogue_class"]),
+         ("Records", console.count(metadata["record_count"])),
+         ("Bases", console.count(metadata["total_bases"])),
+         ("Index", index_at)],
+        notes)
+    story.total()
+    return 0
 
 
 def _index_catalogue(path, force=False):
@@ -686,6 +926,9 @@ def command_report(args):
         json.dump(payload, sys.stdout, indent=2)
         sys.stdout.write("\n")
     else:
+        from virusmapper.core import console
+
+        sys.stdout.write("\n".join(console.results_heading()) + "\n")
         sys.stdout.write(report.render_text_report(payload, full=args.full) + "\n")
         if os.path.isfile(path):
             sys.stdout.write("\nManifest: %s\n" % path)
@@ -693,35 +936,85 @@ def command_report(args):
 
 
 def command_consolidate(args):
-    from virusmapper.core import pdfreport
+    from virusmapper.core import console, pdfreport
 
+    story = console.Story(stream=sys.stderr)
+    story.program()
+    story.parameters([
+        ("Runs", "%d folder%s" % (len(args.runs), "" if len(args.runs) == 1 else "s")),
+        ("Title", args.title or "default"),
+        ("Paper", args.paper),
+        ("Output folder", args.out or "default"),
+    ])
+    story.write("")
     written = pdfreport.write_consolidated(
         args.runs, out_directory=args.out, title=args.title, paper=args.paper,
-        progress=lambda message: sys.stderr.write("  %s\n" % message),
+        progress=lambda message: story.say(message[:1].upper() + message[1:]),
     )
+    sys.stdout.write("\n".join(console.results_heading()) + "\n")
     sys.stdout.write("Consolidated report over %d run(s) written to %s\n"
                      % (written["runs"], written["directory"]))
     for key in ("pdf", "table_tsv", "json"):
         sys.stdout.write("  %s\n" % os.path.basename(written[key]))
     for warning in written["warnings"]:
         sys.stdout.write("  note: %s\n" % warning)
+    sys.stdout.flush()
+    story.total()
     return 0
 
 
+#: The parts of a stress set, in the order they are written.
+_STRESS_STEPS = {
+    "background": "Background",
+    "mixed": "Mixed reads",
+    "virus_only": "Virus-only reads",
+}
+
+
 def command_stress(args):
-    from virusmapper.core import benchmark
+    from virusmapper.core import benchmark, console
     from virusmapper.simulate import stress
 
     catalogue = args.db or benchmark.demo_catalogue()
-    truth = stress.generate(
-        args.out, catalogue, size_gb=args.size_gb, virus_only_gb=args.virus_only_gb,
-        seed=args.seed, virus_share=args.virus_share, identity=args.identity,
-        background_mb=args.background_mb,
-        progress=lambda message: sys.stderr.write("  %s\n" % message),
-    )
+    story = console.Story(steps=3 if args.virus_only_gb else 2, stream=sys.stderr)
+    story.program()
+    story.parameters([
+        ("Catalogue", catalogue),
+        ("Mixed reads", "%s GB" % args.size_gb),
+        ("Virus-only reads", "%s GB" % args.virus_only_gb if args.virus_only_gb else "none"),
+        ("Virus share", args.virus_share),
+        ("Identity", "%s%%" % args.identity),
+        ("Background", "%s million bases" % args.background_mb),
+        ("Seed", args.seed),
+        ("Output folder", args.out),
+    ])
+
+    def on_step(name):
+        story.begin(_STRESS_STEPS[name])
+        names = [stress.FILE_NAMES[key] for key in sorted(stress.FILE_NAMES)
+                 if key.startswith(name)]
+        story.say("Writing %s" % " and ".join(names))
+
+    def progress(message):
+        # The first and the last message say what the headings already say.
+        if not message.endswith((", making the background", ", finished")):
+            story.say(message)
+
+    try:
+        truth = stress.generate(
+            args.out, catalogue, size_gb=args.size_gb, virus_only_gb=args.virus_only_gb,
+            seed=args.seed, virus_share=args.virus_share, identity=args.identity,
+            background_mb=args.background_mb,
+            progress=progress, on_step=on_step,
+        )
+        story.end()
+    except BaseException:
+        story.stopped()
+        raise
     files = truth["files"]
     out = os.path.abspath(args.out)
     host = os.path.join(out, "host", "background")
+    sys.stdout.write("\n".join(console.results_heading()) + "\n")
     sys.stdout.write("Stress set written to %s\n" % out)
     for key in sorted(files):
         sys.stdout.write("  %s\n" % os.path.basename(files[key]))
@@ -737,19 +1030,52 @@ def command_stress(args):
         % (files["background_fasta"], host, files["mixed_r1"], files["mixed_r2"],
            catalogue, host, os.cpu_count() or 1, os.path.join(out, "results"))
     )
+    sys.stdout.flush()
+    story.total()
     return 0
 
 
 def command_benchmark(args):
-    from virusmapper.core import benchmark
+    from virusmapper.core import benchmark, console
 
-    record = benchmark.run(
-        workload=args.workload, out_dir=args.out, label=args.label, threads=args.threads,
-        catalogue=args.db, keep=args.keep,
-        progress=lambda message: sys.stderr.write("  %s\n" % message),
-    )
+    # The reads, the host database, then the three passes: five steps.
+    story = console.Story(steps=5, stream=sys.stderr)
+    story.program()
+    story.parameters([
+        ("Workload", args.workload),
+        ("Catalogue", args.db or "the bundled demo catalogue"),
+        ("Processors", args.threads or "all of them (%d)" % (os.cpu_count() or 1)),
+        ("Label", args.label or "none"),
+        ("Work files", "kept" if args.keep else "removed"),
+        ("Output folder", args.out),
+    ])
+
+    def progress(message):
+        if message.startswith("writing the "):
+            story.begin("Write the reads")
+            story.say(message[:1].upper() + message[1:])
+        elif message.startswith("building a host database"):
+            story.begin("Host database")
+            story.say(message[:1].upper() + message[1:])
+        elif message.startswith("pass: "):
+            story.begin(message[len("pass: "):].strip().capitalize())
+        else:
+            story.say(message.strip())
+
+    try:
+        record = benchmark.run(
+            workload=args.workload, out_dir=args.out, label=args.label, threads=args.threads,
+            catalogue=args.db, keep=args.keep, progress=progress,
+        )
+        story.end()
+    except BaseException:
+        story.stopped()
+        raise
+    sys.stdout.write("\n".join(console.results_heading()) + "\n")
     sys.stdout.write(benchmark.summary(record) + "\n")
     sys.stdout.write("\nMeasurement written to %s\n" % record["path"])
+    sys.stdout.flush()
+    story.total()
     return 0
 
 

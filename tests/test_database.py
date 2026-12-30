@@ -194,7 +194,7 @@ class CatalogueClassTests(unittest.TestCase):
             "catalogue_class_description": build.CLASS_DESCRIPTIONS["thesis_test"],
         }}
         flat = " ".join(report.render_text_report(payload).replace("!", " ").split())
-        self.assertIn("catalogue class: thesis_test", flat)
+        self.assertIn("Catalogue class: thesis_test", flat)
         self.assertIn("not an audited reference catalogue", flat)
 
     def test_a_custom_catalogue_is_not_lectured(self):
@@ -203,7 +203,7 @@ class CatalogueClassTests(unittest.TestCase):
             "catalogue_class_description": build.CLASS_DESCRIPTIONS["custom"],
         }}
         rendered = report.render_text_report(payload)
-        self.assertIn("catalogue class: custom", rendered)
+        self.assertIn("Catalogue class: custom", " ".join(rendered.split()))
         self.assertNotIn("Its scope and curation", rendered)
 
 

@@ -272,7 +272,8 @@ class HostSubtractionTests(unittest.TestCase):
         self.assertIsNone(result.payload["run"]["host_subtraction"])
         self.assertIn("host_filter_skipped", result.flags)
         self.assertNotIn("host_reads_subtracted", result.flags)
-        self.assertIn("host subtraction: none", report.render_text_report(result.payload))
+        self.assertIn("Host subtraction:         none (no --host-db given)\n",
+                      report.render_text_report(result.payload))
 
     def test_an_unrelated_host_removes_nothing(self):
         result = self.run_sample("demo_positive", host="unrelated")

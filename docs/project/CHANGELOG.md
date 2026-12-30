@@ -5,6 +5,44 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### The terminal tells a run as a numbered story
+
+- **One form across the command line**, after the terminal output of PVDP: the
+  program's name in a heading, every setting under `Parameters` before any work
+  starts, numbered steps that each end with their own totals and their own
+  time, `Results`, and the time of the whole command as the last line. Plain
+  text, no colour. `run`, `db build`, `db import`, `stress` and `benchmark`
+  print all of it; `report`, `consolidate`, `doctor` and `storage` the parts
+  that fit them; a command whose answer is a line or two keeps it.
+- **A run is five steps**: collapse repeated reads, host filter, catalogue
+  search, scoring, report files. The host filter is printed also when no host
+  database was given, and says so.
+- **Under the table, one block per reference**, one fact to a line. The call,
+  the mean identity, the score and the flags are its first four lines, and a
+  record below the species demarcation says so directly under its name. The
+  table is unchanged. A list printed by name group has no blocks.
+- **A step that fails ends the output**: `Stopped in step N.` and the error. No
+  `Results` heading is printed over nothing.
+- The steps go to the error stream and the result to the standard output, as
+  the progress lines did before. `--json` prints JSON only.
+- The head of the text report is label rows now: `Sample:`, `Catalogue:`,
+  `Catalogue class:`, `Reads:`, `Host subtraction:`. A QC flag is two short
+  lines. Numbers of reads are grouped (`2,400`). After `Results written to`,
+  a line names the PDF report.
+- The line printed for each scored reference is gone from the terminal: a large
+  catalogue printed one per reference.
+- New: `virusmapper/core/console.py`, `tests/test_console.py` (44 tests),
+  ADR-034. The terminal pictures in the README are redrawn, and are drawn in
+  one colour, as the terminal is.
+
+### The README says where the easy part ends
+
+- The first part of the README ends with "That's it": a reader whose program
+  opened and showed a first result is done. "In detail" then says what it is,
+  a long and dense reference that is also where the important things are said
+  in full, with a table of what to read for which question and the one part
+  to read if only one is read.
+
 ### Public pages keep to what a user needs
 
 - **The README's status table, the project page and the guides say what the

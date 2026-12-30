@@ -154,12 +154,25 @@ sequence, and a reference you cannot trust gives a detection you cannot trust.
 virusmapper db build sequence.gb --out my-viruses --name potato-colombia-2026
 ```
 
+The program prints its name, the settings it understood, and four numbered
+steps, each with its own time: read the sequence files, masking, write the
+catalogue, build the index. A step you did not choose is still shown and says
+so (`Masking was not chosen.`). Then the result:
+
 ```
-  reading sequence.gb
-built potato-colombia-2026: 1284 records, 9847122 bases
-  excluded (unverified): MN812345.1, MT098765.1 and 6 more
-indexed 1284 records at my-viruses/sequences
+==========================================
+                 Results
+==========================================
+Catalogue:                potato-colombia-2026
+Records:                  1,284
+Bases:                    9,847,122
+Left out (unverified):    MN812345.1, MT098765.1 and 6 more
+Index:                    my-viruses/sequences
 ```
+
+Under it, `Notes:` lists what was assumed and what you did not record, for
+example a topology that no file stated. If a step fails, the output ends there
+with `Stopped in step N.` and the error.
 
 That is it. The index is built for you, so the catalogue is ready to use.
 

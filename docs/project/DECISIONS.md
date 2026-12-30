@@ -884,3 +884,55 @@ The number says which version this is; it does not say that a release is publish
 does not follow the version by itself; a test fails if the first number of the two ever differs.
 
 *What guards it.* `tests/test_name.py`.
+
+---
+
+## ADR-034 — The command line prints as a numbered story, in the form of PVDP's output
+**2026-12-30. Accepted.**
+
+Decided by the thesis author: the terminal output of PVDP is easy to read, and its form is to be
+used across the whole command line. Plain text, no colour. Nothing of it has to stay exactly as
+it is; the aim is a terminal that does not look frightening.
+
+*What is taken over.* One heading shape, 42 `=` above and below a title. The settings repeated
+under `Parameters` before any work starts, also the ones that were not given. Numbered steps, each
+ending with its own totals and its own time, and a step that was not chosen still shown and saying
+so. `Results` with one small block per reference, one fact to a line. The time of the whole
+command as the last line.
+
+*What is not, and why.*
+
+1. **A step that fails ends the output.** `Stopped in step N.`, the error line, nothing else. A
+   `Results` heading printed after an error, over an empty list, reads as a sample in which
+   nothing was found.
+2. **The words are this tool's.** "Reads aligned to the following references", "Confidence score
+   (read distribution, not a probability)". No line says "detected viruses", "probability" or
+   "true positive".
+3. **The table stays, and the blocks come under it.** The table keeps the call, the mean identity
+   and the score on one row. In a block the call, the identity, the score and the flags are the
+   first four lines, and a record below the species demarcation says so directly under its name.
+   A list long enough to be printed by name group (ADR-031) is a table and no blocks.
+4. Columns are padded with spaces, since a tab breaks on a long label. Numbers are grouped, a step
+   says how many steps there are, and a time of two minutes or more is also given in minutes.
+
+*Where it is printed.* The story of a run goes to the error stream and the result to the standard
+output, so `virusmapper run ... > result.txt` holds the result and nothing else, and `--json`
+prints JSON only. The scope notice is printed once, directly under `Results`: with the result it
+is about, and not a second time above the steps.
+
+*Which commands.* `run`, `db build`, `db import`, `stress` and `benchmark` print the program
+heading, `Parameters`, their steps and `Results`. `report` prints the `Results` part,
+`consolidate` the heading and `Results`, `doctor` and `storage` the heading and label rows. A
+command whose whole answer is a line or two (`db index`, `db verify`, `db info`, `db links`,
+`db template`, `bug`) keeps it, and `simulate` prints only paths, for scripts to read.
+
+*How it is built.* The form is in one module, `virusmapper/core/console.py`, and
+`virusmapper/cli.py` types no rule by hand. The engine already reported its stages; its events now
+also carry the sequences a search starts with, the name of what is searched and the files
+written, so that a step can say what it does. The window reads the same events.
+
+*What guards it.* `tests/test_console.py`.
+
+*What would change it.* A wish for progress inside the longest step. The search reports nothing
+until it ends, so a percentage would be invented; an elapsed-time line on a real terminal is the
+most that could be added.

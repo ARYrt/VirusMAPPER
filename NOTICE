@@ -59,6 +59,11 @@ here and is not copied here.
 
 4. Other people's work
 
+The layout of the command-line output (one heading shape, the settings repeated
+before any work starts, numbered steps that end with their own totals and
+times) follows the terminal output of the PVDP pipeline named in section 2.
+No code of the pipeline was needed for it.
+
 BLAST+ is the work of the National Center for Biotechnology Information (NCBI)
 and is in the public domain. It is not in this repository: it is downloaded
 from NCBI.

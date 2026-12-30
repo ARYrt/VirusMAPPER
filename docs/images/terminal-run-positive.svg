@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 1077" width="1010" height="1077" role="img" aria-label="virusmapper run on the bundled positive sample">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 1666" width="1010" height="1666" role="img" aria-label="virusmapper run on the bundled positive sample">
 <title>virusmapper run on the bundled positive sample</title>
-<rect x="0.5" y="0.5" width="1009" height="1076" rx="8" fill="#0f131c" stroke="#313b50"/>
+<rect x="0.5" y="0.5" width="1009" height="1665" rx="8" fill="#0f131c" stroke="#313b50"/>
 <path d="M0.5 34 V8.5 a8 8 0 0 1 8 -8 H1001 a8 8 0 0 1 8 8 V34 Z" fill="#1e2533" stroke="#313b50"/>
 <circle cx="20" cy="17" r="5.5" fill="#ff5f57"/>
 <circle cx="38" cy="17" r="5.5" fill="#febc2e"/>
@@ -9,47 +9,69 @@
 <g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="14">
 <text x="18" y="66" fill="#5ac8fa" font-weight="600" textLength="974.4" lengthAdjust="spacing">$ virusmapper run --r1 testdata/reads/demo_positive_R1.fastq.gz --r2 testdata/reads/demo_positive_R2.fastq.gz --db t</text>
 <text x="18" y="85" fill="#5ac8fa" font-weight="600" textLength="260.4" lengthAdjust="spacing">estdata/catalogue --out results</text>
-<text x="18" y="104" fill="#edf2fc" textLength="151.2" lengthAdjust="spacing">  collapsing reads</text>
-<text x="18" y="123" fill="#edf2fc" textLength="243.6" lengthAdjust="spacing">  searching with dc-megablast</text>
-<text x="18" y="142" fill="#edf2fc" textLength="168.0" lengthAdjust="spacing">  building consensus</text>
-<text x="18" y="161" fill="#edf2fc" textLength="168.0" lengthAdjust="spacing">  scored NC_001616.1</text>
-<text x="18" y="180" fill="#edf2fc" textLength="168.0" lengthAdjust="spacing">  scored NC_011620.1</text>
-<text x="18" y="199" fill="#edf2fc" textLength="168.0" lengthAdjust="spacing">  writing the report</text>
-<text x="18" y="218" fill="#ffcd76" textLength="621.6" lengthAdjust="spacing">! VirusMAPPER is a screening and triage tool, not a diagnostic. It reports</text>
-<text x="18" y="237" fill="#ffcd76" textLength="655.2" lengthAdjust="spacing">! sequence similarity between reads and a reference catalogue. High-throughput</text>
-<text x="18" y="256" fill="#ffcd76" textLength="672.0" lengthAdjust="spacing">! sequencing does not establish causality. Confirm every reported record with an</text>
-<text x="18" y="275" fill="#ffcd76" textLength="378.0" lengthAdjust="spacing">! independent targeted assay (EPPO PM 7/151).</text>
-<text x="18" y="313" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">VirusMAPPER 2.0, run 2319aa04faeb</text>
-<text x="18" y="332" fill="#edf2fc" textLength="201.6" lengthAdjust="spacing">sample: demo_positive_R1</text>
-<text x="18" y="351" fill="#edf2fc" textLength="445.2" lengthAdjust="spacing">catalogue: virusmapper-demo 1 (5 references searched)</text>
-<text x="18" y="370" fill="#edf2fc" textLength="176.4" lengthAdjust="spacing">catalogue class: demo</text>
-<text x="18" y="389" fill="#ffcd76" textLength="663.6" lengthAdjust="spacing">  ! The five-genome demo catalogue shipped for the walkthrough. Not a screening</text>
-<text x="18" y="408" fill="#ffcd76" textLength="109.2" lengthAdjust="spacing">  ! database.</text>
-<text x="18" y="427" fill="#edf2fc" textLength="310.8" lengthAdjust="spacing">reads: 4800 total, 4097 non-redundant</text>
-<text x="18" y="446" fill="#edf2fc" textLength="361.2" lengthAdjust="spacing">host subtraction: none (no --host-db given)</text>
-<text x="18" y="484" fill="#edf2fc" textLength="739.2" lengthAdjust="spacing">Reads aligned to the following references. This is sequence similarity, not a diagnosis.</text>
-<text x="18" y="522" fill="#9dbeff" font-weight="600" textLength="890.4" lengthAdjust="spacing">ACCESSION      CLOSEST REFERENCE              CALL                READS        RPM  BREADTH   IDENT   CONF</text>
-<text x="18" y="541" fill="#edf2fc" textLength="882.0" lengthAdjust="spacing">NC_001616.1    Potato virus Y                 detected             2400   500000.0    99.7%   97.2% 100.0</text>
-<text x="18" y="560" fill="#edf2fc" textLength="882.0" lengthAdjust="spacing">NC_011620.1    Potato virus X                 detected             2400   500000.0   100.0%   97.1% 100.0</text>
-<text x="18" y="598" fill="#edf2fc" textLength="75.6" lengthAdjust="spacing">QC flags:</text>
-<text x="18" y="617" fill="#909db5" textLength="705.6" lengthAdjust="spacing">  [info] dedup_strand_collapsed x703 - reads collapsed with their reverse complement</text>
-<text x="18" y="636" fill="#909db5" textLength="495.6" lengthAdjust="spacing">  [info] host_filter_skipped x1 - no host database supplied</text>
-<text x="18" y="674" fill="#edf2fc" textLength="655.2" lengthAdjust="spacing">A reported record means reads were found that align to that reference. It does</text>
-<text x="18" y="693" fill="#edf2fc" textLength="604.8" lengthAdjust="spacing">not mean the plant is infected, and it does not establish that the named</text>
-<text x="18" y="712" fill="#edf2fc" textLength="226.8" lengthAdjust="spacing">species is what is present.</text>
-<text x="18" y="750" fill="#edf2fc" textLength="596.4" lengthAdjust="spacing">Confidence is a read-distribution score: an empirical logistic fit over</text>
-<text x="18" y="769" fill="#edf2fc" textLength="655.2" lengthAdjust="spacing">coverage evenness and dispersion, trained on the twelve characterised datasets</text>
-<text x="18" y="788" fill="#edf2fc" textLength="646.8" lengthAdjust="spacing">of Gutierrez et al. 2021 (PMPP 113:101604). It measures how much the shape of</text>
-<text x="18" y="807" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">the alignment distribution along the reference resembles a true positive. It is</text>
-<text x="18" y="826" fill="#edf2fc" textLength="621.6" lengthAdjust="spacing">NOT a probability of infection and must never be presented as one. Read it</text>
-<text x="18" y="845" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">together with the call, the flags and the mean identity; a record can score 100</text>
-<text x="18" y="864" fill="#edf2fc" textLength="613.2" lengthAdjust="spacing">and still be a divergent virus in the genus rather than the species named</text>
-<text x="18" y="883" fill="#edf2fc" textLength="84.0" lengthAdjust="spacing">beside it.</text>
-<text x="18" y="921" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">High-throughput sequencing does not establish causality. Confirm every reported</text>
-<text x="18" y="940" fill="#edf2fc" textLength="487.2" lengthAdjust="spacing">record with an independent targeted assay (EPPO PM 7/151).</text>
-<text x="18" y="978" fill="#edf2fc" textLength="596.4" lengthAdjust="spacing">No sensitivity, specificity, false positive rate, limit of detection or</text>
-<text x="18" y="997" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">accuracy figure is stated anywhere in this tool, because none has been measured</text>
-<text x="18" y="1016" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">for it. There is no wet-lab validation.</text>
-<text x="18" y="1054" fill="#edf2fc" textLength="823.2" lengthAdjust="spacing">Results written to ./results/results-TEST-demo_positive_R1-virusmapper_demo-20261230-161819-2319aa</text>
+<text x="18" y="123" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="142" fill="#edf2fc" textLength="235.2" lengthAdjust="spacing">             VirusMAPPER 2.0</text>
+<text x="18" y="161" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="180" fill="#edf2fc" textLength="84.0" lengthAdjust="spacing">Parameters</text>
+<text x="18" y="199" fill="#edf2fc" textLength="554.4" lengthAdjust="spacing">Sequence file 1:          testdata/reads/demo_positive_R1.fastq.gz</text>
+<text x="18" y="218" fill="#edf2fc" textLength="554.4" lengthAdjust="spacing">Sequence file 2:          testdata/reads/demo_positive_R2.fastq.gz</text>
+<text x="18" y="237" fill="#edf2fc" textLength="369.6" lengthAdjust="spacing">Catalogue:                testdata/catalogue</text>
+<text x="18" y="256" fill="#edf2fc" textLength="252.0" lengthAdjust="spacing">Host database:            none</text>
+<text x="18" y="275" fill="#edf2fc" textLength="319.2" lengthAdjust="spacing">Search:                   dc-megablast</text>
+<text x="18" y="294" fill="#edf2fc" textLength="344.4" lengthAdjust="spacing">Processors:               1 (the default)</text>
+<text x="18" y="313" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">Thresholds:               default</text>
+<text x="18" y="332" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">Intermediate files:       removed</text>
+<text x="18" y="351" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">Output folder:            results</text>
+<text x="18" y="389" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="408" fill="#edf2fc" textLength="310.8" lengthAdjust="spacing"> Step 1 of 5: Collapse repeated reads</text>
+<text x="18" y="427" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="446" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">Reading demo_positive_R1.fastq.gz</text>
+<text x="18" y="465" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">Reading demo_positive_R2.fastq.gz</text>
+<text x="18" y="503" fill="#edf2fc" textLength="260.4" lengthAdjust="spacing">Total reads:              4,800</text>
+<text x="18" y="522" fill="#edf2fc" textLength="260.4" lengthAdjust="spacing">Non-redundant sequences:  4,097</text>
+<text x="18" y="541" fill="#edf2fc" textLength="260.4" lengthAdjust="spacing">Redundancy:               14.6%</text>
+<text x="18" y="579" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 1: 0.048 seconds</text>
+<text x="18" y="617" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="636" fill="#edf2fc" textLength="210.0" lengthAdjust="spacing"> Step 2 of 5: Host filter</text>
+<text x="18" y="655" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="674" fill="#edf2fc" textLength="226.8" lengthAdjust="spacing">No host database was given.</text>
+<text x="18" y="693" fill="#edf2fc" textLength="310.8" lengthAdjust="spacing">Continuing with the catalogue search.</text>
+<text x="18" y="731" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 2: 0.000 seconds</text>
+<text x="18" y="769" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="788" fill="#edf2fc" textLength="252.0" lengthAdjust="spacing"> Step 3 of 5: Catalogue search</text>
+<text x="18" y="807" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="826" fill="#edf2fc" textLength="520.8" lengthAdjust="spacing">Running 4,097 non-redundant sequences against virusmapper-demo</text>
+<text x="18" y="845" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">This is usually the longest step.</text>
+<text x="18" y="883" fill="#edf2fc" textLength="260.4" lengthAdjust="spacing">Alignments kept:          4,097</text>
+<text x="18" y="921" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 3: 0.559 seconds</text>
+<text x="18" y="959" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="978" fill="#edf2fc" textLength="176.4" lengthAdjust="spacing"> Step 4 of 5: Scoring</text>
+<text x="18" y="997" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="1016" fill="#edf2fc" textLength="226.8" lengthAdjust="spacing">References scored:        2</text>
+<text x="18" y="1054" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 4: 0.127 seconds</text>
+<text x="18" y="1092" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="1111" fill="#edf2fc" textLength="218.4" lengthAdjust="spacing"> Step 5 of 5: Report files</text>
+<text x="18" y="1130" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="1149" fill="#edf2fc" textLength="226.8" lengthAdjust="spacing">Files written:            7</text>
+<text x="18" y="1187" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">Execution time of step 5: 0.022 seconds</text>
+<text x="18" y="1225" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="1244" fill="#edf2fc" textLength="201.6" lengthAdjust="spacing">                 Results</text>
+<text x="18" y="1263" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">==========================================</text>
+<text x="18" y="1282" fill="#edf2fc" textLength="621.6" lengthAdjust="spacing">! VirusMAPPER is a screening and triage tool, not a diagnostic. It reports</text>
+<text x="18" y="1301" fill="#edf2fc" textLength="655.2" lengthAdjust="spacing">! sequence similarity between reads and a reference catalogue. High-throughput</text>
+<text x="18" y="1320" fill="#edf2fc" textLength="672.0" lengthAdjust="spacing">! sequencing does not establish causality. Confirm every reported record with an</text>
+<text x="18" y="1339" fill="#edf2fc" textLength="378.0" lengthAdjust="spacing">! independent targeted assay (EPPO PM 7/151).</text>
+<text x="18" y="1377" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">VirusMAPPER 2.0, run a98fec523c96</text>
+<text x="18" y="1396" fill="#edf2fc" textLength="352.8" lengthAdjust="spacing">Sample:                   demo_positive_R1</text>
+<text x="18" y="1415" fill="#edf2fc" textLength="571.2" lengthAdjust="spacing">Catalogue:                virusmapper-demo 1 (5 references searched)</text>
+<text x="18" y="1434" fill="#edf2fc" textLength="252.0" lengthAdjust="spacing">Catalogue class:          demo</text>
+<text x="18" y="1453" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  ! The five-genome demo catalogue shipped for the walkthrough. Not a screening</text>
+<text x="18" y="1472" fill="#edf2fc" textLength="109.2" lengthAdjust="spacing">  ! database.</text>
+<text x="18" y="1491" fill="#edf2fc" textLength="487.2" lengthAdjust="spacing">Reads:                    4,800 total, 4,097 non-redundant</text>
+<text x="18" y="1510" fill="#edf2fc" textLength="428.4" lengthAdjust="spacing">Host subtraction:         none (no --host-db given)</text>
+<text x="18" y="1548" fill="#edf2fc" textLength="739.2" lengthAdjust="spacing">Reads aligned to the following references. This is sequence similarity, not a diagnosis.</text>
+<text x="18" y="1586" fill="#edf2fc" textLength="890.4" lengthAdjust="spacing">ACCESSION      CLOSEST REFERENCE              CALL                READS        RPM  BREADTH   IDENT   CONF</text>
+<text x="18" y="1605" fill="#edf2fc" textLength="882.0" lengthAdjust="spacing">NC_001616.1    Potato virus Y                 detected             2400   500000.0    99.7%   97.2% 100.0</text>
+<text x="18" y="1624" fill="#edf2fc" textLength="882.0" lengthAdjust="spacing">NC_011620.1    Potato virus X                 detected             2400   500000.0   100.0%   97.1% 100.0</text>
 </g>
 </svg>

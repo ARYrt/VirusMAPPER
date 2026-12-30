@@ -167,8 +167,30 @@ NC_001616.1    Potato virus Y                 detected             2400   500000
 NC_011620.1    Potato virus X                 detected             2400   500000.0   100.0%   97.1% 100.0
 ```
 
-The report opens with a four-line notice saying what the tool is, and closes
-with the same constraints in full. The table sits between them.
+The table is the middle of what the program prints. Before it, the program
+tells you where it is: its name, the settings it understood under `Parameters`,
+and five numbered steps. Each step ends with its own numbers and its own time:
+
+```
+==========================================
+ Step 2 of 5: Host filter
+==========================================
+No host database was given.
+Continuing with the catalogue search.
+
+Execution time of step 2: 0.000 seconds
+```
+
+The host filter is printed also when you gave no host database, so that you can
+see it was left out and not forgotten. Step 3 is the search, and is usually the
+longest. After step 5 comes `Results`: a four-line notice saying what the tool
+is, the table, one short block for each reference with one fact to a line, the
+QC flags, and the same constraints in full. The last line is the time of the
+whole run. It is plain text with no colour, so you can paste it into a mail.
+
+If a step fails, the output ends there, with `Stopped in step 3.` and the
+error. No `Results` are printed after an error, because an empty list would
+look like a sample in which nothing was found.
 
 Reads aligned to two references, and the other three in the catalogue are not
 reported at all. That is the expected answer: this sample was simulated from

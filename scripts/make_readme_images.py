@@ -14,8 +14,9 @@ Three things are done to the captured text, all of them cosmetic:
   path under ``/tmp`` means nothing to a reader;
 - lines longer than the picture are wrapped, as a terminal of that width would
   wrap them;
-- a capture given ``until`` stops at that line. Where that is used the README
-  says so beside the picture.
+- a capture given ``until`` stops at that line, and one given ``since`` starts
+  at the heading with that title. Where either is used the README says so
+  beside the picture.
 
 SVG rather than PNG so that the pictures are text: they diff, they need no
 browser to regenerate, and tests/test_docs_sync.py reads them to check that
@@ -83,20 +84,26 @@ def wrap(line):
 
 
 def colour_of(line, is_command):
-    stripped = line.strip()
-    if is_command:
-        return PROMPT
-    if stripped.startswith("!") or stripped.startswith("->") or "[warn]" in line \
-            or "[FAIL]" in line or "NOT READY" in line:
-        return WARN
-    if stripped.startswith("ACCESSION"):
-        return HEAD
-    if stripped.startswith("[info]") or stripped.startswith("[none]"):
-        return DIM
-    return TEXT
+    """The command that was typed is coloured, to tell it from the output.
+
+    The output is drawn in one colour, because the tool prints none: a picture
+    with amber warnings and a blue table header would show a terminal that
+    nobody will see.
+    """
+
+    return PROMPT if is_command else TEXT
 
 
-def render(title, sessions, until=None):
+def from_heading(output, title):
+    """``output`` from the rule above the heading titled ``title``."""
+
+    for index, line in enumerate(output):
+        if line.strip() == title and index and set(output[index - 1]) == {"="}:
+            return output[index - 1:]
+    raise SystemExit("no heading %r in the output" % title)
+
+
+def render(title, sessions, until=None, since=None):
     """``sessions`` is a list of (command shown, output lines)."""
 
     rows = []     # (text, colour, bold)
@@ -105,12 +112,13 @@ def render(title, sessions, until=None):
             rows.append(("", TEXT, False))
         for piece in wrap("$ " + shown):
             rows.append((piece, PROMPT, True))
+        if since is not None:
+            output = from_heading(output, since)
         for line in output:
             if until is not None and line.startswith(until):
                 break
             for piece in wrap(line):
-                rows.append((piece, colour_of(line, False),
-                             line.strip().startswith("ACCESSION")))
+                rows.append((piece, colour_of(line, False), False))
 
     width = int(COLUMNS * CHAR_WIDTH + 2 * PADDING)
     height = TITLE_BAR + 2 * PADDING + LINE_HEIGHT * len(rows)
@@ -275,15 +283,16 @@ def main():
                  ("virusmapper db index testdata/catalogue", index)]),
             "terminal-run-positive.svg": render(
                 "virusmapper run on the bundled positive sample",
-                [("virusmapper " + " ".join(run_arguments("positive")), positive)]),
+                [("virusmapper " + " ".join(run_arguments("positive")), positive)],
+                until="Potato virus Y, NC_001616.1"),
             "report-divergent.svg": render(
                 "The report for the bundled divergent sample: call, identity and flags together",
                 [("virusmapper " + " ".join(run_arguments("divergent")), divergent)],
-                until="A reported record means"),
+                since="Results", until="Total execution time"),
             "report-negative.svg": render(
                 "The report for the bundled negative control",
                 [("virusmapper " + " ".join(run_arguments("negative")), negative)],
-                until="QC flags:"),
+                since="Results", until="QC flags:"),
         }
         for name, svg in sorted(pictures.items()):
             path = os.path.join(IMAGES, name)
