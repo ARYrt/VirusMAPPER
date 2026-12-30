@@ -22,6 +22,7 @@ default here because it changes what the search can find, and turning it on
 should be a decision the user makes and the manifest records.
 """
 
+import csv
 import datetime
 import hashlib
 import json
@@ -155,51 +156,122 @@ def genbank_safe_accession(token):
     return normalize_accession(token)
 
 
-def read_metadata(path):
-    """A tab-separated table that states what the sequence files do not.
+def _table_text(path):
+    """The text of a table, in whatever encoding a spreadsheet saved it."""
 
-    The first line is a header naming columns from METADATA_COLUMNS;
-    `accession` is required. An unknown column is an error rather than being
-    ignored, because a misspelt `topolgy` that silently did nothing would leave
-    a circular genome recorded as linear.
+    with open(path, "rb") as handle:
+        content = handle.read()
+    if content.startswith(b"PK"):
+        raise BuildError(
+            "%s is a spreadsheet file. In the spreadsheet program choose Save as, CSV, "
+            "and use that file" % path)
+    if content.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return content.decode("utf-16", errors="replace")
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return content.decode("cp1252", errors="replace")  # Excel on Windows
+
+
+def _table_rows(path):
+    """``(line number, fields)`` of a table, without blank lines and notes.
+
+    Tabs, commas and semicolons are all accepted, because which one Excel
+    writes depends on the language of the computer. The header line decides.
+    """
+
+    lines = _table_text(path).splitlines()
+    delimiter = "\t"
+    for line in lines:
+        if line.strip() and not line.lstrip('"').startswith(("#", "sep=")):
+            delimiter = max("\t;,", key=line.count)
+            break
+    for number, line in enumerate(lines, start=1):
+        fields = [field.strip() for field in next(csv.reader([line], delimiter=delimiter), [])]
+        if any(fields) and not fields[0].startswith(("#", "sep=")):
+            yield number, fields
+
+
+def read_metadata(path):
+    """A table that states what the sequence files do not.
+
+    Separated by tabs, commas or semicolons. The first line is a header naming
+    columns from METADATA_COLUMNS; `accession` is required. An unknown column
+    is an error rather than being ignored, because a misspelt `topolgy` that
+    silently did nothing would leave a circular genome recorded as linear.
     """
 
     table = {}
-    with open(path, "r", encoding="utf-8", errors="replace") as handle:
-        header = None
-        for number, line in enumerate(handle, start=1):
-            line = line.rstrip("\r\n")
-            if not line.strip() or line.startswith("#"):
-                continue
-            fields = [field.strip() for field in line.split("\t")]
-            if header is None:
-                header = [field.lower() for field in fields]
-                unknown = sorted(set(header) - set(METADATA_COLUMNS))
-                if unknown:
-                    raise BuildError(
-                        "%s: unknown column(s) %s. Allowed: %s"
-                        % (path, ", ".join(unknown), ", ".join(METADATA_COLUMNS))
-                    )
-                if "accession" not in header:
-                    raise BuildError("%s: no `accession` column" % path)
-                continue
-            if len(fields) != len(header):
+    header = None
+    for number, fields in _table_rows(path):
+        if header is None:
+            header = [field.lower() for field in fields]
+            unknown = sorted(set(header) - set(METADATA_COLUMNS))
+            if unknown:
                 raise BuildError(
-                    "%s line %d: %d fields, the header has %d"
-                    % (path, number, len(fields), len(header))
+                    "%s: unknown column(s) %s. Allowed: %s"
+                    % (path, ", ".join(unknown), ", ".join(METADATA_COLUMNS))
                 )
-            row = dict(zip(header, fields))
-            accession = row.pop("accession")
-            topology = row.get("topology")
-            if topology and topology.lower() not in ("linear", "circular"):
-                raise BuildError(
-                    "%s line %d: topology must be linear or circular, not %r"
-                    % (path, number, topology)
-                )
-            if accession in table:
-                raise BuildError("%s line %d: %s appears twice" % (path, number, accession))
-            table[accession] = {key: (value or None) for key, value in row.items()}
+            if "accession" not in header:
+                raise BuildError("%s: no `accession` column" % path)
+            continue
+        if len(fields) != len(header):
+            raise BuildError(
+                "%s line %d: %d fields, the header has %d"
+                % (path, number, len(fields), len(header))
+            )
+        row = dict(zip(header, fields))
+        accession = row.pop("accession")
+        topology = row.get("topology")
+        if topology and topology.lower() not in ("linear", "circular"):
+            raise BuildError(
+                "%s line %d: topology must be linear or circular, not %r"
+                % (path, number, topology)
+            )
+        if accession in table:
+            raise BuildError("%s line %d: %s appears twice" % (path, number, accession))
+        table[accession] = {key: (value or None) for key, value in row.items()}
     return table
+
+
+#: The notes at the top of the template. `read_metadata` skips lines like these.
+TEMPLATE_NOTES = (
+    "# One row for each sequence. Only the accession is required. Leave the rest blank if unknown.",
+    "# accession: exactly as in the sequence file. topology: linear or circular.",
+    "# Save as CSV. Lines starting with # are ignored, like the example below.",
+)
+TEMPLATE_EXAMPLE = {
+    "accession": "# NC_001616.1", "name": "Potato virus Y", "family": "Potyviridae",
+    "genus": "Potyvirus", "topology": "linear", "host": "Solanum tuberosum",
+}
+
+
+def write_metadata_template(path, sequence_paths=()):
+    """Write a metadata table to fill in, and return how many rows it starts with.
+
+    With sequence files it has a row for each of their records, holding what
+    the record already states, so that no accession has to be typed. ``sep=,``
+    on the first line makes Excel split the columns whatever its language.
+    """
+
+    rows = {}
+    for source in sequence_paths:
+        reader = genbank.parse(source) if sniff(source) == "genbank" else _fasta_records(source)
+        for record in reader:
+            rows.setdefault(record["accession"], dict(record, name=record["organism"]))
+    # A new file only: a table somebody has filled in is never written over.
+    with open(path, "x", encoding="utf-8", newline="") as handle:
+        handle.write("sep=,\r\n")
+        writer = csv.writer(handle)
+        writer.writerows([note] for note in TEMPLATE_NOTES)
+        writer.writerow(METADATA_COLUMNS)
+        writer.writerow([TEMPLATE_EXAMPLE.get(column, "") for column in METADATA_COLUMNS])
+        for accession, record in rows.items():
+            # A leading = or + would make a spreadsheet run the text as a formula.
+            writer.writerow([accession] + [
+                (_sanitize(record.get(column)) or "").lstrip("=+-@ ")
+                for column in METADATA_COLUMNS[1:]])
+    return len(rows)
 
 
 def _sanitize(value, limit=200):
@@ -353,7 +425,8 @@ def build(genbank_paths, out_dir, catalogue_id=None, exclude_unverified=None,
     # The metadata table has to name records that exist. A row for an
     # accession that is not in the sequences is almost always a typo, and
     # applying nothing in silence would leave the user believing it took.
-    unmatched = sorted(set(overlay) - set(seen))
+    # A record left out above does exist, and its row is not a mistake.
+    unmatched = sorted(set(overlay) - set(seen) - set(skipped_empty) - set(skipped_unverified))
     if unmatched:
         raise BuildError(
             "the metadata table names %d accession(s) that are not in the "

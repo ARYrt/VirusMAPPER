@@ -172,7 +172,15 @@ tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
 .field { display: grid; gap: 5px; } .field > span { font-weight: 550; }
 .check { display: flex; gap: 9px; align-items: flex-start; } .check input { margin-top: 3px; }
 #sheet-root { position: absolute; }
+
+/* a panel beside a sheet: moved by its title, resized from its corner */
+.floating { position: fixed; z-index: 25; width: 350px; height: min(560px, calc(100vh - 90px)); min-width: 280px; min-height: 180px; max-width: 100vw; max-height: 100vh; resize: both; overflow: hidden; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--accent); border-radius: 14px; box-shadow: var(--lift); }
+.floating > header { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 6px; border-bottom: 1px solid var(--line-soft); }
+.grip { flex: 1; min-width: 0; display: flex; gap: 9px; align-items: center; border: 0; background: none; padding: 5px 8px; border-radius: 8px; font-weight: 600; text-align: left; cursor: move; touch-action: none; user-select: none; } .grip span { color: var(--ink-2); }
+.floating select { width: 100%; min-width: 0; background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; }
+@media (min-width: 900px) { .beside .scrim { place-items: start; padding-left: 20px; } .beside .sheet { width: min(720px, calc(100vw - 406px)); } }
 #toast { position: fixed; bottom: 66px; left: 50%; transform: translateX(-50%); z-index: 30; }
+body:has(.scrim) #toast { top: 8px; bottom: auto; }
 #toast > div { background: var(--field); color: var(--ink); border: 1px solid var(--unal); padding: 9px 17px; border-radius: 11px; box-shadow: var(--lift); max-width: 70vw; overflow-wrap: anywhere; }
 @media (max-width: 1040px) { body { grid-template-columns: 194px minmax(0,1fr); } .content, .toolbar, .notice { padding-left: 20px; padding-right: 20px; } }
 @media (prefers-reduced-motion: no-preference) { .sheet { animation: drop .18s ease-out; } @keyframes drop { from { transform: translateY(-14px); opacity: 0; } } }
@@ -208,8 +216,7 @@ tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
 /* several runs at once, and the way in for a first database */
 .run { display: flex; align-items: stretch; } .run + .run { border-top: 1px solid var(--line-soft); }
 .run .tick { display: grid; place-items: center; padding: 0 2px 0 16px; cursor: pointer; } .run .row { flex: 1; min-width: 0; }
-.guide-body { padding: 0 16px 14px; display: grid; gap: 12px; } .guide ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
-.preset { display: flex; gap: 14px; align-items: flex-start; } .preset p { margin: 3px 0 0; overflow-wrap: anywhere; }
+.guide-body { padding: 4px 16px 16px; overflow: auto; display: grid; gap: 12px; } .guide-steps ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
 
 /* the university's green, along the edges */
 .sidebar { box-shadow: inset 0 3px 0 var(--unal); }
@@ -220,4 +227,4 @@ tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
 .signature { flex: none; padding: 0; border: 2px solid var(--accent-2); border-radius: 50%; overflow: hidden; width: 152px; height: 152px; background: #0a1020; cursor: pointer; }
 .signature canvas { display: block; } .signature-words { flex-basis: 100%; margin: 0; color: var(--unal); text-align: right; } .signature-words:empty { display: none; }
 .signature-rain { position: fixed; z-index: 5; pointer-events: none; }
-.guide-steps { display: grid; gap: 10px; } .preset input { margin-top: 3px; } .preset + .preset { margin-top: -4px; } .guide-steps p { margin: 0; }
+.guide-steps { display: grid; gap: 10px; } .guide-steps p { margin: 0; }

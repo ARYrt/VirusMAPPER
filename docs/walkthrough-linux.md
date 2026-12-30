@@ -280,7 +280,9 @@ before using it on real material; see [own-database.md](own-database.md).
    single PDF and table over all of them. *Open PDF report* on a result opens
    that run's own.
 5. **Databases** adds or builds a catalogue. For a first one, *Build new* has
-   ready-made NCBI searches that open in your browser, and the steps from there.
+   ready-made NCBI searches, with the steps in a small panel you can move and
+   leave open. *Get a template* writes a table for the facts that FASTA files
+   do not carry.
 6. **About** shows how a run works, as a diagram, and has the credits.
 
 The notice at the foot of the window never goes away: every record needs an

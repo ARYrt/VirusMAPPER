@@ -176,7 +176,16 @@ Duplicate accessions across files are reported, not silently collapsed to one.
 
 A GenBank record states its own taxonomy, topology and host. A FASTA record
 states an identifier and a sequence, and nothing else. For your own isolates,
-or anything you only have as FASTA, say the rest in a tab-separated table:
+or anything you only have as FASTA, say the rest in a table. This writes one to
+fill in, with a row for each sequence:
+
+```bash
+virusmapper db template local-isolates.fasta --out local-isolates.csv
+```
+
+Excel and LibreOffice open it. Save it as CSV: tabs, commas and semicolons are
+all read, and lines that start with `#` are ignored. In the window, *Build new*
+has the same thing under **Get a template**. Filled in, it holds:
 
 ```
 accession	name	family	genus	topology	host	country
@@ -185,7 +194,7 @@ LAB_BGMV_02	Bean golden mosaic virus isolate 02	Geminiviridae	Begomovirus	circul
 ```
 
 ```bash
-virusmapper db build local-isolates.fasta --metadata local-isolates.tsv --out my-viruses
+virusmapper db build local-isolates.fasta --metadata local-isolates.csv --out my-viruses
 ```
 
 The columns are `accession`, `name`, `family`, `genus`, `topology`, `host`,
@@ -218,7 +227,7 @@ database (section 7).
 | --- | --- |
 | `--out DIR` | where to write the catalogue. Required |
 | `--name ID` | the id recorded on every run. Defaults to the directory name |
-| `--metadata TSV` | a table stating what the sequence files do not |
+| `--metadata TABLE` | a table stating what the sequence files do not |
 | `--description TEXT` | what this catalogue is for, in your own words |
 | `--query TEXT` | how the sequences were chosen, so the catalogue can be rebuilt |
 | `--include-unverified` | keep records NCBI marked `UNVERIFIED` |

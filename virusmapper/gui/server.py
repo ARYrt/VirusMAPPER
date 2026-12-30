@@ -18,6 +18,7 @@ import webbrowser
 
 from virusmapper import LICENCE_NOTICE, LICENCE_STATUS, __version__
 from virusmapper.core import (
+    build,
     constraints,
     flags,
     hostfilter,
@@ -106,7 +107,7 @@ class Application:
         wanted = {
             "reads": FASTQ_SUFFIXES,
             "sequences": (".gb", ".gbk", ".genbank", ".gbff", ".fasta", ".fa", ".fna"),
-            "table": (".tsv", ".txt"),
+            "table": (".csv", ".tsv", ".txt"),
             "database": (".json", ".tsv", ".nin", ".nal"),
             "host": (".nin", ".nal"),
         }.get(kind, ())
@@ -259,6 +260,19 @@ class Application:
             description=query.get("description") or None,
             query=query.get("query") or None))
         return self.runner.snapshot()
+
+    def api_metadata_template(self, query):
+        """A metadata table to fill in, written where the person said and shown there."""
+
+        folder = paths.ensure_writable(query["folder"])
+        stem = os.path.join(folder, "metadata_template")
+        path, number = stem + ".csv", 1
+        while os.path.exists(path):
+            number += 1
+            path = "%s_%d.csv" % (stem, number)
+        rows = build.write_metadata_template(path, query.get("files") or ())
+        desktop.reveal(folder)
+        return {"path": path, "rows": rows}
 
     def api_database_import(self, query):
         self.runner.start_build(query["name"], lambda progress: self.library.adopt(

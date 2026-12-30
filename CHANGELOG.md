@@ -233,6 +233,13 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   samples the laboratory sends overseas to be sequenced. A short drag or a stray
   click starts nothing, the keyboard and a plain button do the same, and with
   something missing a press on the plane leads to the part that needs an answer.
+- **The form to build a database is one short window.** The NCBI steps open in a
+  small panel that can be moved, resized and left open while the form is filled
+  in. Masking is no longer offered there, because it does not change the search
+  yet: the index is built without it.
+- **A template for the metadata table**, in the window and as `virusmapper db
+  template`, with a row for each sequence. A table may now be separated by
+  tabs, commas or semicolons, as Excel saves it.
 - *Open folder* puts the folder in front of the window on all three systems.
 - **Start files for people who do not use a terminal**: `Start VirusMAPPER.bat`
   on Windows and `start.sh` on Linux and macOS. They install nothing, fetch

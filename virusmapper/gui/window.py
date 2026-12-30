@@ -30,7 +30,7 @@ FILTERS = {
                   "All files (*.*)"),
     "database": ("Databases (*.json;*.tsv;*.nin;*.nal)", "All files (*.*)"),
     "host": ("BLAST databases (*.nin;*.nal)", "All files (*.*)"),
-    "table": ("Tables (*.tsv;*.txt)", "All files (*.*)"),
+    "table": ("Tables (*.csv;*.tsv;*.txt)", "All files (*.*)"),
 }
 
 

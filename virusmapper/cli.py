@@ -117,9 +117,10 @@ def build_parser():
     db_build.add_argument("genbank", nargs="+", metavar="FILE",
                           help="GenBank flat files and/or FASTA files, told apart "
                                "by content")
-    db_build.add_argument("--metadata", metavar="TSV",
-                          help="a tab-separated table stating what the sequence "
-                               "files do not: accession, name, family, genus, "
+    db_build.add_argument("--metadata", metavar="TABLE",
+                          help="a table (tabs, commas or semicolons) stating what the "
+                               "sequence files do not; `db template` writes one to fill "
+                               "in. Columns: accession, name, family, genus, "
                                "topology, host, country, segment")
     db_build.add_argument("--description", metavar="TEXT",
                           help="what this catalogue is for, in your own words; "
@@ -176,6 +177,16 @@ def build_parser():
     )
     db_links.add_argument("name", nargs="?", metavar="NAME",
                           help="one of the names the bare command lists; prints its steps")
+
+    db_template = db_sub.add_parser(
+        "template", help="write a metadata table to fill in for `db build --metadata`",
+        description="Write a CSV table that opens in Excel or LibreOffice. With sequence "
+                    "files it has a row for each record, with the accession filled in.",
+    )
+    db_template.add_argument("sequences", nargs="*", metavar="FILE",
+                             help="the GenBank or FASTA files the table is for")
+    db_template.add_argument("--out", required=True, metavar="CSV",
+                             help="the file to write; an existing file is never replaced")
 
     db_index = db_sub.add_parser(
         "index", help="build the BLAST index a catalogue needs before its first run")
@@ -451,13 +462,19 @@ def command_db(args):
 
     if args.db_command is None:
         sys.stderr.write(
-            "virusmapper db: choose a subcommand (build, links, import, index, info, "
-            "verify)\n")
+            "virusmapper db: choose a subcommand (build, links, template, import, index, "
+            "info, verify)\n")
         return 2
     if args.db_command == "links":
         from virusmapper.core import ncbi_links
 
         sys.stdout.write(ncbi_links.render(args.name) + "\n")
+        return 0
+    if args.db_command == "template":
+        from virusmapper.core import build
+
+        rows = build.write_metadata_template(args.out, args.sequences)
+        sys.stdout.write("wrote %s with %d row(s) to fill in\n" % (args.out, rows))
         return 0
     if args.db_command == "build":
         return _build_catalogue(args)

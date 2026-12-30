@@ -151,11 +151,40 @@ function sheet(heading, build) {
     const onKey = (event) => { if (event.key === "Escape") close(null); };
     document.addEventListener("keydown", onKey);
     const inside = el("div", { class: "inside" }); const footer = el("footer");
-    const panel = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": heading }, el("header", {}, el("h2", {}, heading)), inside, footer);
+    const panel = el("div", { class: "sheet", role: "dialog", "aria-modal": String(!$("panel-root").firstChild), "aria-label": heading }, el("header", {}, el("h2", {}, heading)), inside, footer);
     $("sheet-root").replaceChildren(el("div", { class: "scrim" }, panel));
     build(inside, footer, close);
     const first = panel.querySelector("input,button"); if (first) first.focus();
   });
+}
+// A small panel beside a sheet. It can be moved by its title, or with the arrow
+// keys, resized from its corner, and it stays while the sheet is filled in.
+function floating(id, heading, body, closed) {
+  const root = $("panel-root");
+  const place = (x, y) => {
+    const box = panel.getBoundingClientRect();
+    panel.style.left = Math.max(0, Math.min(x, innerWidth - box.width)) + "px";
+    panel.style.top = Math.max(0, Math.min(y, innerHeight - 60)) + "px";
+  };
+  const again = () => { const box = panel.getBoundingClientRect(); place(box.left, box.top); };
+  const close = () => { removeEventListener("resize", again); root.replaceChildren(); document.body.classList.remove("beside"); if (closed) closed(); };
+  const grip = el("button", { class: "grip", type: "button", title: "Drag to move, or use the arrow keys", "aria-label": heading + ". Move with the arrow keys" }, el("span", { "aria-hidden": "true" }, "⠿"), heading);
+  const panel = el("section", { class: "floating", id, role: "dialog", "aria-label": heading }, el("header", {}, grip, el("button", { class: "button", id: id + "-close", onclick: close }, "Close")), body);
+  let held = null;
+  grip.addEventListener("pointerdown", (event) => { if (event.button) return; const box = panel.getBoundingClientRect(); held = [event.clientX - box.left, event.clientY - box.top]; grip.setPointerCapture(event.pointerId); });
+  grip.addEventListener("pointermove", (event) => { if (held) place(event.clientX - held[0], event.clientY - held[1]); });
+  for (const end of ["pointerup", "pointercancel"]) grip.addEventListener(end, () => { held = null; });
+  grip.addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[event.key];
+    if (step) { event.preventDefault(); const box = panel.getBoundingClientRect(); place(box.left + step[0], box.top + step[1]); }
+  });
+  // Escape in the panel closes the panel and leaves the sheet with its answers.
+  panel.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } });
+  addEventListener("resize", again);
+  root.replaceChildren(panel); document.body.classList.add("beside");
+  const sheetOpen = document.querySelector(".sheet"); if (sheetOpen) sheetOpen.setAttribute("aria-modal", "false");
+  place(innerWidth - panel.offsetWidth - 16, 64); grip.focus();
+  return close;
 }
 async function pick(kind, heading) {
   if (app.state.native_dialogs) {
@@ -502,44 +531,65 @@ async function importDatabase(source) {
   if (!wanted) return;
   app.job = await call("database-import", wanted); show("running"); poll();
 }
+function ncbiSteps(searched, closed) {
+  const guide = app.state.ncbi; const steps = el("div", { class: "guide-steps" });
+  const lesson = () => {
+    const one = guide.presets.find((entry) => entry.id === choice.value);
+    steps.replaceChildren(...[el("p", { class: "quiet small" }, one.note),
+      el("div", {}, el("button", { class: "button primary", id: "ncbi-open", title: one.url, onclick: attempt(async () => { await call("ncbi-open", { id: one.id }); searched(one); toast("The search is opening in your browser"); }) }, "Open this search on " + one.site)),
+      one.tested ? null : el("p", { class: "callout" }, guide.untested), el("ol", {}, one.steps.map((step) => el("li", {}, step))), one.narrowing.length ? el("p", { class: "small" }, "To narrow the list: " + one.narrowing.join(" ")) : null, el("p", { class: "quiet small" }, one.format_note), ...guide.good_to_know.slice(1).map((line) => el("p", { class: "quiet small" }, line))].filter(Boolean));
+  };
+  const choice = el("select", { id: "ncbi-choice", onchange: lesson }, guide.presets.map((one) => el("option", { value: one.id }, one.title)));
+  lesson();
+  return floating("ncbi-steps", "Sequences from NCBI", el("div", { class: "guide-body" }, el("p", { class: "quiet small" }, "Ready-made searches on NCBI's own pages. Nothing is fetched by this program, and no account is needed."),
+    el("label", { class: "field" }, el("span", {}, "What are you looking for?"), choice), steps), closed);
+}
+const template = attempt(async (files) => {
+  const folder = await pick("folder", "Where should the template go?");
+  if (!folder) return;
+  const made = await call("metadata-template", { folder: folder[0], files });
+  toast(baseName(made.path) + " is ready, with " + plural(made.rows, "row") + " to fill in");
+});
 const buildDatabase = attempt(async () => {
   if (busy()) throw new Error("Another job is running. Wait for it to finish, or stop it.");
-  let draft = { name: "", description: "", query: "", files: [], metadata: null, mask: false, include_unverified: false, preset: app.state.ncbi.presets[0].id, guide: app.state.databases.every((entry) => entry.kind === "demo") };
-  for (;;) {
+  let draft = { name: "", description: "", query: "", files: [], metadata: null, include_unverified: false };
+  // The steps live outside the sheet, so they stay open while files are chosen.
+  let queryField = null, closeSteps = null;
+  const searched = (one) => {
+    const known = (text) => !text.trim() || app.state.ncbi.presets.some((entry) => entry.query === text);
+    if (queryField && queryField.isConnected) { if (known(queryField.value)) queryField.value = one.query; } else if (known(draft.query)) draft.query = one.query;
+  };
+  const openSteps = () => { if (closeSteps) return $("ncbi-steps").querySelector(".grip").focus(); closeSteps = ncbiSteps(searched, () => { closeSteps = null; if ($("ncbi-link")) $("ncbi-link").focus(); }); };
+  try { for (;;) {
     // Choosing files opens another sheet, so the answers so far are carried over.
     const reply = await sheet("Build a database", (inside, footer, close) => {
-      const now = () => ({ ...draft, name: name.value, description: description.value, query: query.value, mask: mask.checked, include_unverified: unverified.checked });
+      const now = () => ({ ...draft, name: name.value, description: description.value, query: query.value, include_unverified: unverified.checked });
       const refresh = () => { go.disabled = !(name.value.trim() && draft.files.length); };
       const go = el("button", { class: "button primary", onclick: () => close({ draft: now() }) }, "Build");
       const [name, nameField] = TEXT_FIELD("Name", "", { placeholder: "potato-colombia-2026", value: draft.name, oninput: refresh });
       const [description, descriptionField] = TEXT_FIELD("What it is for", "", { placeholder: "Potato viruses, Antioquia, RefSeq plus our isolates", value: draft.description });
-      const [query, queryField] = TEXT_FIELD("How the sequences were chosen", "For example the NCBI search. In two years this is the only record of it.", { value: draft.query });
-      const mask = el("input", { type: "checkbox", checked: draft.mask }); const unverified = el("input", { type: "checkbox", checked: draft.include_unverified });
+      const [query, queryLabel] = TEXT_FIELD("How the sequences were chosen", "For example the NCBI search. In two years this is the only record of it.", { value: draft.query });
+      const unverified = el("input", { type: "checkbox", checked: draft.include_unverified });
       const chooser = (kind, heading, text, label) => el("div", { class: "field" }, el("span", {}, heading), el("p", { class: "quiet small" }, text), el("div", {}, el("button", { class: "button", onclick: () => close({ draft: now(), pick: kind }) }, label)));
-      const guide = app.state.ncbi; const steps = el("div", { class: "guide-steps" });
-      const lesson = () => {
-        const one = guide.presets.find((entry) => entry.id === draft.preset);
-        steps.replaceChildren(...[el("div", {}, el("button", { class: "button primary", id: "ncbi-open", title: one.url, onclick: attempt(async () => { await call("ncbi-open", { id: one.id }); if (!query.value.trim() || guide.presets.some((entry) => entry.query === query.value)) query.value = one.query; toast("The search is opening in your browser"); }) }, "Open this search on " + one.site)),
-          one.tested ? null : el("p", { class: "callout" }, guide.untested), el("ol", {}, one.steps.map((step) => el("li", {}, step))), one.narrowing.length ? el("p", { class: "small" }, "To narrow the list: " + one.narrowing.join(" ")) : null, el("p", { class: "quiet small" }, one.format_note), ...guide.good_to_know.slice(1).map((line) => el("p", { class: "quiet small" }, line))].filter(Boolean));
-      };
-      lesson();
-      inside.append(el("details", { class: "card guide", open: draft.guide, ontoggle: (event) => { draft.guide = event.target.open; } }, el("summary", {}, "First time? Get the sequences from NCBI"), el("div", { class: "guide-body" },
-        el("p", { class: "quiet small" }, "Four ready-made searches on NCBI's own pages. Nothing is fetched by this program, and no account is needed."),
-        guide.presets.map((one) => el("label", { class: "preset" }, el("input", { type: "radio", name: "preset", value: one.id, checked: one.id === draft.preset, onchange: () => { draft.preset = one.id; lesson(); } }),
-          el("div", { class: "grow" }, el("b", {}, one.title), el("p", { class: "quiet small" }, one.note)))),
-        steps)),
-        nameField, chooser("sequences", "Sequence files", draft.files.length ? draft.files.map(baseName).join(", ") : "GenBank or FASTA. On NCBI Nucleotide: Send to, File, GenBank. This program fetches nothing.", "Choose files…"), descriptionField, queryField,
-        chooser("table", "Metadata table, optional", draft.metadata ? baseName(draft.metadata) : "States what FASTA files do not: names, genus, family, and which genomes are circular.", "Choose table…"),
-        el("label", { class: "check" }, mask, el("span", {}, "Mask repeats and low-complexity regions", el("span", { class: "quiet small", style: "display:block" }, "Changes what the search can find. Recorded in the database."))),
-        el("label", { class: "check" }, unverified, el("span", {}, "Keep records NCBI marked UNVERIFIED", el("span", { class: "quiet small", style: "display:block" }, "Left out by default, and named in the database."))));
+      queryField = query;
+      inside.append(nameField, chooser("sequences", "Sequence files", draft.files.length ? draft.files.map(baseName).join(", ") : "GenBank or FASTA. On NCBI Nucleotide: Send to, File, GenBank. This program fetches nothing.", "Choose files…"), el("p", { class: "small", id: "ncbi-offer" }, "No sequences yet? ", el("button", { class: "link", id: "ncbi-link", onclick: openSteps }, "Get them from NCBI, step by step")), descriptionField, queryLabel,
+        el("div", { class: "field" }, el("span", {}, "Facts about each sequence (metadata table), optional"),
+          el("p", { class: "quiet small" }, "Useful for FASTA files, which hold only a title and the sequence. The table adds the virus name, genus, family, host, country, and whether the genome is linear or circular. Without it, every FASTA genome counts as linear. GenBank files usually state most of this already."),
+          draft.metadata ? el("p", { class: "small" }, "Chosen: " + baseName(draft.metadata)) : null,
+          el("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, el("button", { class: "button", id: "make-template", onclick: () => close({ draft: now(), pick: "template" }) }, "Get a template…"), el("button", { class: "button", onclick: () => close({ draft: now(), pick: "table" }) }, "Choose table…"),
+            draft.metadata ? el("button", { class: "link", onclick: () => close({ draft: { ...now(), metadata: null }, pick: "none" }) }, "Clear") : null),
+          el("p", { class: "quiet small" }, draft.files.length ? "The template has a row for each sequence you chose, with its accession filled in. Fill it in with Excel or LibreOffice, save it as CSV, then choose it here." : "Choose your sequence files first, and the template comes with a row for each sequence.")),
+        el("label", { class: "check" }, unverified, el("span", {}, "Also use records marked UNVERIFIED", el("span", { class: "quiet small", style: "display:block" }, "NCBI adds this mark when it could not confirm a sequence. Leave this off unless you need one of those records, because a wrong reference can give a misleading match. The mark is read from GenBank files only. The database lists every record left out."))));
       footer.append(el("button", { class: "button", onclick: () => close(null) }, "Cancel"), go); refresh();
     });
     if (!reply) return;
     draft = reply.draft;
     if (!reply.pick) break;
+    if (reply.pick === "none") continue;
+    if (reply.pick === "template") { await template(draft.files); continue; }
     const paths = await pick(reply.pick, reply.pick === "table" ? "Choose the metadata table" : "Choose sequence files");
     if (paths) { if (reply.pick === "table") draft.metadata = paths[0]; else draft.files = paths; }
-  }
+  } } finally { if (closeSteps) closeSteps(); }
   app.job = await call("database-build", draft); show("running"); poll();
 });
 function viewDatabases() {

@@ -421,7 +421,8 @@ class PageTests(GuiTestCase):
             self.skipTest("Node with Playwright is not installed")
         # What the page asks this computer to open is noted and not opened.
         opened = []
-        for target, name in ((server.desktop, "open_file"), (server.webbrowser, "open")):
+        for target, name in ((server.desktop, "open_file"), (server.webbrowser, "open"),
+                             (server.desktop, "reveal")):
             patch = mock.patch.object(target, name, side_effect=opened.append)
             patch.start()
             self.addCleanup(patch.stop)
@@ -437,7 +438,8 @@ class PageTests(GuiTestCase):
         done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True,
                               encoding="utf-8", timeout=180, check=False)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        together, single, search = opened
+        together, single, search, folder = opened
+        self.addCleanup(shutil.rmtree, folder, True)
         for path in (together, single):
             with open(path, "rb") as handle:
                 self.assertEqual(handle.read(5), b"%PDF-")

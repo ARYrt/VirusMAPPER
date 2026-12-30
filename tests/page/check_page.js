@@ -6,6 +6,8 @@
 //
 // Needs Playwright with Chromium. Exits non-zero on the first wrong thing.
 const { chromium } = require("playwright");
+const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const assert = require("assert");
 
@@ -125,11 +127,52 @@ const [address, shots] = process.argv.slice(2);
   assert(/Not a screening database/.test((await page.locator("#content").innerText()).replace(/\s+/g, " ")), "the demo database is not labelled");
   await notice("Databases"); await shot("window-databases");
   await page.click('button:has-text("Build new")');
+  // The steps are out of the way until asked for, then stay beside the form.
+  assert.strictEqual(await page.locator(".sheet ol").count(), 0, "the steps lengthen the form");
+  const form = await page.locator(".sheet .inside").evaluate((node) => node.scrollHeight - node.clientHeight);
+  await page.fill('.sheet input[type="text"] >> nth=0', "first");
+  await page.click("#ncbi-link");
   await page.click("#ncbi-open");
-  assert(await page.locator(".guide ol li").count() > 4, "the steps for a first database are missing");
-  assert(/could not reach ncbi/.test(await page.locator(".guide").innerText()), "the links do not say they are untested");
+  assert(await page.locator("#ncbi-steps ol li").count() > 4, "the steps for a first database are missing");
+  assert(/could not reach ncbi/.test(await page.locator("#ncbi-steps").innerText()), "the links do not say they are untested");
+  const box = () => page.locator("#ncbi-steps").boundingBox();
+  const before = await box(); const grip = await page.locator("#ncbi-steps .grip").boundingBox();
   await page.waitForTimeout(250); await shot("window-build");
-  await page.keyboard.press("Escape");
+  await page.mouse.move(grip.x + 60, grip.y + 10); await page.mouse.down(); await page.mouse.move(grip.x - 90, grip.y + 90, { steps: 5 }); await page.mouse.up();
+  const after = await box();
+  assert(Math.abs(after.x - before.x + 150) < 2 && Math.abs(after.y - before.y - 80) < 2, "the steps did not move with the pointer");
+  await page.mouse.move(after.x + 60, after.y + 20); await page.mouse.down(); await page.mouse.move(5000, 5000); await page.mouse.up();
+  const kept = await box(); const view = page.viewportSize();
+  assert(kept.x + kept.width <= view.width + 1 && kept.y < view.height - 40, "the steps can be lost off the window");
+  await page.locator("#ncbi-steps .grip").focus(); for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowUp");
+  await page.fill('.sheet input[type="text"] >> nth=1', "still open");
+  assert(/\S/.test(await page.inputValue('.sheet input[type="text"] >> nth=2')), "the search was not written into the form");
+  // They stay while a file is chosen, and so does what was typed.
+  await page.click('button:has-text("Choose files")');
+  await page.waitForSelector(".picker");
+  assert(await page.locator("#ncbi-steps").isVisible(), "choosing a file closed the steps");
+  await page.click('.sheet footer button:has-text("Cancel")');
+  assert.strictEqual(await page.inputValue('.sheet input[type="text"] >> nth=1'), "still open");
+  await page.locator("#ncbi-steps .grip").focus(); await page.keyboard.press("Escape");
+  assert(await page.locator("#ncbi-steps").count() === 0 && await page.locator(".sheet").isVisible(), "Escape in the steps closed the form");
+  assert(form < 200, "the form is long again: " + form);
+  // Sequences first, then a template with their accessions, then back in as the table.
+  const choose = async (folder, name) => {
+    await page.waitForSelector(".places button"); await page.fill(".sheet input[type=text]", folder); await page.keyboard.press("Enter");
+    if (name) await page.click(".picker button:has-text('" + name + "')");
+    else await page.waitForFunction((wanted) => document.querySelector(".places") && document.querySelector(".sheet input").value === wanted && !document.querySelector(".sheet footer .primary").disabled, folder);
+    await page.click(".sheet footer .primary");
+  };
+  const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vm-template-")));
+  await page.click('button:has-text("Choose files")'); await choose(path.resolve("testdata", "catalogue"), "sequences.fasta");
+  await page.click("#make-template"); await choose(folder);
+  await page.waitForSelector('#toast:has-text("metadata_template.csv is ready, with 5 rows")');
+  await page.waitForTimeout(300); await shot("window-build-form");
+  await page.click('button:has-text("Choose table")'); await choose(folder, "metadata_template.csv");
+  await page.waitForSelector('.sheet :text("Chosen: metadata_template.csv")');
+  await page.click("#ncbi-link");
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  assert.strictEqual(await page.locator("#ncbi-steps, .sheet").count(), 0);
 
   await page.click('.nav-item:has-text("About")');
   const about = await page.locator("#content").innerText();
