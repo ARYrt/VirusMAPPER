@@ -260,7 +260,10 @@ class DocumentedFolderTests(unittest.TestCase):
         described = []
         for name in self.WALKTHROUGHS:
             flat = " ".join(self.read(name).split())
-            start = flat.index("Look in the folder the last line of the output names.")
+            # A run ends with two things: the folder, under "Your files are in",
+            # and then the file to open first. So the folder is no longer the
+            # last line, and the walkthroughs name the line it is under.
+            start = flat.index("Look in the folder the output names under `Your files are in`.")
             sentence = flat[start:flat.index("In it:", start)]
             described.append(sentence.replace(".\\my-first-run\\", "./my-first-run/"))
         self.assertEqual(described[0], described[1])

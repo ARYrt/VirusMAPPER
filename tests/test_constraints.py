@@ -322,7 +322,7 @@ class OutputConstraintTests(unittest.TestCase):
 
     def test_the_report_names_the_class_of_catalogue_behind_it(self):
         text = report.render_text_report(self.results["demo_positive"].payload)
-        self.assertIn("Catalogue class:          demo\n", text)
+        self.assertIn("catalogue class: demo", text)
         # The note is wrapped, each line marked "!"; read it as one sentence.
         flat = " ".join(text.replace("!", " ").split())
         self.assertIn("Not a screening database", flat)

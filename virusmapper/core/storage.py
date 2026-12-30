@@ -9,7 +9,7 @@ import os
 import shutil
 import sys
 
-from virusmapper.core import console, paths
+from virusmapper.core import paths
 
 KINDS = (
     ("results", "Results"),
@@ -119,8 +119,8 @@ def render(measured):
         "%-38s %10s" % ("Total", readable(measured["total_bytes"])),
         "%-38s %10s" % ("  of which sequence files", readable(measured["sequence_bytes"])),
         "",
-        console.row("Results and databases", measured["data_folder"]),
-        console.row("Program", measured["program_folder"]),
+        "Results and databases: %s" % measured["data_folder"],
+        "Program: %s" % measured["program_folder"],
         "Files you keep in folders of your own are not counted.",
     ]
     if measured["free_bytes"] is not None:

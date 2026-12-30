@@ -26,6 +26,11 @@ SCOPE = (
     "sequence similarity between reads and a reference catalogue."
 )
 
+#: The scope in one short line, for a place where the paragraph does not fit:
+#: the title of the notice in the PDF report, and the line under the program's
+#: name when a command starts. It never stands in for the notice itself.
+IN_SHORT = "Screening and triage. Not a diagnosis."
+
 #: What a reported record means, in neutral wording. Used verbatim in reports.
 DETECTION_MEANING = (
     "A reported record means reads were found that align to that reference. It "

@@ -526,9 +526,14 @@ def _score(hits, catalogue, total_reads, thresholds, flags, progress, on_scored=
         records.append(record)
         consensus_by_reference[accession] = consensus
         depth_by_reference[accession] = list(pileup.depth)
-        progress("scored " + accession)
+        # One line for each reference is a flood on a large catalogue, where a
+        # run scores thousands. About twenty lines say as much, and the last
+        # one is always written.
+        done, total = len(records), len(by_reference)
+        if done == total or done % max(1, total // 20) == 0:
+            progress("scored %d of %d references" % (done, total))
         if on_scored is not None:
-            on_scored(len(records), len(by_reference))
+            on_scored(done, total)
 
     records.sort(key=lambda item: (-item["reads"]["total"], item["reference"]))
     return records, consensus_by_reference, depth_by_reference

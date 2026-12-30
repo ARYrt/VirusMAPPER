@@ -885,52 +885,57 @@ does not follow the version by itself; a test fails if the first number of the t
 
 ---
 
-## ADR-034 — The command line prints as a numbered story, in the form of PVDP's output
+## ADR-034 — A long command prints one line per step, in VirusMAPPER's own form
 **2026-12-30. Accepted.**
 
-Decided by the thesis author: the terminal output of PVDP is easy to read, and its form is to be
-used across the whole command line. Plain text, no colour. Nothing of it has to stay exactly as
-it is; the aim is a terminal that does not look frightening.
+Decided by the thesis author: the terminal must not look frightening, the output is plain text
+with no colour, and its look and its words are VirusMAPPER's own.
 
-*What is taken over.* One heading shape, 42 `=` above and below a title. The settings repeated
-under `Parameters` before any work starts, also the ones that were not given. Numbered steps, each
-ending with its own totals and its own time, and a step that was not chosen still shown and saying
-so. `Results` with one small block per reference, one fact to a line. The time of the whole
-command as the last line.
+*What a long command prints.* Three things before its result.
 
-*What is not, and why.*
+1. **Its name**: `VirusMAPPER 2.0, v2.0.0`. A run adds one line under it, "Screening and triage.
+   Not a diagnosis.", the same words as the title of the notice in the PDF report.
+2. **A short settings block**: what the command is going to work on, as the person gave it (the
+   reads, the catalogue, the host database, the results folder), and every setting the person
+   changed. A wrong file is seen before the work starts. A default that was left alone is not
+   listed.
+3. **One line for each step**, numbered `[1/5]`. The name of the step is written when the step
+   starts. What the step did and how long it took close the line when the step ends, so a long
+   search shows which step is running and not an empty screen. A step that was left out is still
+   a line and says why: a run without a host database prints `skipped (no host database)`, so
+   that it is seen to have been left out and not forgotten. `Finished in` gives the time of the
+   whole command.
 
-1. **A step that fails ends the output.** `Stopped in step N.`, the error line, nothing else. A
-   `Results` heading printed after an error, over an empty list, reads as a sample in which
-   nothing was found.
-2. **The words are this tool's.** "Reads aligned to the following references", "Confidence score
-   (read distribution, not a probability)". No line says "detected viruses", "probability" or
-   "true positive".
-3. **The table stays, and the blocks come under it.** The table keeps the call, the mean identity
-   and the score on one row. In a block the call, the identity, the score and the flags are the
-   first four lines, and a record below the species demarcation says so directly under its name.
-   A list long enough to be printed by name group (ADR-031) is a table and no blocks.
-4. Columns are padded with spaces, since a tab breaks on a long label. Numbers are grouped, a step
-   says how many steps there are, and a time of two minutes or more is also given in minutes.
+Numbers are grouped (`4,800 reads`), a time under a minute is given in seconds and a longer one
+in minutes and seconds, and a step line is laid out for a terminal 80 characters wide.
 
-*Where it is printed.* The story of a run goes to the error stream and the result to the standard
-output, so `virusmapper run ... > result.txt` holds the result and nothing else, and `--json`
-prints JSON only. The scope notice is printed once, directly under `Results`: with the result it
-is about, and not a second time above the steps.
+*A step that fails.* Its line ends with `stopped`, and only the error follows. No later step is
+printed and no report: a report over an empty list reads as a sample in which nothing was found.
 
-*Which commands.* `run`, `db build`, `db import`, `stress` and `benchmark` print the program
-heading, `Parameters`, their steps and `Results`. `report` prints the `Results` part,
-`consolidate` the heading and `Results`, `doctor` and `storage` the heading and label rows. A
-command whose whole answer is a line or two (`db index`, `db verify`, `db info`, `db links`,
-`db template`, `bug`) keeps it, and `simulate` prints only paths, for scripts to read.
+*Where it is printed.* The name, the settings and the steps go to the error stream and the result
+to the standard output, so `virusmapper run ... > report.txt` holds the report and nothing else.
+`--json` prints JSON only.
 
-*How it is built.* The form is in one module, `virusmapper/core/console.py`, and
-`virusmapper/cli.py` types no rule by hand. The engine already reported its stages; its events now
-also carry the sequences a search starts with, the name of what is searched and the files
-written, so that a step can say what it does. The window reads the same events.
+*What keeps its form.* The text report: the notice in its first lines, the table with the call,
+the mean identity and the score on one row, the QC flags, the constraints in full. A run adds two
+lines after it, where the files are and which one to open first. `doctor`, `storage`, `report`
+and `consolidate` print as before, and so does a command whose whole answer is a line or two
+(`db index`, `db verify`, `db info`, `db links`, `db template`, `bug`). `simulate` prints only
+paths, for scripts to read.
+
+*Which commands.* `run` (five steps), `db build` (four), `db import` (three), `stress` (two or
+three) and `benchmark` (five).
+
+*Where the idea comes from.* That a run is told in steps, each with numbers a person can read, is
+how the PVDP pipeline reports its work. Only that idea is used. No line, label or separator of
+its output is.
+
+*How it is built.* The form is in one module, `virusmapper/core/console.py`. The engine already
+reported its stages; its events also carry the counts a step line needs. Nothing is invented to
+fill a wait: the search programs report nothing until they end, so there is no percentage.
+Scoring reports about twenty progress lines on a large catalogue and not one for each reference.
 
 *What guards it.* `tests/test_console.py`.
 
-*What would change it.* A wish for progress inside the longest step. The search reports nothing
-until it ends, so a percentage would be invented; an elapsed-time line on a real terminal is the
-most that could be added.
+*What would change it.* A wish for progress inside the longest step. An elapsed-time line on a
+real terminal is the most that could be added without inventing a figure.

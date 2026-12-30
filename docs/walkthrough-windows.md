@@ -163,29 +163,43 @@ NC_011620.1    Potato virus X                 detected             2400   500000
 ```
 
 The table is the middle of what the program prints. Before it, the program
-tells you where it is: its name, the settings it understood under `Parameters`,
-and five numbered steps. Each step ends with its own numbers and its own time:
+says what it is going to work on, and then writes one short line for each of
+its five steps:
 
 ```
-==========================================
- Step 2 of 5: Host filter
-==========================================
-No host database was given.
-Continuing with the catalogue search.
+VirusMAPPER 2.0, v2.0.0
+Screening and triage. Not a diagnosis.
 
-Execution time of step 2: 0.000 seconds
+  reads       testdata\reads\demo_positive_R1.fastq.gz
+              testdata\reads\demo_positive_R2.fastq.gz
+  catalogue   testdata\catalogue
+  host        none given, so no reads are removed
+  results     .\my-first-run
+
+  [1/5] Grouping identical reads ....... 4,800 reads, 4,097 different    0.05 s
+  [2/5] Removing host reads ............ skipped (no host database)           -
+  [3/5] Searching the catalogue ........ 4,097 alignments kept           0.58 s
+  [4/5] Scoring each reference ......... 2 references                    0.13 s
+  [5/5] Writing the files .............. 7 files                         0.02 s
+
+  Finished in 0.82 s
 ```
 
-The host filter is printed also when you gave no host database, so that you can
-see it was left out and not forgotten. Step 3 is the search, and is usually the
-longest. After step 5 comes `Results`: a four-line notice saying what the tool
-is, the table, one short block for each reference with one fact to a line, the
-QC flags, and the same constraints in full. The last line is the time of the
-whole run. It is plain text with no colour, so you can paste it into a mail.
+The first lines repeat what you typed, so a wrong file is seen before the work
+starts. The name of a step appears when the step starts, and its result and its
+time when it ends, so you can always see which step is running. Step 3 is the
+search and is usually the longest. Removing host reads is always a line, also
+when you gave no host database, so that you can see it was left out and not
+forgotten. Your times will differ from these.
 
-If a step fails, the output ends there, with `Stopped in step 3.` and the
-error. No `Results` are printed after an error, because an empty list would
-look like a sample in which nothing was found.
+After the steps comes the report: a four-line notice saying what the tool is,
+the table, the QC flags, and the same constraints in full. The last lines say
+where your files are and which one to open first. All of it is plain text with
+no colour, so you can paste it into a mail.
+
+If a step fails, its line ends with `stopped` and only the error follows. No
+report is printed after an error, because an empty list would look like a
+sample in which nothing was found.
 
 Reads aligned to two references, and the other three in the catalogue are not
 reported at all. That is the expected answer: this sample was simulated from
@@ -197,7 +211,7 @@ a row is the reference the reads sit closest to. Whether that species is what
 is in the sample is a judgement made from `CALL`, `IDENT` and the flags
 together, which is why they are printed on the same row.
 
-Look in the folder the last line of the output names. It is inside
+Look in the folder the output names under `Your files are in`. It is inside
 `.\my-first-run\` and is called
 `results-{kind}-{sample}-{database}-{date}-{time}-{id}`, for example
 `results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3`: `TEST`

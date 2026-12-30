@@ -19,35 +19,34 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - **`.gitignore` covers secrets, PDF files and sequencing reads.** Only the
   simulated test files are tracked.
 
-### The terminal tells a run as a numbered story
+### The terminal says what a command is doing, one line per step
 
-- **One form across the command line**, after the terminal output of PVDP: the
-  program's name in a heading, every setting under `Parameters` before any work
-  starts, numbered steps that each end with their own totals and their own
-  time, `Results`, and the time of the whole command as the last line. Plain
-  text, no colour. `run`, `db build`, `db import`, `stress` and `benchmark`
-  print all of it; `report`, `consolidate`, `doctor` and `storage` the parts
-  that fit them; a command whose answer is a line or two keeps it.
-- **A run is five steps**: collapse repeated reads, host filter, catalogue
-  search, scoring, report files. The host filter is printed also when no host
-  database was given, and says so.
-- **Under the table, one block per reference**, one fact to a line. The call,
-  the mean identity, the score and the flags are its first four lines, and a
-  record below the species demarcation says so directly under its name. The
-  table is unchanged. A list printed by name group has no blocks.
-- **A step that fails ends the output**: `Stopped in step N.` and the error. No
-  `Results` heading is printed over nothing.
-- The steps go to the error stream and the result to the standard output, as
-  the progress lines did before. `--json` prints JSON only.
-- The head of the text report is label rows now: `Sample:`, `Catalogue:`,
-  `Catalogue class:`, `Reads:`, `Host subtraction:`. A QC flag is two short
-  lines. Numbers of reads are grouped (`2,400`). After `Results written to`,
-  a line names the PDF report.
-- The line printed for each scored reference is gone from the terminal: a large
-  catalogue printed one per reference.
-- New: `virusmapper/core/console.py`, `tests/test_console.py` (44 tests),
-  ADR-034. The terminal pictures in the README are redrawn, and are drawn in
-  one colour, as the terminal is.
+- **A long command prints its name, what it is going to work on, and one line
+  for each step.** The reads, the catalogue, the host database and the results
+  folder are repeated as they were given, with every setting that was changed.
+  The name of a step is written when the step starts, and what it did and how
+  long it took when it ends. `Finished in` gives the time of the whole command.
+  Plain text, no colour, and the look and the words are VirusMAPPER's own.
+- **A run is five steps**: grouping identical reads, removing host reads,
+  searching the catalogue, scoring each reference, writing the files. Removing
+  host reads is a line also when no host database was given, and says
+  `skipped (no host database)`.
+- `db build`, `db import`, `stress` and `benchmark` print in the same form.
+  `doctor`, `storage`, `report`, `consolidate` and the commands whose answer is
+  a line or two print as before.
+- **A step that fails ends its line with `stopped`**, and only the error
+  follows. No report is printed over nothing.
+- The name, the settings and the steps go to the error stream and the result to
+  the standard output, as the progress lines did before. `--json` prints JSON
+  only.
+- The text report keeps its form. Its numbers of reads and of references
+  searched are grouped (`4,800`), and a run ends by saying where its files are
+  and which one to open first, in place of `Results written to`.
+- Scoring reports about twenty progress lines (`scored N of M references`) and
+  no longer one line for each reference, which on a large catalogue was
+  thousands of lines.
+- New: `virusmapper/core/console.py`, `tests/test_console.py`, ADR-034. The
+  terminal pictures in the README are redrawn from real runs.
 
 ### The README says where the easy part ends
 

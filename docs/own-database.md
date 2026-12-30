@@ -154,25 +154,34 @@ sequence, and a reference you cannot trust gives a detection you cannot trust.
 virusmapper db build sequence.gb --out my-viruses --name potato-colombia-2026
 ```
 
-The program prints its name, the settings it understood, and four numbered
-steps, each with its own time: read the sequence files, masking, write the
-catalogue, build the index. A step you did not choose is still shown and says
-so (`Masking was not chosen.`). Then the result:
+The program repeats what you gave it, and then writes one short line for each
+of its four steps, with what the step did and how long it took:
 
 ```
-==========================================
-                 Results
-==========================================
-Catalogue:                potato-colombia-2026
-Records:                  1,284
-Bases:                    9,847,122
-Left out (unverified):    MN812345.1, MT098765.1 and 6 more
-Index:                    my-viruses/sequences
+VirusMAPPER 2.0, v2.0.0
+
+  sequences   sequence.gb
+  catalogue   my-viruses
+
+  [1/4] Reading the sequence files ..... 1,284 records kept, 2 left out  0.19 s
+  [2/4] Masking ........................ skipped (not chosen)                 -
+  [3/4] Writing the catalogue .......... 1,284 records, 9,847,122 bases  0.04 s
+  [4/4] Building the search index ...... 1,284 records indexed           0.19 s
+
+  Finished in 0.43 s
+
+built potato-colombia-2026: 1,284 records, 9,847,122 bases
+  not recorded: --description and --query. Say what this catalogue is for and how its sequences were chosen, or in a year nobody will know.
+  excluded (unverified): MN812345.1, MT098765.1
+indexed 1,284 records at my-viruses/sequences
 ```
 
-Under it, `Notes:` lists what was assumed and what you did not record, for
-example a topology that no file stated. If a step fails, the output ends there
-with `Stopped in step N.` and the error.
+A step you did not choose is still a line and says so, as `Masking` does here.
+The lines after `Finished in` are the result: what was built, what was left out
+and why, and what you did not record (the options for that are below). The file
+in this example was made up for this page, so your numbers and times will
+differ. If a step fails, its line ends with `stopped` and only the error
+follows.
 
 That is it. The index is built for you, so the catalogue is ready to use.
 
