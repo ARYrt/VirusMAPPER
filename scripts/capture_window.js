@@ -15,9 +15,9 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 (async () => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "vm-window-"));
   const context = await chromium.launchPersistentContext(profile, {
-    channel, headless: false, viewport: null, chromiumSandbox: true,
+    channel, headless: false, colorScheme: "dark", viewport: null, chromiumSandbox: true,
     ignoreDefaultArgs: ["--enable-automation"],
-    args: ["--app=" + address, `--window-size=${width},${height}`, "--window-position=30,40"],
+    args: ["--force-dark-mode", "--app=" + address, `--window-size=${width},${height}`, "--window-position=30,40"],
   });
   const page = context.pages()[0] || await context.waitForEvent("page");
   page.setDefaultTimeout(60000);

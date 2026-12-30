@@ -548,6 +548,9 @@ the Host header, and sends a policy that stops the page loading anything from el
 typeface is in the package, so the window works offline. The window calls the same
 `pipeline.run` as the command line, and `virusmapper/core/` still imports no UI.
 
+*One theme, dark.* Decided by the thesis author. The colours are in one file,
+`virusmapper/gui/web/palette.css`, which the project page copies.
+
 *What it costs.* The look depends on the browser engine present, and without pywebview file dialogs
 are the page's own. The coverage figures drawn with matplotlib are gone; the window draws depth
 from the run's own files, and the same numbers remain in the outputs.

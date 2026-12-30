@@ -1,0 +1,28 @@
+/* VirusMAPPER's colours, and the only place they are written down. There is one
+   theme and it is dark. The project page and the progress animation use these. */
+:root {
+  color-scheme: dark;
+
+  /* blues */
+  --accent: #6295ff;        /* icons, focus, charts */
+  --accent-deep: #3a6fea;   /* the selected item, under white text */
+  --accent-text: #9dbeff;   /* links and calls, on a surface */
+  --accent-2: #5ac8fa;      /* the second blue, for small highlights */
+  --accent-soft: #24345c;   /* tinted fills */
+  --on-accent: #081430;
+  --button-a: #4a83ff; --button-b: #2459ea; --button-line: #1f50d8;
+
+  /* surfaces, back to front */
+  --window: #151a25; --side-a: #1f2738; --side-b: #1a2130; --card: #1e2533; --field: #262e3f;
+
+  /* text and lines */
+  --ink: #edf2fc; --ink-2: #acb8ce; --ink-3: #909db5; --line: #313b50; --line-soft: #283143;
+
+  /* states: a weak call, something neutral, something that failed */
+  --weak: #ffcd76; --weak-soft: #40331a; --weak-line: #c98f2b;
+  --mute-soft: #2c3548; --bad: #ff9b93; --bad-soft: #44262a;
+
+  --shadow: 0 1px 2px rgba(0,0,0,.25), 0 6px 22px rgba(0,0,0,.2);
+  --lift: 0 2px 6px rgba(0,0,0,.4), 0 24px 70px rgba(0,0,0,.55);
+  --cg-accent: var(--accent); --cg-accent-2: var(--accent-2);
+}

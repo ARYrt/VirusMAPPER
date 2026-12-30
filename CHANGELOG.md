@@ -42,7 +42,7 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
 ### The window
 
 - **A new optional window**, `virusmapper gui`, in place of the Tk one: a local
-  page with light and dark appearance, shown in a native window, Edge, Chrome or
+  page, dark throughout, shown in a native window, Edge, Chrome or
   the default browser (ADR-024). No dependency is added to the install.
 - **The call, the identity and the flags are in the same row, always**, and the
   notice asking for an independent assay is on every view.

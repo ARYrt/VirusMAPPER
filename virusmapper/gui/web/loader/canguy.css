@@ -5,34 +5,6 @@
   --_a: var(--cg-accent, #2f6bff);
   --_b: var(--cg-accent-2, #5ac8fa);
   --_ink: var(--cg-ink, #2b3550);
-  --_ground: var(--cg-ground, #d9e2f1);
-  --_shadow: var(--cg-shadow, rgba(38, 58, 104, .20));
-  --_coat: #ffffff;
-  --_coat-mid: #eef3fb;
-  --_coat-shade: #d3deef;
-  --_coat-line: #a9b9d4;
-  --_lining: #b9c7de;
-  --_trouser: #43537a;
-  --_trouser-2: #35436a;
-  --_shoe: #27314e;
-  --_sole: #8fa0c0;
-  --_metal: #eef2f8;
-  --_metal-2: #b4c0d3;
-  --_metal-line: #8d9cb6;
-  --_wood: #ffffff;
-  --_wood-2: #dfe7f4;
-  --_wood-line: #b3c1d9;
-  --_skin: #dfae8a;
-  --_skin-2: #c78f6b;
-  --_hair: #333b55;
-  --_hair-2: #4a5575;
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  line-height: 0;
-}
-[data-theme="dark"] .cg-root {
-  --_ink: var(--cg-ink, #2b3550);
   --_ground: var(--cg-ground, #343c52);
   --_shadow: var(--cg-shadow, rgba(0, 0, 0, .42));
   --_coat: #f7f9fd;
@@ -50,8 +22,14 @@
   --_wood: #4b5673;
   --_wood-2: #3d4761;
   --_wood-line: #66738f;
+  --_skin: #dfae8a;
+  --_skin-2: #c78f6b;
   --_hair: #47516f;
   --_hair-2: #626e90;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  line-height: 0;
 }
 .cg-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .cg-svg * { vector-effect: none; }

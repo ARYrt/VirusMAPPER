@@ -82,7 +82,7 @@ def _native(application, url):
     try:
         window = webview.create_window(
             TITLE, url, width=SIZE[0], height=SIZE[1], min_size=MINIMUM,
-            background_color="#F3F6FC", text_select=True)
+            background_color="#151A25", text_select=True)
         application.dialogs = _dialogs(webview, window)
         webview.start()
         return True
@@ -123,7 +123,8 @@ def _app_mode(application, url):
         status = subprocess.call(
             [browser, "--app=" + url, "--user-data-dir=" + profile, "--no-first-run",
              "--no-default-browser-check", "--disable-background-networking",
-             "--disable-component-update", "--disable-sync", "--window-size=%d,%d" % SIZE],
+             "--disable-component-update", "--disable-sync", "--force-dark-mode",
+             "--window-size=%d,%d" % SIZE],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return False

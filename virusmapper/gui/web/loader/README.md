@@ -39,8 +39,8 @@ the armful, one row at a time. Finishing says nothing about the result, and must
 ## Theming
 
 Reads `--cg-accent`, `--cg-accent-2`, `--cg-ink`, `--cg-ground`, `--cg-shadow` and, optionally,
-`--cg-tint-1` to `--cg-tint-4` (can labels by row). Dark mode follows `data-theme="dark"` on
-`<html>`. The background is transparent and the drawing scales to the width of its container (7:4).
+`--cg-tint-1` to `--cg-tint-4` (can labels by row). It is drawn for a
+dark page; the colours come from `../palette.css`. The background is transparent and the drawing scales to the width of its container (7:4).
 
 ## Behaviour to know about
 

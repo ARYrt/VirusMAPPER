@@ -46,7 +46,7 @@ function draw(tag, attributes, ...children) {
 const ICONS = {
   new: "M12 5v14M5 12h14", run: "M7 4.5 19 12 7 19.5z", history: "M12 7v5l3.5 2M12 3.5a8.5 8.5 0 1 1-7.6 4.7M4 4v4.5h4.5",
   database: "M5 6.5c0-4 14-4 14 0v11c0 4-14 4-14 0zM5 6.5c0 4 14 4 14 0M5 12c0 4 14 4 14 0", about: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 11v5M12 7.6v.1",
-  result: "M4 19h16M6.5 15.5V11M12 15.5V5M17.5 15.5V8.5", theme: "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z",
+  result: "M4 19h16M6.5 15.5V11M12 15.5V5M17.5 15.5V8.5",
   folder: "M3.5 7c0-1 .7-1.7 1.7-1.7h4L11.300 7.500h7.500c1 0 1.700.7 1.700 1.700v8c0 1-.7 1.700-1.700 1.700H5.200c-1 0-1.700-.7-1.700-1.700z", file: "M7 3.500h7l4 4v13H7zM14 3.500v4h4",
   up: "M12 19V5M6 11l6-6 6 6", detected: "M5 12.500h3l2.500-7 3.500 13 2.500-6H20", weak: "M4 13c3 0 3-3 5.300-3s2.700 5 5.400 5S17 12 20 12", below_threshold: "M5 12h14",
 };
@@ -516,12 +516,6 @@ function viewAbout() {
 
 /* ---------- start ---------- */
 
-function theme(value, remember) { document.documentElement.dataset.theme = value; if (remember) localStorage.setItem("vm-theme", value); }
-const systemDark = matchMedia("(prefers-color-scheme: dark)");
-theme(localStorage.getItem("vm-theme") || (systemDark.matches ? "dark" : "light"));
-systemDark.addEventListener("change", (event) => { if (!localStorage.getItem("vm-theme")) theme(event.matches ? "dark" : "light"); });
-$("theme").append(icon("theme"));
-$("theme").addEventListener("click", () => theme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true));
 window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + encodeURIComponent(token)));
 let resizing;
 window.addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { if (app.view === "result" && app.result && app.chosen) detail(app.result.payload.viruses.find((r) => r.reference === app.chosen)); }, 200); });
