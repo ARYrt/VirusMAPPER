@@ -29,6 +29,7 @@ sys.path.insert(0, REPO)
 from virusmapper.core import constraints, ncbi_links, pipeline, report, tools  # noqa: E402
 from virusmapper.core.tools import RunStopped  # noqa: E402
 from virusmapper.gui import desktop, jobs, library, runs, server, window  # noqa: E402
+from virusmapper.gui.credits import CREDITS  # noqa: E402
 
 DEMO = os.path.join(REPO, "testdata", "catalogue")
 READS = os.path.join(REPO, "testdata", "reads")
@@ -97,10 +98,20 @@ class LibraryTests(GuiTestCase):
         self.assertNotIn(mine, [item["path"] for item in again.entries()])
         self.assertTrue(os.path.isfile(os.path.join(mine, "catalogue.json")))
 
+    def test_databases_are_listed_by_name(self):
+        found = library.Library()
+        names = ["Tomato", "potato set 10", "Potato set 2", "2026 leaves"]
+        paths = [os.path.join(self.work, str(number)) for number in range(len(names))]
+        found._save(paths)
+        found.ensure_demo = lambda: None
+        found.describe = lambda path: {"name": names[paths.index(path)]}
+        self.assertEqual([entry["name"] for entry in found.entries()],
+                         ["2026 leaves", "Potato set 2", "potato set 10", "Tomato"])
+
     def test_a_database_that_has_gone_is_shown_as_broken_not_hidden(self):
         found = library.Library()
         found._save([os.path.join(self.work, "deleted")])
-        self.assertEqual(found.entries()[-1]["kind"], "broken")
+        self.assertIn("broken", [entry["kind"] for entry in found.entries()])
 
     def test_a_database_without_a_catalogue_asks_to_be_imported(self):
         table = self.file("old.tsv", "not looked at yet\n")
@@ -208,6 +219,23 @@ class ServerTests(GuiTestCase):
 
 
 class WordingTests(unittest.TestCase):
+    def test_the_window_has_one_name(self):
+        """VirusMAPPER 2.0 as a title or label. In a sentence it stays VirusMAPPER."""
+
+        self.assertEqual(window.TITLE, "VirusMAPPER 2.0")
+        self.assertIn("<title>%s</title>" % window.TITLE, web("index.html"))
+        self.assertIn("<b>%s</b>" % window.TITLE, web("index.html"))
+        self.assertIn('"Welcome to %s"' % window.TITLE, web("welcome.js"))
+        self.assertIn('el("h2", {}, "%s")' % window.TITLE, web("app.js"))
+
+    def test_the_holders_in_about_are_the_ones_in_the_licence(self):
+        with open(os.path.join(REPO, "LICENSE"), encoding="utf-8") as handle:
+            licence = handle.read()
+        held = [line.split(") ", 1)[1].split(" ", 1) for line in licence.splitlines()
+                if line.startswith("Copyright (c)")]
+        self.assertEqual(CREDITS["copyright"],
+                         ["Copyright %s, %s" % (year, holder) for year, holder in held])
+
     def test_the_notice_on_every_screen_is_the_shared_wording(self):
         page = " ".join(re.sub(r"<[^>]+>", "", web("index.html")).split())
         self.assertIn(constraints.SCOPE, page)

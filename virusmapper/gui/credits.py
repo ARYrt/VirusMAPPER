@@ -1,8 +1,8 @@
 """Who made this. The author line was set by Ary for this version; the rest is
 carried over verbatim from the thesis version.
 
-The names come from ``__credits__`` in ``VirusMAPPER.py`` and the funding text
-from the thesis window's About tab.
+The names come from ``__credits__`` in the thesis version's ``VirusMAPPER.py``
+and the funding text from the thesis window's About tab.
 """
 
 CREDITS = {
@@ -31,10 +31,12 @@ CREDITS = {
         "en Antioquia"
     ),
     "project_code": "Código 1101-805-62787",
-    "copyright": (
+    # The holders in the LICENSE file. The first line is the thesis source's own.
+    "copyright": [
         "Copyright 2020, Biotecnologia Microbiana Research Group, "
-        "Universidad Nacional de Colombia - Sede Medellín"
-    ),
+        "Universidad Nacional de Colombia - Sede Medellín",
+        "Copyright 2026, Ary Rivillas",
+    ],
     "method": (
         "Gutiérrez P., Rivillas A., Tejada D., Giraldo S., Restrepo A., Ospina M., "
         "Cadavid S., Gallo Y., Marín M. (2021) PVDP: A portable open source pipeline for "
@@ -46,6 +48,6 @@ CREDITS = {
         "BLAST+ (Camacho et al. 2009, BMC Bioinformatics 10:421), NCBI, public domain",
         "Magic-BLAST (Boratyn et al. 2019, BMC Bioinformatics 20:405), NCBI",
         "Inter typeface, The Inter Project Authors, SIL Open Font License 1.1",
-        "Claude Code, Anthropic, used to build VirusMAPPER 2 with Ary Rivillas",
+        "Claude Code, Anthropic, used to build VirusMAPPER 2.0 with Ary Rivillas",
     ],
 }

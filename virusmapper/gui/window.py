@@ -14,11 +14,12 @@ import sys
 import time
 import webbrowser
 
+from virusmapper import DISPLAY_NAME
 from virusmapper.core import paths
 from virusmapper.gui import desktop
 from virusmapper.gui.server import Application, Server
 
-TITLE = "VirusMAPPER"
+TITLE = DISPLAY_NAME
 SIZE = (1200, 820)
 MINIMUM = (900, 640)
 #: A reload says goodbye too, then comes straight back.
