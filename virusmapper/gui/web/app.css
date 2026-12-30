@@ -76,9 +76,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-deep); 
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .problem { color: var(--bad); }
 .databases { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
-.database { display: flex; gap: 12px; padding: 14px 15px; text-align: left; align-items: flex-start; position: relative; cursor: default; }
-.database input { margin-top: 3px; }
-.database.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+/* each database is drawn as one: a drum with a lid, and discs at its foot */
+.databases { row-gap: 18px; }
+.database { --drum: var(--accent); --edge: color-mix(in srgb, var(--drum) 45%, var(--line)); display: flex; gap: 12px; padding: 52px 22px 58px; text-align: left; align-items: flex-start; position: relative; cursor: default; border: 1px solid var(--edge); border-radius: 50% / 21px;
+  background: linear-gradient(90deg, rgba(0,0,0,.2), transparent 14%, transparent 80%, rgba(0,0,0,.24)), var(--card); box-shadow: var(--shadow); }
+.database .lid { position: absolute; inset: -1px -1px auto; height: 42px; border: 1px solid var(--edge); border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: var(--ink);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--drum) 34%, var(--card)), color-mix(in srgb, var(--drum) 14%, var(--card))); }
+.database::before, .database::after { content: ""; position: absolute; left: -1px; right: -1px; height: 42px; border: 1px solid transparent; border-bottom-color: var(--edge); border-radius: 50%; pointer-events: none; }
+.database::before { bottom: 13px; } .database::after { bottom: 27px; }
+.database.is-demo { --drum: var(--accent-2); } .database.is-thesis_test, .database.is-legacy_table { --drum: var(--ink-3); } .database.is-broken { --drum: var(--bad); }
+label.database { cursor: pointer; } .database input { margin-top: 3px; }
+.database.chosen { --edge: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
 .database .body { min-width: 0; flex: 1; }
 .database h3 { font-size: 14px; overflow-wrap: anywhere; }
 .facts { color: var(--ink); font-size: 12.5px; margin: 1px 0 5px; }
@@ -228,3 +236,14 @@ body:has(.scrim) #toast { top: 8px; bottom: auto; }
 .signature canvas { display: block; } .signature-words { flex-basis: 100%; margin: 0; color: var(--unal); text-align: right; } .signature-words:empty { display: none; }
 .signature-rain { position: fixed; z-index: 5; pointer-events: none; }
 .guide-steps { display: grid; gap: 10px; } .guide-steps p { margin: 0; }
+
+/* an "i" that explains a word */
+.explains { border: 0; background: none; padding: 3px; margin: -3px 0 -3px 4px; color: var(--accent-text); vertical-align: middle; border-radius: 50%; cursor: help; line-height: 0; }
+#explain { position: fixed; z-index: 28; width: 290px; background: var(--field); border: 1px solid var(--accent); border-radius: 11px; padding: 10px 13px; box-shadow: var(--lift); font-size: 12.5px; pointer-events: none; } #explain p { margin: 4px 0 0; }
+
+/* disk space */
+.nav-foot { flex-wrap: wrap; } .engine { flex-basis: 100%; } .storage-link { font-size: 11.5px; color: var(--ink-2); padding: 0; }
+.storage-total { font-size: 22px; } .storage-bar { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; background: var(--mute-soft); } .storage-bar i { min-width: 3px; }
+.storage-key { width: 11px; height: 11px; border-radius: 3px; flex: none; }
+.s-results { background: var(--accent); } .s-databases { background: var(--accent-2); } .s-blast { background: var(--unal); } .s-program { background: #a08bf0; } .s-other { background: var(--ink-3); }
+.thresholds input { width: 78px; }

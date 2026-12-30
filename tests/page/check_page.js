@@ -191,11 +191,38 @@ const [address, shots] = process.argv.slice(2);
 
   await page.click('.nav-item:has-text("New analysis")');
   await page.click("summary:has-text('Options')");
+  // Every threshold explains itself.
+  const words = page.locator(".thresholds .explains"); assert.strictEqual(await words.count(), await page.locator(".thresholds input").count());
+  for (let i = 0; i < await words.count(); i++) { await words.nth(i).click(); assert((await page.locator("#explain p").innerText()).length > 60); }
+  await page.click('.explains[aria-label^="What is Read-distribution"]');
+  assert(/not a probability of infection/.test(await page.locator("#explain").innerText()));
+  await shot("window-thresholds");
   await page.fill("input[value='90']", "80");
   await page.keyboard.press("Tab");
   assert(await locked(), "a changed threshold did not ask for confirmation");
   await page.check(".callout input");
   assert(!await locked());
+
+  await page.click("#storage"); await page.waitForSelector(".storage-total");
+  assert(/Databases and their search indexes/.test(await page.locator(".sheet").innerText()));
+  await page.waitForTimeout(250); await shot("window-storage"); await page.click('.sheet footer button:has-text("Close")');
+
+  // The worker in the loader moves like a person: nothing jumps between two frames.
+  for (const scene of ["leaf", "vortex", "pipette", "reader", "store"]) {
+    const fastest = await page.evaluate((scene) => {
+      const host = document.createElement("div"); document.body.append(host);
+      const api = VMLoader.mount(host, { reducedMotion: false, scene, _debug: 1 }); const worker = api._; worker.stop();
+      let before = null, top = 0;
+      for (let i = 0; i < 1200; i++) {
+        worker.update(1 / 60);
+        const now = worker.pan ? null : [[worker.headX, worker.headY], ...worker.hand.map((h) => [h.x, h.y]), ...worker.hand.map((h) => [h.e[0].v, h.e[1].v])];
+        if (now && before) now.forEach((p, k) => { top = Math.max(top, Math.hypot(p[0] - before[k][0], p[1] - before[k][1]) * 60); });
+        before = now;
+      }
+      api.destroy(); host.remove(); return top;
+    }, scene);
+    assert(fastest < 900, scene + ": something jumps, at " + Math.round(fastest) + " a second");
+  }
 
   assert.deepStrictEqual(problems, []);
   await browser.close();

@@ -38,7 +38,7 @@ After `finish()` or `fail()`, stage and progress calls are ignored until `reset(
 | `score` | 2 | `drop` one drop on the small spectrophotometer; `reader` plate reader, then the plate against the light; `qpcr` round rotor, curves drawing on the screen |
 | `write` | 1 | `type` typing, lines coming up; `notebook` notes by hand; `store` tubes into a freezer box |
 
-- A scene lasts about 5 to 10 s. Then he puts things down and walks along the bench to the next one.
+- A scene lasts about 7 to 12 s. Then he puts things down and walks along the bench to the next one.
 - The next scene is never one of the last three. The scenes of the stage come first. Once all of them
   have played, about three in ten come from other stages.
 - A new stage takes over after the current scene has had at least 1.3 s, so four stages in one second

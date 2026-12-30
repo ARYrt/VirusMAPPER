@@ -344,7 +344,9 @@ before using it on real material; see [own-database.md](own-database.md).
    ready-made NCBI searches, with the steps in a small panel you can move and
    leave open. *Get a template* writes a table for the facts that FASTA files
    do not carry.
-6. **About** shows how a run works, as a diagram, and has the credits.
+6. **Disk space**, at the foot of the side panel, shows what the program, its
+   results and its databases take. `virusmapper storage` prints the same.
+7. **About** shows how a run works, as a diagram, and has the credits.
 
 The notice at the foot of the window never goes away: every record needs an
 independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the

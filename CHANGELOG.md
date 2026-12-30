@@ -237,6 +237,13 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
   small panel that can be moved, resized and left open while the form is filled
   in. Masking is no longer offered there, because it does not change the search
   yet: the index is built without it.
+- **Disk space** is shown in the side panel and by `virusmapper storage`:
+  results, databases, BLAST+, the program, and how much of it is sequence files.
+  Only VirusMAPPER's own folders are counted.
+- **Every threshold has an info icon** with an explanation in plain words, and
+  databases are drawn as databases.
+- **The laboratory worker moves calmly.** Arms, body and feet no longer jump
+  between two positions, and a test measures it.
 - **A template for the metadata table**, in the window and as `virusmapper db
   template`, with a row for each sequence. A table may now be separated by
   tabs, commas or semicolons, as Excel saves it.

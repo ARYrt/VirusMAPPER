@@ -220,7 +220,7 @@
   // An item is a drawing with a place; a held item leads and the hand follows its grip, so hands always meet tools.
   function Scene(L, name, X) {
     this.L = L; this.H = L.hand; this.lay = L.v.lay; this.name = name; this.made = L.stage; this.X = X; this.items = []; this.t = 0; this.w = 0; this.bx = HOME; this.lean = 0; this.yw = 0; this.roll = 0;
-    this.tempo = rnd(.76, .95); this.len = rnd(5.6, 8.6); this.ambs = []; this.eye = null; this.used = {}; this.rest0 = [random() < .5, random() < .5];
+    this.tempo = rnd(.95, 1.12); this.len = rnd(7, 10); this.ambs = []; this.eye = null; this.used = {}; this.rest0 = [random() < .5, random() < .5];
     this.vap = null; this.gen = SCENES[name].play(this);
   }
   var S = Scene.prototype;
@@ -232,7 +232,7 @@
   S.q = (it, cls) => it.e.querySelector('.' + cls);
   S.kill = function (it) { if (it.e.parentNode) it.e.parentNode.removeChild(it.e); this.items.splice(this.items.indexOf(it), 1); };
   S.amb = function (f) { this.ambs.push(f); };
-  S.dur = function (d, k) { return (.2 + d / 330) * this.tempo * rnd(.88, 1.14) * (k || 1); };
+  S.dur = function (d, k) { return (.26 + d / 300) * this.tempo * rnd(.92, 1.1) * (k || 1); };
   S.tw = function (o, to, d, delay, arc) { this.L.tw(o, to, d, delay, arc); return d; };
   S.late = function (need) { return this.t + need > this.len; };   // is there still time for more?
   S.see = function (x, y) { this.eye = typeof x === 'number' ? { x: x, y: y } : x; this.eyeDy = typeof x === 'number' ? 0 : y || 0; };
@@ -267,15 +267,14 @@
   S.idle = function* (d, free, at) {
     var self = this, L = this.L, end = this.t + d, k, r, a = at || this.eye, bx = this.bx, last = -1; free = free || [];
     while (this.t < end - .25) {
-      r = floor(rnd(0, free.length ? 9 : 4)); if (r === 6 && free.some(q => !self.rest0[q])) r = 1; if (r === last) r = (r + 1) % (free.length ? 9 : 4); last = r; k = free[floor(random() * free.length)];
+      r = any(free.length ? [0, 1, 1, 2, 3, 4, 5, 7, 7, 8, 8] : [0, 1, 1, 2, 3]); if (r === last) r = (r + 1) % (free.length ? 9 : 4); last = r; k = free[floor(random() * free.length)];
       var lx = L.headX - this.X, ly = L.headY;
-      if (r === 0) { this.see(374, 210); yield rnd(.6, 1); this.see(a); }
-      else if (r === 1) { this.bx = bx + rnd(-9, 9); this.see(a); yield rnd(.5, .9); }
+      if (r === 0) { this.see(374, 210); yield rnd(.8, 1.3); this.see(a); }
+      else if (r === 1) { this.bx = bx + rnd(-9, 9); this.see(a); yield rnd(.9, 1.5); }
       else if (r === 2) { this.see(rnd(60, 330), rnd(72, 100)); yield rnd(.5, .9); this.see(a); }
       else if (r === 3) { this.roll = rnd(-5, 5); this.see(a); yield rnd(.6, 1.1); }
       else if (r === 4) { yield this.hd(k, lx + (k ? 17 : -17), ly + 5); yield this.tw(L.hand[k], { y: ly + 1 }, .16); yield .12; yield this.off(k); }
       else if (r === 5) { yield this.hd(k, lx + (k ? 9 : -9), ly + 23, 0, 4); this.see(a); yield rnd(.7, 1.3); yield this.off(k); }
-      else if (r === 6) { yield this.rest(k); var m = floor(rnd(2, 6)), h = L.hand[k], y = h.y; while (m--) { yield this.tw(h, { y: y - rnd(3, 5) }, rnd(.09, .13)); yield this.tw(h, { y: y }, .08); yield rnd(.02, .16); } }
       else if (r === 7) { yield this.hd(k, bx + (k ? 27 : -27), 183); this.see(a); yield rnd(.7, 1.2); yield this.off(k); }
       else { this.see(a); yield this.off(k); yield rnd(.3, .7); }
     }
@@ -314,7 +313,7 @@
     this.feet = [0, 1].map(function (k) { return { x: HOME + (k ? 10 : -10), y: 0, yaw: k ? .3 : -.3, t: 1, sx: 0, d: .2, rot: 0 }; });
     this.tail = [new Sp(1.7, .3), new Sp(1.95, .3)]; this.tuft = new Sp(2.6, .28); this.pvx = 0; this.breath = 0;
     this.headX = HOME; this.headY = 102; clearTimeout(this.timer); this.timer = 0;
-    this.hipY = undefined; this.pose();
+    this.hipY = undefined; this.hurry = 5.5; this.pose();
     this.scene = this.newScene(this.choose(), 0);
     // begin inside the action, never with an empty wait
     var k = SCENES[this.scene.name].pre * rnd(.8, 1.15); this.quiet = true; for (i = 0; i < k / .03; i++) self.update(.03); this.quiet = false; this.time = 0; this.since = 0;
@@ -418,8 +417,8 @@
     }
   };
   L.take = function (k, it, g) {
-    var h = this.hand[k]; if (!it.held) { it.held = 0; it.hx = it.x; it.hy = it.y; it.hr = it.r; if (!it.keep) this.v.lay.h.appendChild(it.e); }
-    if (h.$t) h.$t = {}; it.held++; h.it = it; h.g = g || it.g; h.mode = 'act';
+    var h = this.hand[k], p; if (!it.held) { it.held = 0; it.hx = it.x; it.hy = it.y; it.hr = it.r; if (!it.keep) this.v.lay.h.appendChild(it.e); }
+    p = this.scene.grip(it, g); h.ox = h.x - p.x - it.sc.X; h.oy = h.y - p.y; if (h.$t) h.$t = {}; it.held++; h.it = it; h.g = g || it.g; h.mode = 'act';
   };
   L.drop = function (k) {
     var h = this.hand[k], it = h.it; if (!it) return; h.it = null; it.held--; if (h.$v) h.$v = {};
@@ -499,14 +498,15 @@
       var tx = h.$t && h.$t.x ? h.$t.x.b : h.x, ty = h.$t && h.$t.y ? h.$t.y.b : h.y;
       if (h.it && h.it.$t && h.it.$t.x) { tx = h.it.$t.x.b + s.X + h.x - h.it.x - s.X; }
       var w = sqrt(max(400, 5000 - (ty - 148) * (ty - 148))), sg = k ? 19 : -19; lo = max(lo, tx - sg - w); hi = min(hi, tx - sg + w); mid += tx - b.x; busy++;
-      if (h.it && ty < 172) P.x -= (k ? 16 : -16) * max(0, 1 - abs(tx - sg - P.x) / 34);   // room for the elbow
+      if (h.it && ty < 172) P.x -= (k ? 8 : -8) * max(0, 1 - abs(tx - sg - P.x) / 34);   // room for the elbow
     }
     P.x = lo > hi ? (lo + hi) / 2 : clamp(P.x, lo, hi); if (busy) mid /= busy;
-    var ox = b.x; if (xNow !== undefined) { b.x = C.x.v = xNow; C.x.d = (b.x - ox) / dt; } else b.x = C.x.to(P.x, 7, dt);
-    if (xNow === undefined) for (k = 0; k < 2; k++) if (H[k].mode !== 'hang') { // never let a tool out of reach
-      h = H[k]; w = sqrt(max(300, 5900 - (h.y - 146) * (h.y - 146))); sg = k ? 19 : -19; if (!h.it && (h.idle || !(h.$t && h.$t.x)) && abs(h.x - sg - b.x) > w - 4) { this.hang(k, .5); continue; }
-      var q = clamp(b.x, h.x - sg - w, h.x - sg + w); if (q !== b.x) { b.x = C.x.v = q; C.x.d *= .6; }
+    var ox = b.x; if (xNow !== undefined) { b.x = C.x.v = xNow; C.x.d = (b.x - ox) / dt; } else b.x = C.x.to(P.x, this.hurry, dt);
+    var far = 0; if (xNow === undefined) for (k = 0; k < 2; k++) if (H[k].mode !== 'hang') { // is a tool getting out of reach?
+      h = H[k]; w = sqrt(max(300, 5900 - (h.y - 146) * (h.y - 146))); sg = k ? 19 : -19; if (!h.it && h.idle && !(h.$t && h.$t.x) && abs(h.x - sg - b.x) > w - 4) { this.hang(k, .5); continue; }
+      far = max(far, abs(h.x - sg - b.x) - w);
     }
+    this.hurry += (5.5 + clamp(far + 6, 0, 24) * .55 - this.hurry) * (1 - exp(-12 * dt));
     var vx = (b.x - ox) / dt, ax = clamp((vx - this.pvx) / dt, -5000, 5000); this.pvx = vx; b.vx = mix(b.vx, vx, 1 - exp(-30 * dt));
     P.yaw = dir ? dir * .6 : clamp(((look ? look.x - b.x : 0) * .45 + mid * .5) / 170, -.46, .46) + s.yw;
     var yaw = C.yaw.to(P.yaw, 7, dt); C.lean.to(P.lean + (dir ? dir * 5 : clamp(mid * .07, -5, 5)), 6, dt); C.sag.to(fail ? 4 * ss(.4, 1.2, this.doneT) : 0, 5, dt);
@@ -530,12 +530,15 @@
     // hands
     for (k = 0; k < 2; k++) {
       h = H[k]; var sh = this.sh[k], other = this.feet[1 - k]; sg = k ? 1 : -1;
-      if (h.it) { p = s.grip(h.it, h.g); h.x = p.x + h.it.sc.X; h.y = p.y; }
+      if (h.it) { var near = exp(-14 * dt); h.ox *= near; h.oy *= near; p = s.grip(h.it, h.g); h.x = p.x + h.it.sc.X + h.ox; h.y = p.y + h.oy; }
       else if (h.mode === 'hang') {
         var sw = clamp((other.x - b.x) * .45, -20, 20) * clamp(abs(b.vx) / 120, 0, 1);
         h.u = min(1, h.u + dt / h.d); var hu = h.u * h.u * (3 - 2 * h.u);
         h.x = mix(b.x + h.fx, sh.x + sg * 7 * cos(yaw) - 3 * yaw + sw, hu); h.y = mix(h.fy, sh.y + 78.5 - abs(sw) * .25, hu) - (h.fy > 184 ? 30 : 6) * sin(PI * h.u);
       }
+      // The elbow hangs from the shoulder, near the ribs, and follows the hand with some weight of its own.
+      var j = ik(sh, V(h.x, h.y), UA, FA + PALM, sg * .42 * cos(yaw) - yaw * .4, .95).j, E = h.e || (h.e = [new Ch(j.x - sh.x), new Ch(j.y - sh.y)]);
+      E[0].to(j.x - sh.x, 15, dt); E[1].to(j.y - sh.y, 15, dt);
       if (h.mode === 'hang' ? h.y < 202 : false) h.low = true; else if (h.mode !== 'hang' && h.y < 203) h.low = false;
     }
     this.cart.to(this.cam, 13, dt);
@@ -554,12 +557,14 @@
         f.x = mix(f.sx, tx, u * u * (3 - 2 * u)); f.y = sin(PI * u) * f.up; f.rot = sin(PI * 2 * u) * f.up * 1.6 * (b.vx < 0 ? -1 : 1) * (sp > 60 ? 1 : .2);
         f.yaw += (clamp(yaw * 1.5 + sg * .28, -1, 1) - f.yaw) * (1 - exp(-18 * dt));
       } else {
-        f.y = 0; f.rot = 0; var e = abs(f.home + lead * .6 - f.x) + (sp < 60 && abs(f.yaw - clamp(yaw * 1.5 + sg * .28, -1, 1)) > .42 ? 9 : 0);
+        f.y = 0; f.rot = 0; var e = abs(f.home + lead * .6 - f.x) + (sp < 60 && abs(f.yaw - clamp(yaw * 1.5 + sg * .28, -1, 1)) > .8 ? 24 : 0);
         if (e > err) { err = e; worst = k; }
       }
     }
-    var lim = sp > 60 ? 15 : 8;
-    if (worst >= 0 && err > lim && (F[1 - worst].t >= 1 || (sp > 200 && F[1 - worst].t > (sp > 330 ? .5 : .75)))) { F[worst].t = 0; F[worst].sx = F[worst].x; F[worst].d = sd; F[worst].up = clamp(3 + err * .2, 4, 11); }
+    var lim = sp > 60 ? 15 : F[0].x > F[1].x - 14 ? 5 : 17;
+    // a step to the side is two steps: the other foot comes along
+    if (this.other !== undefined && sp < 90 && F[1 - this.other].t >= 1) { var o = F[this.other]; if (o.t >= 1 && abs(o.home - o.x) > 5) { worst = this.other; err = 99; } this.other = undefined; }
+    if (worst >= 0 && err > lim && (F[1 - worst].t >= 1 || (sp > 200 && F[1 - worst].t > (sp > 330 ? .5 : .75)))) { this.other = err < 99 && sp < 90 ? 1 - worst : undefined; F[worst].t = 0; F[worst].sx = F[worst].x; F[worst].d = sd; F[worst].up = err > 90 ? 4 : clamp(3 + err * .2, 4, 11); }
   };
 
   // ---- skeleton from channels
@@ -653,7 +658,8 @@
     for (k = 0; k < 2; k++) {
       sg = k ? 1 : -1; var A = v.arms[k], h = this.hand[k], sh = this.sh[k], lay = h.low ? v.back : v.lay.a;
       if (A.layer !== lay) { A.layer = lay; lay.appendChild(A.g); }
-      var r = ik(sh, V(h.x, h.y), UA, FA + PALM, sg * .75 * cosy - yaw * .5, .85), el_ = r.j, e = r.e, l = hypot(e.x - el_.x, e.y - el_.y) || 1, ux = (e.x - el_.x) / l, uy = (e.y - el_.y) / l;
+      var el_ = V(sh.x + h.e[0].v, sh.y + h.e[1].v), e = V(h.x, h.y), rl = hypot(e.x - sh.x, e.y - sh.y), rm = (UA + FA + PALM) * 1.12; if (rl > rm) e = V(sh.x + (e.x - sh.x) / rl * rm, sh.y + (e.y - sh.y) / rl * rm);
+      var l = hypot(e.x - el_.x, e.y - el_.y) || 1, ux = (e.x - el_.x) / l, uy = (e.y - el_.y) / l;
       h.miss = hypot(e.x - h.x, e.y - h.y);
       var wr = V(e.x - ux * PALM * 1.15, e.y - uy * PALM * 1.15);
       D(A.base, limb(sh, el_, wr, 9, 7.6, 6.6, 0, 0, sg)); D(A.top, limb(sh, el_, V(wr.x - ux * 2, wr.y - uy * 2), 7.2, 5.8, 4.7, -.8, -.9));
@@ -1061,7 +1067,7 @@ D(v.hairLine, curve([[L1 + 5 * cy + 5 * sy, -17.5], [L1 - 2 + 4 * sy, -21.5], [L
       return function* () {
         var gl = [-40, -4], gr = [40, -4], both;
         yield* s.grab2(pl, gl, gr); if (random() < .4) { s.tw(pl, { f: .5 }, .4); yield s.go(pl, 212, 180, rnd(-6, 6)); yield rnd(.3, .7); s.tw(pl, { f: 0 }, .4); }
-        yield s.go(pl, out + 2, FR - 30, 0); yield s.go(pl, out, FR - 9, 0, .35, 0); s.put(0); s.put(1); pl.l = 'm'; s.hd(0, 162, 178, .4); s.off(1); yield .3;
+        yield s.go(pl, out + 2, FR - 30, 0); yield s.go(pl, out, FR - 9, 0, .35, 0); s.put(0); s.put(1); pl.l = 'm'; s.off(0); s.off(1); yield .3;
         var d = rnd(.8, 1.1); s.tw(tray, { x: bx }, d); s.tw(pl, { x: bx }, d); s.see(bx + 20, 200); yield d; sw.v = .8; var w = rnd(.9, 1.7); s.tw(sw, { x: sw.x + w * rnd(3, 4.4) }, w); yield* s.idle(w, [0, 1], { x: bx, y: 180 }); sw.v = 0;
         d = rnd(.7, 1); s.tw(tray, { x: out }, d); s.tw(pl, { x: out }, d); yield d; if (random() < .8) {
           yield* s.grab2(pl, gl, gr); s.tw(pl, { f: 1 }, .8); yield s.go(pl, L_, 154, rnd(-4, 4), .8); s.see(pl, -24);

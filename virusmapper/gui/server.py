@@ -26,6 +26,7 @@ from virusmapper.core import (
     paths,
     report,
     seqio,
+    storage,
     tools,
 )
 from virusmapper.core.evidence import Thresholds
@@ -82,6 +83,13 @@ class Application:
             "ncbi": ncbi_searches(),
             "job": self.runner.snapshot(),
         }
+
+    def api_storage(self, _query):
+        return storage.measure()
+
+    def api_storage_open(self, _query):
+        desktop.reveal(paths.ensure_writable(paths.data_home()))
+        return {}
 
     def api_job(self, _query):
         return self.runner.snapshot()

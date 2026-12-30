@@ -309,6 +309,7 @@ uses a graphics card: BLAST+ runs on the processor.
 | `report` | re-print a finished run; `--pdf` writes its PDF report again |
 | `consolidate` | one PDF report and one table over several finished runs |
 | `doctor` | check the installation by actually running the tools |
+| `storage` | how much disk space the program, its results and its databases take |
 | `db links` | links that open a ready-made search on NCBI's own pages, with numbered steps |
 | `db build` | build a catalogue from GenBank or FASTA files you supply |
 | `db import` | adopt an existing table or BLAST database as a catalogue |
@@ -630,7 +631,7 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 
 | Module | Responsibility |
 | --- | --- |
-| `virusmapper/cli.py` | `run`, `report`, `consolidate`, `doctor`, `db`, `benchmark`, `stress`, `simulate`, `gui` |
+| `virusmapper/cli.py` | `run`, `report`, `consolidate`, `doctor`, `db`, `benchmark`, `stress`, `simulate`, `storage`, `gui` |
 | `virusmapper/core/stages.py` | The five stages of a run, named once |
 | `virusmapper/core/constraints.py` | What the tool may and may not claim; the one source of that wording |
 | `virusmapper/core/seqio.py` | FASTQ and FASTA input, IUPAC-safe, streaming |

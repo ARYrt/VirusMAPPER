@@ -98,6 +98,12 @@ def build_parser():
     doctor.add_argument("--db", metavar="PATH", help="also verify this catalogue")
     doctor.add_argument("--json", action="store_true")
 
+    space = subparsers.add_parser(
+        "storage", help="how much disk space VirusMAPPER takes",
+        description="Print the size of VirusMAPPER's own folders: the program, its "
+                    "results and its databases. Folders of your own are not counted.")
+    space.add_argument("--json", action="store_true", help="the same as JSON")
+
     db = subparsers.add_parser("db", help="manage reference catalogues")
     db_sub = db.add_subparsers(dest="db_command", metavar="SUBCOMMAND")
     db_info = db_sub.add_parser("info", help="print a catalogue's metadata")
@@ -368,6 +374,15 @@ def command_run(args):
     else:
         sys.stdout.write(report.render_text_report(result.payload) + "\n")
         sys.stdout.write("\nResults written to %s\n" % result.directory)
+    return 0
+
+
+def command_storage(args):
+    from virusmapper.core import storage
+
+    measured = storage.measure()
+    sys.stdout.write(
+        (json.dumps(measured, indent=2) if args.json else storage.render(measured)) + "\n")
     return 0
 
 
@@ -742,6 +757,7 @@ def command_simulate(args):
 HANDLERS = {
     "run": command_run,
     "doctor": command_doctor,
+    "storage": command_storage,
     "db": command_db,
     "report": command_report,
     "consolidate": command_consolidate,

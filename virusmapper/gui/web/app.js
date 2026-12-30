@@ -131,6 +131,7 @@ function navigation() {
   readyToLaunch();
 }
 function show(name) {
+  const open = $("explain"); if (open) open.remove();
   if (app.loader && name !== "running") { app.loader.destroy(); app.loader = null; }
   app.view = name;
   navigation();
@@ -227,11 +228,34 @@ function browse(kind, heading) {
 /* ---------- new analysis ---------- */
 
 const THRESHOLDS = {
-  min_breadth: ["Breadth of coverage", 0.05], weak_breadth: ["Breadth for a weak signal", 0.05], min_depth_median: ["Median depth", 1],
-  min_reads: ["Reads", 1], min_identity: ["Mean identity, %", 0.5], species_demarcation: ["Species demarcation, %", 0.5],
-  min_confidence: ["Read-distribution score", 1], min_rpm: ["Reads per million", 0.1], min_evenness: ["Evenness", 0.05],
-  max_evalue: ["Highest E-value", "any"], min_base_phred: ["Base quality, Phred", 1],
+  min_breadth: ["Breadth of coverage", 0.05, "How much of the virus genome the reads must cover. 0.5 means half of it. Reads that all sit in one small spot are weaker evidence than reads along the whole genome."],
+  weak_breadth: ["Breadth for a weak signal", 0.05, "A match that misses one of the other limits is still called a weak signal if its reads cover this much of the genome. 0.1 means one tenth. With less, it is called below threshold."],
+  min_depth_median: ["Median depth", 1, "How many times a typical position of the genome was read, counting only the positions that were read at all. More readings of the same position make its letter more certain."],
+  min_reads: ["Reads", 1, "The smallest number of reads that must match this virus. One or two reads can match by accident."],
+  min_identity: ["Mean identity, %", 0.5, "How similar the reads must be to the reference in the database, letter by letter. 90 means that 90 of every 100 letters are the same."],
+  species_demarcation: ["Species demarcation, %", 0.5, "Below this similarity the match keeps only the name of the genus, because the reads may come from a relative of the virus. Species limits differ between groups of viruses, so check the one for yours."],
+  min_confidence: ["Read-distribution score", 1, "A score from 0 to 100 for how the reads are spread along the genome. Reads spread all along it score high, and reads piled up in one place score low. The scale was fitted on 12 datasets. It is not a probability of infection."],
+  min_rpm: ["Reads per million", 0.1, "How many of every million reads in the sample match this virus. It lets you compare samples with different numbers of reads."],
+  min_evenness: ["Evenness", 0.05, "How evenly the reads are spread along the genome. 1 is perfectly even, and 0 means that all of them are in one spot."],
+  max_evalue: ["Highest E-value", "any", "How many matches this good you would expect by pure chance in a database of this size. Smaller is stricter. 1e-10 is 0.0000000001."],
+  min_base_phred: ["Base quality, Phred", 1, "How sure the sequencing machine was of each letter it read. 20 means about 1 wrong letter in 100. Reads with a lower average are counted and flagged, not removed."],
 };
+// An "i" beside a word. It explains on hover, on keyboard focus and on a press.
+function info(label, meaning) {
+  const hide = () => { const open = $("explain"); if (open) open.remove(); };
+  const button = el("button", { class: "explains", type: "button", "aria-label": "What is " + label + "? " + meaning }, icon("about", 15));
+  const tell = () => {
+    hide();
+    const bubble = el("div", { id: "explain", role: "tooltip" }, el("b", {}, label), el("p", {}, meaning)); document.body.append(bubble);
+    const at = button.getBoundingClientRect(); const size = bubble.getBoundingClientRect(); const foot = $("notice").getBoundingClientRect().top;
+    bubble.style.left = Math.max(8, Math.min(at.left - 20, innerWidth - size.width - 8)) + "px";
+    bubble.style.top = Math.max(8, at.bottom + 8 + size.height > foot ? at.top - size.height - 8 : at.bottom + 8) + "px";
+  };
+  for (const [event, act] of [["mouseenter", tell], ["focus", tell], ["mouseleave", hide], ["blur", hide]]) button.addEventListener(event, act);
+  button.addEventListener("click", (event) => { event.preventDefault(); tell(); });
+  button.addEventListener("keydown", (event) => { if (event.key === "Escape") hide(); });
+  return button;
+}
 const chooseReads = attempt(async (which) => {
   const paths = await pick("reads", which === "r1" ? "Choose Reads 1" : "Choose Reads 2");
   if (!paths) return;
@@ -266,7 +290,8 @@ function readsRow(which, label) {
 }
 function databaseCard(entry, selectable, extra) {
   const chosen = selectable && app.form.database === entry.path; const broken = entry.kind === "broken";
-  return el(selectable ? "label" : "div", { class: "card database" + (chosen ? " chosen" : "") },
+  return el(selectable ? "label" : "div", { class: "database is-" + entry.kind + (chosen ? " chosen" : "") },
+    el("span", { class: "lid" }, { demo: "To try it out", thesis_test: "Thesis test", custom: "Yours", broken: "Not readable" }[entry.kind] || "Older format"),
     selectable ? el("input", { type: "radio", name: "database", checked: chosen, disabled: broken, onchange: () => { app.form.database = entry.path; viewNew(); } }) : null,
     el("div", { class: "body" }, el("h3", {}, entry.name),
       broken ? el("p", { class: "problem small" }, "Cannot be read: " + entry.note) : [
@@ -299,7 +324,7 @@ function viewNew() {
       el("button", { class: "button", onclick: attempt(async () => { const p = await pick("host", "Choose the host database"); if (p) { form.host = await call("inspect-host", { path: p[0] }); viewNew(); } }) }, "Choose…")),
     el("div", { class: "row" }, el("div", { class: "grow" }, el("b", {}, "Thresholds"), el("p", { class: "quiet small" }, "They decide what a match is called, never whether you see it. Lowering one reports more matches, not more real viruses.")),
       changed ? el("button", { class: "button", onclick: () => { form.thresholds = {}; form.accepted = false; viewNew(); } }, "Restore defaults") : null),
-    el("div", { class: "thresholds" }, Object.entries(THRESHOLDS).map(([key, [label, step]]) => el("label", {}, el("span", {}, label),
+    el("div", { class: "thresholds" }, Object.entries(THRESHOLDS).map(([key, [label, step, meaning]]) => el("label", {}, el("span", {}, label, info(label, meaning)),
       el("input", { type: "number", min: "0", step: String(step), class: key in form.thresholds ? "changed" : null, value: String(form.thresholds[key] ?? app.state.thresholds[key]), onchange: (event) => {
         const value = Number(event.target.value);
         if (event.target.value === "" || !Number.isFinite(value) || value === app.state.thresholds[key]) delete form.thresholds[key]; else form.thresholds[key] = value;
@@ -391,6 +416,7 @@ async function poll() {
   updateRunning();
   if (busy()) { app.timer = setTimeout(poll, 150); return; }
   if (app.job) await finished(app.job);
+  measureStorage();
 }
 async function finished(job) {
   const watching = app.view === "running";
@@ -615,6 +641,25 @@ function viewAbout() {
     text("Software", c.software.map((n) => el("p", { class: "quiet" }, n))), el("div", { class: "callout" }, app.state.licence.join(" ")), el("p", { class: "quiet small", style: "text-align:center" }, c.copyright)));
 }
 
+/* ---------- disk space ---------- */
+
+// The size of VirusMAPPER's own folders, measured again after everything that writes.
+const measureStorage = async () => {
+  try { app.storage = await call("storage"); } catch (error) { return; }
+  $("storage").textContent = "Disk space: " + bytes(app.storage.total_bytes); $("storage").hidden = false;
+};
+const showStorage = attempt(async () => {
+  await measureStorage(); const s = app.storage; if (!s) return;
+  await sheet("Disk space VirusMAPPER uses", (inside, footer, close) => {
+    inside.append(el("p", {}, el("b", { class: "storage-total" }, bytes(s.total_bytes)), s.free_bytes === null ? "" : ", with " + bytes(s.free_bytes) + " free on this disk"),
+      el("div", { class: "storage-bar", "aria-hidden": "true" }, s.kinds.filter((one) => one.bytes).map((one) => el("i", { class: "s-" + one.kind, style: "flex-grow:" + one.bytes / s.total_bytes }))),
+      el("div", { class: "card" }, s.kinds.map((one) => el("div", { class: "row" }, el("i", { class: "storage-key s-" + one.kind, "aria-hidden": "true" }), el("div", { class: "grow" }, one.label), el("span", { class: "quiet small num" }, plural(one.files, "file")), el("b", { class: "num" }, bytes(one.bytes))))),
+      el("p", {}, "Sequence files take " + bytes(s.sequence_bytes) + " of this."),
+      el("p", { class: "quiet small selectable", style: "overflow-wrap:anywhere" }, "Counted: " + s.data_folder + " and " + s.program_folder + ". Reads, databases and results you keep in folders of your own are not counted."));
+    footer.append(el("button", { class: "button", onclick: attempt(() => call("storage-open")) }, "Open folder"), el("button", { class: "button primary", onclick: () => close(null) }, "Close"));
+  });
+});
+
 /* ---------- start ---------- */
 
 window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + encodeURIComponent(token)));
@@ -632,5 +677,6 @@ window.addEventListener("resize", () => { clearTimeout(resizing); resizing = set
   app.job = app.state.job;
   window.VMSignature.listen(() => !busy() && !["running", "result"].includes(app.view) && !$("sheet-root").firstChild ? $("content") : null);
   app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: showMissing });
+  $("storage").addEventListener("click", showStorage); measureStorage();
   if (busy()) { show("running"); poll(); } else show("new");
 })();
