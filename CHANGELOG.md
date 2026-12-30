@@ -115,6 +115,11 @@ looked at. Three separate causes:
 - Linux: the runner image no longer offers Python 3.9. The matrix is now 3.9
   and 3.13 on Windows and macOS, 3.10 and 3.13 on Linux.
 
+A fourth appeared on the first build after those: BLAST+ 2.16 on the Linux
+runner reports an unreadable index as "Database memory map file error" where
+Homebrew's reports "File is not an LMDB file", so the advice to rebuild it was
+only given for one wording. Both are now recognised.
+
 Building the portable bundle locally found two more faults that would have
 broken the download: the test files and documentation were placed where the
 walkthrough's commands could not find them, and the window could not start
