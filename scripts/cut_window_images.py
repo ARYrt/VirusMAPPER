@@ -33,7 +33,7 @@ def main(captures):
         return Image.open(os.path.join(captures, system, name)).convert("RGB").crop(
             (x, y, x + width, y + height))
 
-    for system in crops:
+    for system in ("Windows", "Linux", "macOS"):
         if not os.path.isdir(os.path.join(captures, system)):
             continue
         data = load(captures, system)
