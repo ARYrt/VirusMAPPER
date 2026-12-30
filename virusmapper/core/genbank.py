@@ -52,6 +52,8 @@ _FEATURE_KEY = re.compile(r"^\s{5}(\S+)\s")
 
 
 class GenBankError(ValueError):
+    """The error raised when a GenBank file is cut short or a record has no accession."""
+
     pass
 
 

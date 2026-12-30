@@ -23,6 +23,8 @@ class CollapsedReads:
     """The non-redundant set, with per-sequence multiplicity and quality."""
 
     def __init__(self):
+        """Start an empty set with all counts at zero."""
+
         self.multiplicity = {}
         self.phred_total = {}
         self.min_phred = {}
@@ -30,6 +32,8 @@ class CollapsedReads:
         self.ambiguous_reads = 0
 
     def add(self, sequence, quality, min_base_phred):
+        """Add one read to the set and return the key it is stored under."""
+
         self.total_reads += 1
         key = seqio.canonical(sequence)
         scores = seqio.phred_scores(quality) if quality else []
@@ -46,6 +50,8 @@ class CollapsedReads:
         return key
 
     def mean_phred(self, key):
+        """Return the mean quality score of the reads stored under a key."""
+
         return self.phred_total[key] / self.multiplicity[key]
 
     def ranked(self):
@@ -58,6 +64,8 @@ class CollapsedReads:
         return sorted(self.multiplicity, key=lambda key: (-self.multiplicity[key], key))
 
     def __len__(self):
+        """Return the number of distinct sequences in the set."""
+
         return len(self.multiplicity)
 
 
@@ -83,6 +91,8 @@ def collapse(paths, out_fasta, min_base_phred=20, progress=None, flags=None,
         on_bytes = None
         if on_fraction is not None:
             def on_bytes(position, done=done):
+                """Report how much of the input has been read, and the read count."""
+
                 on_fraction(min(1.0, (done + position) / total_bytes), collapsed.total_reads)
         for _name, sequence, quality in seqio.read_fastq(path, on_bytes=on_bytes):
             collapsed.add(sequence, quality, min_base_phred)

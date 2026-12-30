@@ -77,7 +77,10 @@ def position_bins(midpoints, reference_length):
 
 
 def evenness(counts):
-    """E = -sum(p_i * ln p_i) / ln(100). One for uniform coverage, zero for a spike."""
+    """Return how evenly the hits are spread along the reference, from 0 to 1.
+
+    E = -sum(p_i * ln p_i) / ln(100). One for uniform coverage, zero for a spike.
+    """
 
     total = sum(counts)
     if total <= 0:
@@ -91,7 +94,9 @@ def evenness(counts):
 
 
 def dispersion(counts):
-    """D, the divergence of the cumulative-sum vector from the uniform case.
+    """Return how far the spread of the hits is from an even spread.
+
+    D, the divergence of the cumulative-sum vector from the uniform case.
 
     ``CS_i = 100 * cumsum(c)_i / sum(c)``, residual ``CS_i - (i + 1)`` over a
     zero-based index, so a uniform histogram gives exactly zero. ``sum(c)`` is
@@ -111,7 +116,9 @@ def dispersion(counts):
 
 
 def confidence_percent(evenness_value, dispersion_value):
-    """The paper's logistic, as a percentage.
+    """Return the confidence, a read-distribution score from 0 to 100.
+
+    The paper's logistic, as a percentage.
 
     This is a confidence that the distribution of hits along the reference
     looks like a true positive, fitted to twelve characterised datasets. It is
@@ -155,6 +162,8 @@ class Thresholds:
     }
 
     def __init__(self, **overrides):
+        """Start from the defaults and apply each value that was given."""
+
         self.values = dict(self.DEFAULTS)
         self.overridden = []
         for key, value in overrides.items():
@@ -169,6 +178,8 @@ class Thresholds:
             self.values[key] = value
 
     def __getitem__(self, key):
+        """Return the value of the threshold with this name."""
+
         return self.values[key]
 
     def warning(self):

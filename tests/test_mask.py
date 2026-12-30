@@ -162,6 +162,34 @@ class TheSearchUsesTheMask(Work):
         self.assertEqual(result.payload["run"]["reads_aligned"], 14)
         self.assertEqual(result.manifest["catalogue_mask"], "used")
 
+    def test_the_mask_data_is_written_as_text_and_survives_windows_line_ends(self):
+        """On Windows the mask data comes out with a carriage return on every line.
+
+        The binary form was broken by that and ``makeblastdb`` stopped with
+        "error while reading masks". The text form is not. The carriage returns
+        are put in by hand here, so that the test means the same on every system.
+        """
+
+        asked = []
+        run = index._run
+
+        def with_windows_line_ends(command, program, sequences):
+            completed = run(command, program, sequences)
+            if program == "convert2blastmask":
+                asked.append(command[command.index("-outfmt") + 1])
+                path = command[command.index("-out") + 1]
+                with open(path, "rb") as handle:
+                    data = handle.read()
+                with open(path, "wb") as handle:
+                    handle.write(data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+            return completed
+
+        with mock.patch.object(index, "_run", with_windows_line_ends):
+            _catalogue, stem = self.indexed("masked")
+        self.assertEqual(asked, ["maskinfo_asn1_text"])
+        self.assertEqual(index.soft_mask_id(stem), index.MASK_ID)
+        self.assertEqual(search(stem, reads(True), self.work, "inside"), [])
+
     def test_the_option_names_the_mask_of_the_index(self):
         _catalogue, stem = self.indexed("masked")
         argv = blast.DiscontiguousMegablast(stem).argv("q.fasta", "o.tsv")

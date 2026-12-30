@@ -83,6 +83,8 @@ PROHIBITED_METRICS = (
 #: Machine-readable, for the JSON payload and the run manifest. A consumer that
 #: never reads prose still receives the constraints.
 def as_record():
+    """Return the limits of the tool as a dictionary, for the JSON output and manifest."""
+
     return {
         "tool_class": "screening_triage",
         "is_diagnostic": False,
@@ -101,13 +103,19 @@ def as_record():
 
 
 def banner(width=79):
-    """The short form, for the top of a text report or a terminal."""
+    """Return the short notice about the tool as text, wrapped to a line width.
+
+    The short form, for the top of a text report or a terminal.
+    """
 
     return "\n".join(_wrap(SCOPE + " " + CONFIRMATION, width))
 
 
 def notice_lines(width=79):
-    """The full form, for the foot of a text report."""
+    """Return the full notice about the tool as a list of wrapped lines.
+
+    The full form, for the foot of a text report.
+    """
 
     lines = []
     for paragraph in (DETECTION_MEANING, CONFIDENCE_IS, CONFIRMATION,
@@ -118,7 +126,9 @@ def notice_lines(width=79):
 
 
 def fasta_header_notice():
-    """For a consensus FASTA, which travels further than any other output.
+    """Return the short notice that goes in the header of a consensus FASTA.
+
+    For a consensus FASTA, which travels further than any other output.
 
     A consensus sequence is the output most likely to end up in a submission, a
     phylogeny or an email with no surrounding context, so it carries the
@@ -132,6 +142,8 @@ def fasta_header_notice():
 
 
 def _wrap(text, width):
+    """Split a text into lines that are no longer than a width."""
+
     import textwrap
 
     return textwrap.wrap(text, width=width) or [""]

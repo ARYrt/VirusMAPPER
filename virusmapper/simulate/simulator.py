@@ -20,9 +20,10 @@ from virusmapper.simulate.sequence import Sequence
 
 
 class ReadSimulator:
-    """Orchestrate parse → mutate → sample pairs → write per-accession FASTQ."""
+    """Run the steps in order: parse → mutate → sample pairs → write per-accession FASTQ."""
 
     def __init__(self, config: SimulationConfig) -> None:
+        """Check the settings and build the parts the simulation uses."""
         config.validate()
         self.config = config
         self.rng = random.Random(config.seed)
@@ -32,6 +33,7 @@ class ReadSimulator:
         self.builder = PairedReadBuilder(QualityModel(), HeaderFactory())
 
     def run(self) -> list[Path]:
+        """Write the simulated FASTQ files and return their paths."""
         parsed = self.reader.parse(self.config.fasta_path)
         for skipped in parsed.skipped:
             print(
@@ -57,6 +59,7 @@ class ReadSimulator:
         return written
 
     def _keep_record(self, record: FastaRecord) -> bool:
+        """Tell whether the record is at least one read long, and print a note if it is not."""
         if len(record.sequence) < self.config.read_length:
             print(
                 f"Skipping {record.identifier}: sequence shorter than read_length",
@@ -66,6 +69,7 @@ class ReadSimulator:
         return True
 
     def _write_record(self, record: FastaRecord, identity: int) -> list[Path]:
+        """Write the R1 and R2 files of one genome at one identity and return their paths."""
         token = accession_filename_token(record.identifier)
         r1_path = self.config.out_dir / f"reads_{token}_{identity}_R1.fastq"
         r2_path = self.config.out_dir / f"reads_{token}_{identity}_R2.fastq"
@@ -75,6 +79,7 @@ class ReadSimulator:
         return [r1_path, r2_path]
 
     def _write_pooled(self, records: list[FastaRecord], identity: int) -> list[Path]:
+        """Write the reads of all genomes at one identity into one R1 and one R2 file."""
         r1_path = self.config.out_dir / f"reads_{identity}_R1.fastq"
         r2_path = self.config.out_dir / f"reads_{identity}_R2.fastq"
         with FastqWriter(r1_path) as r1, FastqWriter(r2_path) as r2:
@@ -84,6 +89,7 @@ class ReadSimulator:
         return [r1_path, r2_path]
 
     def _emit_pairs(self, sequence: Sequence, r1: FastqWriter, r2: FastqWriter) -> None:
+        """Write ``reads_per_sequence`` read pairs cut from the sequence to the two files."""
         for _ in range(self.config.reads_per_sequence):
             geometry = self.sampler.sample(sequence, self.rng)
             rec1, rec2 = self.builder.build(geometry, self.rng)

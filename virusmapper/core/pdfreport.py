@@ -124,6 +124,8 @@ def find_results(run_directory):
 
 
 def is_run_directory(path):
+    """Tell whether a path is a folder that holds the results of a run."""
+
     return os.path.isdir(path) and find_results(path) is not None
 
 
@@ -281,6 +283,8 @@ COMPANION_COLUMNS = (
 
 
 def write_companion_tsv(path, rows):
+    """Write the companion table as a tab-separated file and return its path."""
+
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("# %s\n" % constraints.SCOPE)
         handle.write("# %s\n" % constraints.CONFIRMATION)
@@ -302,16 +306,68 @@ def write_companion_tsv(path, rows):
     return path
 
 
+def _catalogue_of(run):
+    """Return the catalogue a run searched, as the pair (name, version)."""
+
+    catalogue = run["payload"].get("catalogue", {})
+    return catalogue.get("catalogue_id"), catalogue.get("version")
+
+
+def catalogue_labels(runs):
+    """Return the catalogue of each run for its labels, or None for each when all share one.
+
+    Several runs of one sample, each on its own catalogue, look the same
+    wherever a run is named by its number and its sample alone. Where the runs
+    of a report did not all search the same catalogue, those places name the
+    catalogue too. Where they did, nothing is added, and a report over one
+    catalogue reads exactly as it did.
+
+    A label is (name, version, keep the version). The version may be left out
+    of a narrow place only when the names alone tell the catalogues apart.
+    """
+
+    pairs = [_catalogue_of(run) for run in runs]
+    distinct = {json.dumps(pair, sort_keys=True) for pair in pairs}
+    if len(distinct) <= 1:
+        return [None] * len(runs)
+    names = {json.dumps(name) for name, _version in pairs}
+    keep_version = len(names) < len(distinct)
+    return [("?" if name is None else str(name), "" if version is None else str(version),
+             keep_version) for name, version in pairs]
+
+
+def _catalogue_text(label, width, size, font="regular", lead="", tail=""):
+    """Return a catalogue label no wider than a width, with its version where there is room.
+
+    ``lead`` and ``tail`` are written before and after it and are never cut.
+    The name and the version are written whole when they fit. If they do not,
+    the version goes first, unless it is what tells the runs apart: then the
+    name is cut short and the version stays.
+    """
+
+    name, version, keep_version = label
+    room = width - pdfcanvas.text_width(lead + tail, size, font)
+    whole = ("%s %s" % (name, version)).strip()
+    if pdfcanvas.text_width(whole, size, font) <= room:
+        return lead + whole + tail
+    if not version or not keep_version:
+        return lead + pdfcanvas.fit(name, max(room, 0.0), size, font) + tail
+    end = " " + version
+    left = room - pdfcanvas.text_width(end, size, font)
+    return lead + pdfcanvas.fit(pdfcanvas.fit(name, max(left, 0.0), size, font) + end,
+                                max(room, 0.0), size, font) + tail
+
+
 def comparability_warnings(runs):
     """Reasons the runs in one report are not like for like, in plain words."""
 
     def distinct(values):
+        """Return the different values among those given, in a fixed order."""
+
         return sorted({json.dumps(value, sort_keys=True) for value in values})
 
     warnings = []
-    catalogues = distinct(
-        (run["payload"].get("catalogue", {}).get("catalogue_id"),
-         run["payload"].get("catalogue", {}).get("version")) for run in runs)
+    catalogues = distinct(_catalogue_of(run) for run in runs)
     if len(catalogues) > 1:
         warnings.append(
             "These runs searched %d different catalogues or catalogue versions. A reference "
@@ -333,6 +389,8 @@ def comparability_warnings(runs):
 
 
 def _kind(run):
+    """Return the kind of a run: TEST on the demo catalogue, RUN otherwise."""
+
     details = run["payload"].get("run", {})
     if details.get("kind"):
         return details["kind"]
@@ -341,6 +399,8 @@ def _kind(run):
 
 
 def _sha256(path):
+    """Return the SHA-256 checksum of a file, as hexadecimal text."""
+
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
@@ -351,20 +411,28 @@ def _sha256(path):
 # --------------------------------------------------------------- formatting
 
 def _count(value):
+    """Format a whole number with thousands separators, or n/a when there is none."""
+
     return "n/a" if value is None else "{:,}".format(int(value))
 
 
 def _percent(value, digits=1):
+    """Format a number as a percentage, or n/a when there is none."""
+
     return "n/a" if value is None else "%.*f%%" % (digits, value)
 
 
 def _rpm(value):
+    """Format reads per million for a table cell, or n/a when there is none."""
+
     if value is None:
         return "n/a"
     return "{:,.0f}".format(value) if value >= 1000 else "{:,.1f}".format(value)
 
 
 def _share(part, total):
+    """Format a part of a total as a percentage, or n/a when it cannot be worked out."""
+
     if not total or part is None:
         return "n/a"
     share = 100.0 * part / total
@@ -381,10 +449,14 @@ def _when(stamp):
 
 
 def _call(record):
+    """Return the call of a record in the words the report uses."""
+
     return CALL_WORDS.get(record["call"], str(record["call"]).replace("_", " "))
 
 
 def _flags_note(record):
+    """Return the line that lists the flags of a record, or says it has none."""
+
     flags = record.get("flags") or []
     return "flags: " + ", ".join(flags) if flags else "flags: none"
 
@@ -395,6 +467,8 @@ class _Flow:
     """A page being filled from the top, with a new page when it is full."""
 
     def __init__(self, document, colours, label, subject):
+        """Remember the document, the colours and the header text, and start a page."""
+
         self.document = document
         self.c = colours
         self.label = label
@@ -409,6 +483,8 @@ class _Flow:
         self.new_page()
 
     def new_page(self):
+        """Start a new page and draw the header line at its top."""
+
         self.page = self.document.new_page(background=self.c["page"])
         self.page.text(self.left, 30, DISPLAY_NAME, size=9, font="bold", color=self.c["accent"])
         offset = pdfcanvas.text_width(DISPLAY_NAME, 9, "bold") + 7
@@ -428,6 +504,8 @@ class _Flow:
         return False
 
     def heading(self, text, note=None, keep=70.0):
+        """Write a section heading with its bar, and a note under it when one is given."""
+
         self.need(keep)
         self.y += 8
         self.page.rect(self.left, self.y + 1.2, 2.6, 10.6, fill=self.c["structure"], radius=1.2)
@@ -440,6 +518,8 @@ class _Flow:
 
     def paragraph(self, text, size=8.5, color=None, font="regular", width=None, x=None,
                   leading=1.4):
+        """Write a paragraph wrapped to its width, going on to a new page when needed."""
+
         x = self.left if x is None else x
         width = (self.right - x) if width is None else width
         lines = pdfcanvas.wrap(text, width, size, font)
@@ -513,14 +593,19 @@ def _facts(flow, pairs):
 
 
 def _table(flow, columns, rows, size=7.6, row_height=13.0):
-    """A plain table. ``columns`` is (title, width, align); a row is a dict with
-    ``cells`` and optionally ``notes``, each note a (text, colour key) pair
-    printed under the row across its full width."""
+    """Draw a plain table: a header, one line for each row, and notes under a row.
+
+    ``columns`` is (title, width, align); a row is a dict with ``cells`` and
+    optionally ``notes``, each note a (text, colour key) pair printed under
+    the row across its full width.
+    """
 
     c = flow.c
     total = sum(width for _title, width, _align in columns)
 
     def header():
+        """Draw the row of column titles and the rule under it."""
+
         x = flow.left
         for title, width, align in columns:
             anchor = x + 3 if align == "left" else x + width - 3
@@ -560,6 +645,8 @@ def _table(flow, columns, rows, size=7.6, row_height=13.0):
 # ------------------------------------------------------------------ figures
 
 def _swatch(page, x, y, colour):
+    """Draw the small coloured square of a legend entry."""
+
     page.rect(x, y - 6.2, 7, 7, fill=colour, radius=1.5)
 
 
@@ -609,6 +696,8 @@ def _donut(page, c, x, y, width, shares):
 
 
 def _axis_label(power):
+    """Return the label of a power of ten on the abundance axis: 10, 1K or 1M."""
+
     if power < 0:
         return "%g" % (10.0 ** power)
     if power < 3:
@@ -650,9 +739,13 @@ def _scatter(page, c, x, y, width, height, records, demarcation, labels=None):
         top_power += 1
 
     def px(identity):
+        """Return the horizontal place of an identity value in the plot."""
+
         return left + plot_w * (identity - low) / (100.0 - low)
 
     def py(log_rpm):
+        """Return the vertical place of a log abundance value in the plot."""
+
         # Ten points of room at the top and four at the bottom, so that a mark
         # on the highest or lowest gridline is drawn whole.
         share = (log_rpm - bottom_power) / float(top_power - bottom_power)
@@ -705,6 +798,8 @@ def _scatter(page, c, x, y, width, height, records, demarcation, labels=None):
                                           else record["taxonomy"]["name"])))
 
     def clear(box, own):
+        """Tell whether a label box touches no other mark and no other label."""
+
         for index, (mx, my, radius, _name) in enumerate(marks):
             if index != own and (box[0] < mx + radius and mx - radius < box[2]
                                  and box[1] < my + radius and my - radius < box[3]):
@@ -805,6 +900,8 @@ def _strips(flow, entries, total, left_out=None):
     after = strip_x + strip_w
 
     def header():
+        """Draw the column titles of the figure and its scale from 0 to 100."""
+
         flow.page.text(flow.left, flow.y + 16, "Reference", size=6.8, font="bold",
                        color=c["muted"])
         flow.page.text(strip_x, flow.y + 7, "Relative position along the reference (%)",
@@ -883,6 +980,8 @@ def _source_groups(records, key):
 
 
 def has_sources(records):
+    """Tell whether any record states the host or the country of its reference."""
+
     return any((record.get("source") or {}).get(key)
                for record in records for key in ("host", "country"))
 
@@ -986,8 +1085,11 @@ def _long_list(flow, records, grouped, sample, shown, full):
 
 
 def _reference_rows(records, lines=None):
-    """One table row per record. ``lines`` maps an accession to a sentence
-    printed first under its row: the name group it leads."""
+    """Return one table row for each record.
+
+    ``lines`` maps an accession to a sentence printed first under its row:
+    the name group it leads.
+    """
 
     rows = []
     for record in records:
@@ -1022,6 +1124,8 @@ REFERENCE_COLUMNS = (
 
 
 def _threads_line(resources):
+    """Return the sentence that says how many processors the search used."""
+
     asked = resources.get("threads_requested")
     if not asked:
         return "the search used one processor (--threads was not given)"
@@ -1034,6 +1138,8 @@ def _threads_line(resources):
 
 
 def _how_to_read(flow):
+    """Write the section that says what a record, the score and the notice mean."""
+
     flow.heading("How to read this report")
     for paragraph in (constraints.DETECTION_MEANING, constraints.CONFIDENCE_IS,
                       constraints.CONFIRMATION, constraints.NO_PERFORMANCE_CLAIM):
@@ -1042,6 +1148,8 @@ def _how_to_read(flow):
 
 
 def _qc_flags(flow, payload):
+    """Write the table of the QC flags of a run, when it has any."""
+
     flags = payload.get("flags", [])
     if not flags:
         return
@@ -1115,6 +1223,8 @@ def _run_record(flow, run):
 
 
 def _title(flow, title, subtitle, badge=None):
+    """Draw the title of the report, the line under it and a badge when one is given."""
+
     c = flow.c
     # The title and the line under it hang off one bar, as each section does.
     flow.page.rect(flow.left, flow.y + 3.5, 3.2, 34.5, fill=c["structure"], radius=1.5)
@@ -1131,12 +1241,16 @@ def _title(flow, title, subtitle, badge=None):
 
 
 def _document(title, subject, created, version):
+    """Create the empty PDF document with its title, subject and creation date."""
+
     return pdfcanvas.Document(title, subject=subject, author=DISPLAY_NAME,
                               creator="%s, v%s" % (DISPLAY_NAME, version),
                               created=created)
 
 
 def _version():
+    """Return the version of VirusMAPPER that writes the report."""
+
     from virusmapper import __version__
 
     return __version__
@@ -1285,11 +1399,15 @@ def write_run_pdf(run_directory, path=None, paper="dark", created=None, full=Fal
 # ------------------------------------------------------- several runs
 
 def _check(stop):
+    """Stop the consolidated report here when the caller has asked for it."""
+
     if stop is not None and stop():
         raise Stopped("the consolidated report was stopped before it was written")
 
 
 def _run_rows(runs):
+    """Return one table row for each run: sample, kind, catalogue and read shares."""
+
     rows = []
     for index, run in enumerate(runs, start=1):
         details = run["payload"].get("run", {})
@@ -1319,19 +1437,30 @@ RUN_COLUMNS = (
 )
 
 
-def _share_bars(flow, runs):
-    """Where the reads went in each run: one bar per run on a common scale."""
+def _share_bars(flow, runs, labels=None):
+    """Where the reads went in each run: one bar per run on a common scale.
+
+    ``labels`` (see ``catalogue_labels``) adds the catalogue under the sample
+    of each run whose label is not ``None``.
+    """
 
     c = flow.c
     label_w = 150.0
     bar_x, bar_w = flow.left + label_w + 4, flow.width - label_w - 4 - 56
     for index, run in enumerate(runs, start=1):
-        flow.need(14)
+        label = labels[index - 1] if labels else None
+        row_h = 14 if label is None else 22
+        flow.need(row_h)
         shares = read_shares(run)
         sample = str(run["payload"].get("run", {}).get("sample", "?"))
         flow.page.text(flow.left, flow.y + 8.4,
                        pdfcanvas.fit("%d  %s" % (index, sample), label_w, 7.4), size=7.4,
                        color=c["text"])
+        if label is not None:
+            indent = pdfcanvas.text_width("%d  " % index, 7.4)
+            flow.page.text(flow.left + indent, flow.y + 17,
+                           _catalogue_text(label, label_w - indent, 6.4, lead="catalogue "),
+                           size=6.4, color=c["muted"])
         total = shares["total"]
         if not total or shares["aligned"] is None:
             flow.page.text(bar_x, flow.y + 8.4, "not recorded by this run", size=6.8,
@@ -1349,7 +1478,7 @@ def _share_bars(flow, runs):
                 x += width
             flow.page.text(flow.right, flow.y + 8.4, _share(shares["aligned"], total), size=7.4,
                            color=c["text"], align="right")
-        flow.y += 14
+        flow.y += row_h
     flow.y += 2
     x = flow.left
     for label, colour in (("Aligned to a reference", c["series"]), ("Not aligned", c["unaligned"]),
@@ -1362,11 +1491,50 @@ def _share_bars(flow, runs):
     flow.y += 16
 
 
-def _matrix(flow, runs):
+#: Said under a "by run" table whose columns name a catalogue.
+CATALOGUE_UNDER_SAMPLE = ("These runs did not all search the same catalogue, so the catalogue "
+                          "of each run is written under its sample. ")
+
+
+def _run_heads(flow, runs, block, label_w, cell_w, title, labels=None):
+    """Draw the header of a "by run" table: the run number and sample of each column.
+
+    Where the runs searched different catalogues (``labels``, see
+    ``catalogue_labels``) the header has a third line with the catalogue of
+    each run. Returns nothing; ``_heads_height`` says how tall it is.
+    """
+
+    c = flow.c
+    flow.page.text(flow.left, flow.y + 16, title, size=6.8, font="bold", color=c["muted"])
+    for position, index in enumerate(block):
+        x = flow.left + label_w + position * cell_w
+        sample = str(runs[index]["payload"].get("run", {}).get("sample", "?"))
+        flow.page.text(x + 3, flow.y + 7.5, "run %d" % (index + 1), size=6.4,
+                       color=c["muted"])
+        flow.page.text(x + 3, flow.y + 16, pdfcanvas.fit(sample, cell_w - 6, 6.8, "bold"),
+                       size=6.8, font="bold", color=c["text"])
+        if labels and labels[index] is not None:
+            flow.page.text(x + 3, flow.y + 24.2,
+                           _catalogue_text(labels[index], cell_w - 6, 6.2), size=6.2,
+                           color=c["muted"])
+    flow.y += _heads_height(labels)
+    flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["structure"],
+                   line_width=0.8)
+
+
+def _heads_height(labels=None):
+    """Return the height of the header that ``_run_heads`` draws."""
+
+    return 28.0 if labels and any(label is not None for label in labels) else 20.0
+
+
+def _matrix(flow, runs, labels=None):
     """Reference by run: the call with its identity, score and flag count.
 
     A cell never shows a call alone, and a dash is a reference with no
     retained alignment in that run, which the legend says is not absence.
+    ``labels`` (see ``catalogue_labels``) adds each run's catalogue to its
+    column head.
     """
 
     c = flow.c
@@ -1385,7 +1553,7 @@ def _matrix(flow, runs):
                        + NO_RECORDS.split(". ", 1)[1], size=8.5)
         return
     if len(accessions) > groups.SUMMARY_ABOVE:
-        _group_matrix(flow, runs, len(accessions))
+        _group_matrix(flow, runs, len(accessions), labels)
         return
     label_w = 140.0
     for first in range(0, len(runs), MATRIX_COLUMNS):
@@ -1393,20 +1561,11 @@ def _matrix(flow, runs):
         cell_w = (flow.width - label_w) / float(MATRIX_COLUMNS)
 
         def header(block=block, cell_w=cell_w):
-            flow.page.text(flow.left, flow.y + 16, "Reference", size=6.8, font="bold",
-                           color=c["muted"])
-            for position, index in enumerate(block):
-                x = flow.left + label_w + position * cell_w
-                sample = str(runs[index]["payload"].get("run", {}).get("sample", "?"))
-                flow.page.text(x + 3, flow.y + 7.5, "run %d" % (index + 1), size=6.4,
-                               color=c["muted"])
-                flow.page.text(x + 3, flow.y + 16, pdfcanvas.fit(sample, cell_w - 6, 6.8, "bold"),
-                               size=6.8, font="bold", color=c["text"])
-            flow.y += 20
-            flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["structure"],
-                           line_width=0.8)
+            """Draw the column heads of this block of runs."""
 
-        flow.need(20 + 22 * min(3, len(accessions)))
+            _run_heads(flow, runs, block, label_w, cell_w, "Reference", labels)
+
+        flow.need(_heads_height(labels) + 22 * min(3, len(accessions)))
         header()
         for accession in accessions:
             if flow.need(22):
@@ -1437,6 +1596,7 @@ def _matrix(flow, runs):
                            line_width=0.5)
         flow.y += 6
     flow.paragraph(
+        (CATALOGUE_UNDER_SAMPLE if _heads_height(labels) > 20.0 else "") +
         "Each cell gives the call with the mean identity, the score* and the number of flags "
         "for that reference in that run. A dash means no retained alignment to that "
         "reference in that run; it is not evidence that the virus is absent. A cell whose "
@@ -1444,12 +1604,12 @@ def _matrix(flow, runs):
         "in the genus, not of the species named.", size=7.2, color=c["muted"])
 
 
-def _group_matrix(flow, runs, references):
+def _group_matrix(flow, runs, references, labels=None):
     """Name group by run, for runs that name too many references for a row each.
 
     A cell is the group's leading reference in that run, so it still gives a
     call with its identity, score and flags, and it says how many references
-    the group has there.
+    the group has there. ``labels`` is as in ``_matrix``.
     """
 
     c = flow.c
@@ -1471,20 +1631,11 @@ def _group_matrix(flow, runs, references):
         cell_w = (flow.width - label_w) / float(MATRIX_COLUMNS)
 
         def header(block=block, cell_w=cell_w):
-            flow.page.text(flow.left, flow.y + 16, "Name group", size=6.8, font="bold",
-                           color=c["muted"])
-            for position, index in enumerate(block):
-                x = flow.left + label_w + position * cell_w
-                sample = str(runs[index]["payload"].get("run", {}).get("sample", "?"))
-                flow.page.text(x + 3, flow.y + 7.5, "run %d" % (index + 1), size=6.4,
-                               color=c["muted"])
-                flow.page.text(x + 3, flow.y + 16, pdfcanvas.fit(sample, cell_w - 6, 6.8, "bold"),
-                               size=6.8, font="bold", color=c["text"])
-            flow.y += 20
-            flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["structure"],
-                           line_width=0.8)
+            """Draw the column heads of this block of runs."""
 
-        flow.need(20 + 31 * min(3, len(shown)))
+            _run_heads(flow, runs, block, label_w, cell_w, "Name group", labels)
+
+        flow.need(_heads_height(labels) + 31 * min(3, len(shown)))
         header()
         for key in shown:
             if flow.need(31):
@@ -1515,7 +1666,8 @@ def _group_matrix(flow, runs, references):
             flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["faint"],
                            line_width=0.5)
         flow.y += 6
-    text = ("The runs in this report name %s references between them, so each row is a name "
+    text = (CATALOGUE_UNDER_SAMPLE if _heads_height(labels) > 20.0 else "") + (
+            "The runs in this report name %s references between them, so each row is a name "
             "group. A cell is the group's leading reference in that run: its call, its "
             "accession and how many references the group has there, then its mean identity, "
             "score* and number of flags. " % _count(references))
@@ -1552,9 +1704,13 @@ def _leading_rows(runs):
     return leading
 
 
-def _companion(flow, rows, leading=None):
-    """The companion table. ``leading`` (see ``_leading_rows``) cuts a long
-    run down to the leading reference of each of its name groups."""
+def _companion(flow, rows, leading=None, labels=None):
+    """Draw the companion table: one row per sample and reference.
+
+    ``leading`` (see ``_leading_rows``) cuts a long run down to the leading
+    reference of each of its name groups. ``labels`` (see ``catalogue_labels``)
+    writes the catalogue of a run under its sample, on the run's first row.
+    """
 
     table = []
     previous = None
@@ -1563,7 +1719,12 @@ def _companion(flow, rows, leading=None):
         if lines is not None and row["reference"] not in lines:
             continue
         label = "%d  %s" % (row["run_number"], row["sample"])
-        notes = [(lines[row["reference"]], "text")] if lines else []
+        notes = []
+        catalogue = labels[row["run_number"] - 1] if labels else None
+        if catalogue is not None and label != previous:
+            notes.append(("catalogue: " + ("%s %s" % catalogue[:2]).strip(), "muted"))
+        if lines:
+            notes.append((lines[row["reference"]], "text"))
         notes.append(("flags: " + (", ".join(row["flags"]) if row["flags"] else "none"),
                       "muted"))
         if row["below_species_demarcation"]:
@@ -1580,7 +1741,36 @@ def _companion(flow, rows, leading=None):
     _table(flow, COMPANION_PDF_COLUMNS, table)
 
 
+#: The least room, in points, in which a catalogue is written inside a heading.
+HEADING_ROOM = 60.0
+
+
+def _run_heading(flow, index, sample, label=None):
+    """Return the heading over one run's figure, and a note to put under it or None.
+
+    Where the runs searched different catalogues (``label``, see
+    ``catalogue_labels``) the heading names this run's catalogue. A heading is
+    one line: when the sample leaves no room for a catalogue in it, the sample
+    is cut to fit the line and the catalogue is the note under the heading.
+    """
+
+    lead, tail = "Run %d, %s" % (index, sample), ": where the alignments fall"
+    if label is None:
+        return lead + tail, None
+    # The heading is one line of bold 11.5 point text that starts 8.5 points in.
+    width, size, font = flow.width - 8.5, 11.5, "bold"
+    before, after = lead + " (catalogue ", ")" + tail
+    if width - pdfcanvas.text_width(before + after, size, font) < HEADING_ROOM:
+        start = "Run %d, " % index
+        room = width - pdfcanvas.text_width(start + tail, size, font)
+        return (start + pdfcanvas.fit(str(sample), max(room, 0.0), size, font) + tail,
+                "Catalogue: %s." % ("%s %s" % label[:2]).strip())
+    return _catalogue_text(label, width, size, font, lead=before, tail=after), None
+
+
 def consolidated_folder_name(count, when):
+    """Return the folder name of a consolidated report over a count of runs."""
+
     return "consolidated-%d_runs-%s" % (count, when.strftime("%Y%m%d-%H%M%S"))
 
 
@@ -1615,6 +1805,7 @@ def write_consolidated(run_directories, out_directory=None, title=None, paper="d
     version = _version()
     rows = companion_rows(runs)
     warnings = comparability_warnings(runs)
+    labels = catalogue_labels(runs)
 
     label = "%d run%s" % (len(runs), "" if len(runs) == 1 else "s")
     document = _document(title or "%s consolidated report" % DISPLAY_NAME,
@@ -1632,11 +1823,11 @@ def write_consolidated(run_directories, out_directory=None, title=None, paper="d
     _table(flow, RUN_COLUMNS, _run_rows(runs))
     _check(stop)
     flow.heading("Where the reads went in each run", keep=60)
-    _share_bars(flow, runs)
+    _share_bars(flow, runs, labels)
     _check(stop)
     say("drawing the reference by run table")
     flow.heading("References by run", keep=90)
-    _matrix(flow, runs)
+    _matrix(flow, runs, labels)
     _check(stop)
     if rows:
         leading = _leading_rows(runs)
@@ -1649,7 +1840,7 @@ def write_consolidated(run_directories, out_directory=None, title=None, paper="d
         else:
             flow.heading("Companion table", note="One row per sample and reference. The "
                                                  "same rows are in consolidated_table.tsv.")
-        _companion(flow, rows, leading)
+        _companion(flow, rows, leading, labels)
     for index, run in enumerate(runs, start=1):
         _check(stop)
         records = run["payload"].get("viruses", [])
@@ -1657,7 +1848,8 @@ def write_consolidated(run_directories, out_directory=None, title=None, paper="d
             continue
         sample = str(run["payload"].get("run", {}).get("sample", "?"))
         say("drawing run %d of %d" % (index, len(runs)))
-        flow.heading("Run %d, %s: where the alignments fall" % (index, sample), keep=110)
+        heading, note = _run_heading(flow, index, sample, labels[index - 1])
+        flow.heading(heading, note=note, keep=110)
         if groups.is_long(records):
             drawn = [group["leader"] for group in groups.groups_of(records)[:12]]
             _strips(flow, [(run, record) for record in drawn], len(records),

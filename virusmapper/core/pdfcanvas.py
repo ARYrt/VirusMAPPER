@@ -135,7 +135,10 @@ def _num(value):
 
 
 def _rgb(colour):
-    """ "#rrggbb" as the three operands of ``rg`` or ``RG``."""
+    """Return a "#rrggbb" colour as the three numbers from 0 to 1 that PDF writes for it.
+
+    "#rrggbb" as the three operands of ``rg`` or ``RG``.
+    """
 
     if not isinstance(colour, str) or not _COLOUR.match(colour):
         raise ValueError("colour must look like '#rrggbb', not %r" % (colour,))
@@ -157,6 +160,8 @@ def _encode(string):
 
 
 def _table(font):
+    """Return the width table of the named font, or raise ValueError for an unknown name."""
+
     try:
         return _WIDTHS[font]
     except (KeyError, TypeError):
@@ -170,6 +175,8 @@ def _units(string, table):
 
 
 def _points(units, size):
+    """Turn a width in 1/1000 of the font size into points."""
+
     # One expression for every width, so that a width compared with a width
     # computed earlier for the same text is equal and not off by one bit.
     return units * size / 1000.0
@@ -338,6 +345,8 @@ class Page:
     """
 
     def __init__(self, width, height):
+        """Start an empty page of the given width and height, in points."""
+
         self.width = width
         self.height = height
         self._ops = []
@@ -390,6 +399,8 @@ class Page:
 
     @staticmethod
     def _paint(fill, stroke):
+        """Return the PDF operator that fills the shape, draws its outline, or does both."""
+
         if fill is not None and stroke is not None:
             return "B"
         return "f" if fill is not None else "S"
@@ -424,6 +435,8 @@ class Page:
             k = r * (1.0 - _KAPPA)
 
             def op(name, *values):
+                """Add one path operator with its numbers to the list of operators."""
+
                 ops.append(" ".join(_num(value) for value in values) + " " + name)
 
             op("m", left + r, bottom)
@@ -524,6 +537,8 @@ class Page:
         end = start + sweep
 
         def at(radius, degrees):
+            """Return the point at this radius and angle from the centre, as PDF text."""
+
             angle = math.radians(degrees)
             return "%s %s" % (_num(cx + radius * math.sin(angle)),
                               _num(centre + radius * math.cos(angle)))
@@ -624,6 +639,8 @@ class Document:
 
     def __init__(self, title, subject=None, author="VirusMAPPER", creator="VirusMAPPER",
                  created=None, page_size=A4, compress=True):
+        """Start an empty document with its title, other details and page size."""
+
         self.title = title
         self.subject = subject
         self.author = author
@@ -635,6 +652,8 @@ class Document:
 
     @staticmethod
     def _size(page_size):
+        """Return the page size as two positive numbers, or raise ValueError."""
+
         try:
             width, height = page_size
         except (TypeError, ValueError):
@@ -655,6 +674,8 @@ class Document:
         return page
 
     def _info(self):
+        """Return the Info dictionary of the file as PDF text: title, author and so on."""
+
         entries = [("Title", self.title), ("Subject", self.subject), ("Author", self.author),
                    ("Creator", self.creator)]
         parts = ["/%s %s" % (key, _info_string(value)) for key, value in entries
@@ -675,6 +696,8 @@ class Document:
         objects = [b"", b"", self._info().encode("ascii")]
 
         def add(body):
+            """Add one object to the file and return its number."""
+
             objects.append(body if isinstance(body, bytes) else body.encode("ascii"))
             return len(objects)
 
@@ -844,6 +867,8 @@ def text_of(source):
         ends = sorted(list(offsets.values()) + [xref])
 
         def body(number):
+            """Return the content of one object, after checking it is where the table says."""
+
             start = offsets[number]
             chunk = data[start:ends[ends.index(start) + 1]]
             head = b"%d 0 obj" % number
@@ -852,6 +877,8 @@ def text_of(source):
             return chunk[len(head):]
 
         def reference(key, chunk):
+            """Return the object number that ``key`` points to in a piece of the file."""
+
             return int(re.search(rb"/" + key + rb"\s+(\d+)\s+0\s+R", chunk).group(1))
 
         pages = body(reference(b"Pages", body(reference(b"Root", data[first:]))))

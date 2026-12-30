@@ -60,10 +60,14 @@ class FlagSet:
     """Accumulates flags with counts and optional detail."""
 
     def __init__(self):
+        """Start with no flags raised."""
+
         self._counts = {}
         self._detail = {}
 
     def raise_flag(self, name, count=1, detail=None):
+        """Add to the count of a flag and keep its detail, if one is given."""
+
         if name not in VOCABULARY:
             raise KeyError("unknown QC flag: " + name)
         self._counts[name] = self._counts.get(name, 0) + count
@@ -71,12 +75,18 @@ class FlagSet:
             self._detail.setdefault(name, []).append(detail)
 
     def __contains__(self, name):
+        """Return True if the flag with this name was raised."""
+
         return name in self._counts
 
     def names(self):
+        """Return the names of the raised flags in alphabetical order."""
+
         return sorted(self._counts)
 
     def as_records(self):
+        """Return one dictionary for each raised flag, sorted by flag name."""
+
         records = []
         for name in sorted(self._counts):
             stage, severity, description = VOCABULARY[name]

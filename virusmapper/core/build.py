@@ -41,6 +41,8 @@ DEFAULT_EXCLUDE_UNVERIFIED = True
 
 
 class BuildError(RuntimeError):
+    """The error raised when a catalogue cannot be built or imported."""
+
     pass
 
 
@@ -152,7 +154,10 @@ def split_fasta_header(header):
 
 
 def genbank_safe_accession(token):
-    """`ref|NC_001616.1|` -> `NC_001616.1`, so it reconciles with BLAST output."""
+    """Return the plain accession from a name that may carry NCBI prefixes.
+
+    `ref|NC_001616.1|` -> `NC_001616.1`, so it reconciles with BLAST output.
+    """
 
     from virusmapper.core.blast import normalize_accession
 
@@ -177,7 +182,9 @@ def _table_text(path):
 
 
 def _table_rows(path):
-    """``(line number, fields)`` of a table, without blank lines and notes.
+    """Yield the line number and the fields of each row of a table.
+
+    ``(line number, fields)`` of a table, without blank lines and notes.
 
     Tabs, commas and semicolons are all accepted, because which one Excel
     writes depends on the language of the computer. The header line decides.
@@ -196,7 +203,9 @@ def _table_rows(path):
 
 
 def read_metadata(path):
-    """A table that states what the sequence files do not.
+    """Read a metadata table and return its rows by accession.
+
+    A table that states what the sequence files do not.
 
     Separated by tabs, commas or semicolons. The first line is a header naming
     columns from METADATA_COLUMNS; `accession` is required. An unknown column
@@ -278,7 +287,9 @@ def write_metadata_template(path, sequence_paths=()):
 
 
 def _sanitize(value, limit=200):
-    """GenBank free text goes into a FASTA header and a JSON field.
+    """Clean a text value so that it is safe in a FASTA header and in JSON.
+
+    GenBank free text goes into a FASTA header and a JSON field.
 
     Strip anything that would break a FASTA header or let a crafted record
     inject a second record. Required by the brief: sanitize FASTA headers.
@@ -296,6 +307,8 @@ def _sanitize(value, limit=200):
 
 
 def _write_fasta(records, path):
+    """Write the records to a FASTA file, with 70 bases on each line."""
+
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         for record in records:
             handle.write(">%s\n" % record["accession"])
@@ -358,7 +371,9 @@ def _lower_regions(sequence, regions):
 
 
 def _mask(fasta_path, out_path, progress=None):
-    """DustMasker and WindowMasker, with PVDP's parameters. Returns the record.
+    """Write a copy of a FASTA file with the masked regions in lower case.
+
+    DustMasker and WindowMasker, with PVDP's parameters. Returns the record.
 
     Two programs, because they find different things: DUST finds low-complexity
     runs, WindowMasker finds what is over-represented in this particular set.
@@ -443,6 +458,8 @@ def _mask(fasta_path, out_path, progress=None):
 
 
 def _run(argv):
+    """Run a program and raise BuildError if it fails."""
+
     completed = tools.execute(argv)
     if completed.returncode != 0:
         raise BuildError(
@@ -454,6 +471,8 @@ def _run(argv):
 
 
 def _sha256(path):
+    """Return the SHA-256 checksum of a file as hexadecimal text."""
+
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
@@ -712,6 +731,8 @@ def _legacy_records(path):
 
 
 def _clean_legacy(value):
+    """Tidy a value from the old table, and return None where it says nothing."""
+
     if value is None:
         return None
     cleaned = str(value).strip().rstrip(".")
@@ -753,7 +774,10 @@ def _database_masks(stem):
 
 
 def _masked_regions(stem, masks):
-    """``{accession: regions}`` over every mask of the database, joined."""
+    """Return the masked regions of each sequence in a BLAST database.
+
+    ``{accession: regions}`` over every mask of the database, joined.
+    """
 
     blastdbcmd = tools.find("blastdbcmd")
     regions = {}

@@ -30,17 +30,25 @@ MASK_NOT_USED = (
 
 
 class AlignerError(RuntimeError):
+    """The error raised when Magic-BLAST fails or writes no SAM file."""
+
     pass
 
 
 class MagicBlast:
+    """The Magic-BLAST search, which builds and runs the magicblast command."""
+
     name = "magicblast"
 
     def __init__(self, database, threads=None):
+        """Store the database and the number of threads."""
+
         self.database = database
         self.threads = threads
 
     def argv(self, query_fasta, out_sam):
+        """Build the magicblast command for one run, as a list of arguments."""
+
         argv = [
             "magicblast",
             "-db", self.database,
@@ -56,6 +64,8 @@ class MagicBlast:
         return argv
 
     def run(self, query_fasta, out_sam, progress=None, stop=None):
+        """Run Magic-BLAST and return the path of the SAM file it wrote."""
+
         tools.require("magicblast")
         os.makedirs(os.path.dirname(os.path.abspath(out_sam)), exist_ok=True)
         argv = self.argv(query_fasta, out_sam)

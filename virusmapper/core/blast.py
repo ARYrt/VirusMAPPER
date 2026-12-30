@@ -64,19 +64,27 @@ class BlastHit:
     )
 
     def __init__(self, **fields):
+        """Store the fields given by name; a field that is not given is None."""
+
         for name in self.__slots__:
             setattr(self, name, fields.get(name))
 
     @property
     def strand(self):
+        """Return "+" if the hit runs forward along the reference, otherwise "-"."""
+
         return "+" if self.subject_start <= self.subject_end else "-"
 
     @property
     def ref_start(self):
+        """Return the lowest reference position of the hit."""
+
         return min(self.subject_start, self.subject_end)
 
     @property
     def ref_end(self):
+        """Return the highest reference position of the hit."""
+
         return max(self.subject_start, self.subject_end)
 
     def aligned_pairs(self):
@@ -172,12 +180,17 @@ MAX_TARGET_SEQS = 50
 
 
 class DiscontiguousMegablast:
-    """``blastn -task dc-megablast`` against a local database."""
+    """The dc-megablast search, which builds and runs the blastn command.
+
+    ``blastn -task dc-megablast`` against a local database.
+    """
 
     name = "dc-megablast"
 
     def __init__(self, database, threads=None, template_length=21,
                  template_type="coding_and_optimal", max_target_seqs=MAX_TARGET_SEQS):
+        """Store the database and the settings of the search."""
+
         self.database = database
         self.threads = threads
         self.template_length = template_length
@@ -185,6 +198,8 @@ class DiscontiguousMegablast:
         self.max_target_seqs = max_target_seqs
 
     def argv(self, query_fasta, out_table):
+        """Build the blastn command for one search, as a list of arguments."""
+
         argv = [
             "blastn",
             "-task", "dc-megablast",
@@ -212,11 +227,16 @@ class DiscontiguousMegablast:
         return argv + tools.thread_arguments(self.threads, by_query=self.shares_queries())
 
     def shares_queries(self):
-        """Whether several threads share the reads out or the database: by its size."""
+        """Return True if the database is small enough for threads to share the reads.
+
+        Whether several threads share the reads out or the database: by its size.
+        """
 
         return tools.search_shares_queries(tools.database_megabases(self.database))
 
     def run(self, query_fasta, out_table, progress=None, stop=None):
+        """Run the search and return the path of the table of hits."""
+
         tools.require("blastn")
         os.makedirs(os.path.dirname(os.path.abspath(out_table)), exist_ok=True)
         if progress is not None:
