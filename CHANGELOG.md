@@ -58,6 +58,13 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   says so where it uses one. The counting itself is unchanged, and is item 5
   of `ROADMAP.md`. The two notes above the figure no longer print over each
   other, and a name is no longer written across the demarcation line.
+- **The university green marks the structure of the PDF pages.** The line
+  under the page header, the line over the footer, a bar before the title and
+  before each section heading, and the rule under each table header are drawn
+  in `#94B43B` (darkened to `#76902F` on white paper), so that the sections
+  are easy to find. It never marks a result: no mark in a figure, no call,
+  identity, score or flag and no word is drawn in green, because on a result
+  green would read as healthy. Tests hold both halves of that rule.
 - **`virusmapper consolidate RUN [RUN ...]`** writes one PDF, the companion
   table as TSV and a JSON record over several finished runs. It searches
   nothing again: every figure is copied from the runs' own results files, and

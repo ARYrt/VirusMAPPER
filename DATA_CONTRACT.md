@@ -735,6 +735,13 @@ missing key as `false`.
 - **Paper.** The run's own report is the dark one. `--paper light` writes a second file,
   `<sample>_report_light.pdf`, with the same text on white, for printing. It is not listed in the
   manifest, which records what the run itself wrote.
+- **The green marks the structure of a page and never a result.** The university green
+  (`#94B43B`) is used for the line under the page header, the line over the footer, the bar
+  before the title and before each section heading, and the rule under a table's header. It is
+  there so that the eye finds the sections. No mark in a figure, no call, identity, score or
+  flag and no word is drawn in it, because on a result green would read as healthy. On white
+  paper the same green is darkened to `#76902F` so that a thin line still shows. The window
+  follows the same rule.
 - **How it is made.** `virusmapper/core/pdfcanvas.py` writes PDF 1.4 with the 14 standard fonts
   and no embedded files, from the Python standard library alone (ADR-027). The same run and the
   same moment give the same bytes.

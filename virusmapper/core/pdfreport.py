@@ -46,10 +46,19 @@ MATRIX_COLUMNS = 4
 
 CALL_WORDS = {"detected": "detected", "weak": "weak", "below_threshold": "below threshold"}
 
+#: The university green. It marks the structure of a page and nothing else:
+#: the bar before a section heading, the rule under a table's header row and
+#: the line under the page header. It is never the colour of a mark, a call,
+#: an identity, a score, a flag or any text, because on a result green reads
+#: as healthy. The window follows the same rule. On white paper the same hue
+#: is darkened to four fifths, so that a thin line still stands out (3.6 to 1).
+STRUCTURE_GREEN = "#94b43b"
+
 _PALETTES = {
     "dark": {
         "page": "#151a25", "surface": "#1e2533", "text": "#edf2fc", "muted": "#acb8ce",
         "faint": "#283143", "border": "#3a4459", "accent": "#6295ff",
+        "structure": STRUCTURE_GREEN,
         "warn_bg": "#40331a", "warn_border": "#c98f2b", "warn_text": "#ffcd76",
         "badge_bg": "#24345c", "badge_text": "#9dbeff",
         "series": "#338ced", "host": "#4b566c", "unaligned": "#8591a8",
@@ -61,6 +70,7 @@ _PALETTES = {
     "light": {
         "page": "#ffffff", "surface": "#f4f6fa", "text": "#191919", "muted": "#5a6272",
         "faint": "#e4e8ee", "border": "#c3c9d4", "accent": "#2459ea",
+        "structure": "#76902f",
         "warn_bg": "#fff4d6", "warn_border": "#c98f2b", "warn_text": "#6b4a00",
         "badge_bg": "#e3ebff", "badge_text": "#1f47b8",
         "series": "#257de0", "host": "#c3c9d4", "unaligned": "#8d96a6",
@@ -404,7 +414,8 @@ class _Flow:
         self.page.text(self.left + offset, 30, self.label, size=9, color=self.c["muted"])
         self.page.text(self.right, 30, pdfcanvas.fit(self.subject, 300, 9), size=9,
                        color=self.c["muted"], align="right")
-        self.page.line(self.left, 38, self.right, 38, stroke=self.c["border"], line_width=0.6)
+        self.page.line(self.left, 38, self.right, 38, stroke=self.c["structure"],
+                       line_width=0.9)
         self.y = self.top
 
     def need(self, height):
@@ -418,7 +429,9 @@ class _Flow:
     def heading(self, text, note=None, keep=70.0):
         self.need(keep)
         self.y += 8
-        self.page.text(self.left, self.y + 10, text, size=11.5, font="bold", color=self.c["text"])
+        self.page.rect(self.left, self.y + 1.2, 2.6, 10.6, fill=self.c["structure"], radius=1.2)
+        self.page.text(self.left + 8.5, self.y + 10, text, size=11.5, font="bold",
+                       color=self.c["text"])
         self.y += 18
         if note:
             self.paragraph(note, size=7.8, color=self.c["muted"])
@@ -444,7 +457,7 @@ class _Flow:
         total = len(self.document.pages)
         for number, page in enumerate(self.document.pages, start=1):
             y = page.height - 52
-            page.line(self.left, y, self.right, y, stroke=self.c["border"], line_width=0.6)
+            page.line(self.left, y, self.right, y, stroke=self.c["structure"], line_width=0.9)
             page.text(self.left, y + 12, constraints.CONFIRMATION, size=7, color=self.c["muted"])
             page.text(self.left, y + 22, SCORE_NOTE, size=7, color=self.c["muted"])
             page.text(self.left, y + 32, pdfcanvas.fit(trace, self.width, 6.5), size=6.5,
@@ -514,8 +527,8 @@ def _table(flow, columns, rows, size=7.6, row_height=13.0):
                            align=align)
             x += width
         flow.y += 13
-        flow.page.line(flow.left, flow.y, flow.left + total, flow.y, stroke=c["border"],
-                       line_width=0.7)
+        flow.page.line(flow.left, flow.y, flow.left + total, flow.y, stroke=c["structure"],
+                       line_width=0.8)
 
     flow.need(13 + row_height * 2)
     header()
@@ -804,7 +817,8 @@ def _strips(flow, entries, total, left_out=None):
                            color=c["muted"], align="right")
         flow.page.text(after + 124, flow.y + 16, "Call", size=6.8, font="bold", color=c["muted"])
         flow.y += 20
-        flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["border"], line_width=0.7)
+        flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["structure"],
+                       line_width=0.8)
         flow.y += 3
 
     flow.need(20 + 19 * min(3, len(entries)))
@@ -1101,15 +1115,17 @@ def _run_record(flow, run):
 
 def _title(flow, title, subtitle, badge=None):
     c = flow.c
-    flow.page.text(flow.left, flow.y + 18, title, size=19, font="bold", color=c["text"])
+    # The title and the line under it hang off one bar, as each section does.
+    flow.page.rect(flow.left, flow.y + 3.5, 3.2, 34.5, fill=c["structure"], radius=1.5)
+    flow.page.text(flow.left + 10, flow.y + 18, title, size=19, font="bold", color=c["text"])
     if badge:
         width = pdfcanvas.text_width(badge, 8, "bold") + 16
         flow.page.rect(flow.right - width, flow.y + 4, width, 17, fill=c["badge_bg"], radius=8)
         flow.page.text(flow.right - width / 2.0, flow.y + 15.5, badge, size=8, font="bold",
                        color=c["badge_text"], align="center")
     flow.y += 26
-    flow.page.text(flow.left, flow.y + 9, pdfcanvas.fit(subtitle, flow.width, 10.5), size=10.5,
-                   color=c["muted"])
+    flow.page.text(flow.left + 10, flow.y + 9, pdfcanvas.fit(subtitle, flow.width - 10, 10.5),
+                   size=10.5, color=c["muted"])
     flow.y += 18
 
 
@@ -1384,8 +1400,8 @@ def _matrix(flow, runs):
                 flow.page.text(x + 3, flow.y + 16, pdfcanvas.fit(sample, cell_w - 6, 6.8, "bold"),
                                size=6.8, font="bold", color=c["text"])
             flow.y += 20
-            flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["border"],
-                           line_width=0.7)
+            flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["structure"],
+                           line_width=0.8)
 
         flow.need(20 + 22 * min(3, len(accessions)))
         header()
@@ -1462,8 +1478,8 @@ def _group_matrix(flow, runs, references):
                 flow.page.text(x + 3, flow.y + 16, pdfcanvas.fit(sample, cell_w - 6, 6.8, "bold"),
                                size=6.8, font="bold", color=c["text"])
             flow.y += 20
-            flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["border"],
-                           line_width=0.7)
+            flow.page.line(flow.left, flow.y, flow.right, flow.y, stroke=c["structure"],
+                           line_width=0.8)
 
         flow.need(20 + 31 * min(3, len(shown)))
         header()
