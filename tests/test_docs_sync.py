@@ -237,10 +237,17 @@ class ReadmeTests(DocTestCase):
             self.assertMentions(self.text, link, "the README")
 
     def test_the_status_names_the_gate_and_the_data_rule(self):
-        """Nothing reaches master without the teachers, and data goes nowhere."""
+        """What master holds and what still waits, and data goes nowhere."""
 
-        self.assertMentions(self.flat, "Nothing reaches `master` without their approval",
-                            "the README status")
+        for needle in (
+            "No release has been published",
+            "it does not mean the laboratory has reviewed or endorsed this version",
+            "By Pablo Gutiérrez and Mauricio Marín, still open",
+            "a licence file, anything taken from the PVDP pipeline, and laboratory-owned computing",
+            "No installer has been published for download and no version has been tagged",
+            "thesis-v1.0",
+        ):
+            self.assertMentions(self.flat, needle, "the README status")
         self.assertMentions(
             self.flat, "The laboratory's sequence data does not leave the laboratory's computers",
             "the README status")
@@ -248,6 +255,32 @@ class ReadmeTests(DocTestCase):
             self.flat, "there is no hosted version for the laboratory outside the institution",
             "the README status")
         self.assertOmits(self.text, "actuallysmart", "the README")
+
+    def test_no_document_still_says_master_waits_or_holds_the_thesis(self):
+        """master is the default branch, so its own pages must be true on it.
+
+        Until 30 December 2026 these documents said master held the thesis
+        version and waited for the supervisors. ADR-025 changed the fact; a
+        sentence left behind would be false on the page that carries it.
+        """
+
+        stale = (
+            "This is branch `dev`", "proposal awaiting review",
+            "Nothing reaches `master` without", "nothing reaches it without your approval",
+            "Still holds the thesis version", "still holds the thesis version",
+            "thesis version untouched on `master`", "In review, not released",
+            "in review and not released", "`master` still",
+        )
+        for name in ("README.md", "PROPOSAL.md", "CONTRIBUTING.md", "CHANGELOG.md",
+                     "docs/release-gate.md", "site/index.html", "site/README.md"):
+            flat = " ".join(read(os.path.join(REPO, name)).split())
+            for needle in stale:
+                self.assertOmits(flat, needle, name)
+        decisions = " ".join(read(DECISIONS).split())
+        record = decisions.split("## ADR-025", 1)[1]
+        for needle in ("Amends ADR-015", "fast-forwarded", "is not a review and not a release",
+                       "thesis-v1.0", "a `LICENSE` file (ADR-024)"):
+            self.assertMentions(record, needle, "ADR-025")
 
     def test_the_licence_status_is_an_intention_and_not_a_grant(self):
         """MIT is intended, the holder is unconfirmed, and nothing is granted yet."""

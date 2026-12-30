@@ -1,11 +1,20 @@
 # VirusMAPPER 2.0 — proposal
 
 **For:** Pablo Gutiérrez and Mauricio Marín.
-**From:** Ary Rivillas. **Date:** 2026-12-30. **Branch:** `dev`.
-**Asking for:** your reading, and your approval before anything is promoted.
+**From:** Ary Rivillas. **Date:** 2026-12-30.
+**Asking for:** your reading, and your answers under
+[What is being asked](#what-is-being-asked).
 
-Nothing in this proposal has been released. `master` still holds the thesis
-version unchanged, and nothing reaches it without your approval.
+**Where this stands.** Since 30 December 2026 the rework described here is on
+`master`, the repository's main branch, as development version `2.0.0.dev0`. It
+was put there on its author's own decision, as the part of the work that is his
+own code. **That step does not mean you have reviewed or endorsed it**, and the
+README and the project page say so in those words. Nothing has been released:
+no installer has been published and no version has been tagged. The thesis
+version is kept unchanged on the branch `thesis-v1.0`. Three things are not on
+`master` in any form and will not be without your answer: a licence file,
+anything taken from PVDP, and computing for the laboratory beyond the installed
+tool.
 
 ---
 
@@ -74,7 +83,8 @@ as an installer at all.
 
 ## What has been built
 
-All of it on `dev`, with the thesis version untouched on `master`.
+All of it on `master` and `dev`, with the thesis version kept unchanged on the
+branch `thesis-v1.0`.
 
 **The command line is now the interface.** `virusmapper run`, with every
 threshold as a documented argument. The window still opens with
@@ -303,12 +313,15 @@ the dataset's reads or the hits for that reference — have been settled against
    your script uses. Details, including one erratum in the published paper and
    one observation about three thresholds PVDP parses but never applies, are in
    [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) §3.
-4. **Approve, or do not, the promotion of this work past `dev`.** The proposed
-   model is `dev` for development, a `qa` branch where the installers are built
-   and tested on all three systems, and `master` as the release branch, which
-   receives work only after an explicit approval from you. Branch protection and
-   a required reviewer on the release workflow would enforce it rather than rely
-   on anyone remembering.
+4. **Say whether there should be a release.** The code is already on `master`
+   as a development version, on its author's decision; see the note at the top.
+   What has not happened is a release: a tagged version with installers for the
+   three systems. Installers are redistribution, so a release cannot be
+   published before item 2 is answered. The model for getting there is `dev`
+   for development, a `qa` branch where the installers are built and tested on
+   all three systems, and `master` as the release branch, with branch rules and
+   a required reviewer on the promotion workflow so that it does not rely on
+   anyone remembering ([`docs/release-gate.md`](docs/release-gate.md)).
 
 5. **Read the value-and-roadmap annex**, [`ROADMAP.md`](ROADMAP.md). It sets out
    the honest case for the tool — where it brings value, and where it is
@@ -335,11 +348,11 @@ the dataset's reads or the hits for that reference — have been settled against
    the installed tool already does everything the lab needs.
 
 **One thing is already public, and you should know it.** The repository has
-always been public on GitHub, this branch included. Its project page,
+always been public on GitHub, this work included. Its project page,
 <https://aryrt.github.io/VirusMAPPER/>, used to show the thesis version's README
-and now describes this proposal. It says at the top that the project is in
-review and not released, names you both as the reviewers, offers no download,
-and runs nothing. It is there so the work can be read in one place. If you would
+and now describes this proposal. It says at the top that this is a development
+version with no release, names you both as the reviewers whose reading is still
+open, offers no download, and runs nothing. It is there so the work can be read in one place. If you would
 prefer that it stay down until you have decided, it can be switched off in one
 step.
 

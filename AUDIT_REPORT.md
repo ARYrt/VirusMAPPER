@@ -4,6 +4,9 @@
 **Branches reviewed:** `master` (commit `206cb4d`, the thesis version) and `dev` (commit `3d0f173`, current status).
 **Companion repository reviewed:** `ARYrt/Plant-Virus-Detection-Pipeline` (PVDP).
 **Date:** 2026-12-30.
+**Read with its date in mind.** This is the audit as written before the rework. Where it says
+`master` it means the thesis version, which since 30 December 2026 is kept on the branch
+`thesis-v1.0`; `master` now holds the rework (ADR-025 in `DECISIONS.md`).
 **Status:** Phase 1 of 5. No code was refactored, no configuration was changed, and no branch, workflow or protection rule was created. Everything below is a finding or a proposal.
 
 A note on evidence. Every defect in section 3 cites a file and line on `dev`. Nothing in this report asserts detection accuracy, sensitivity, specificity or clinical/diagnostic validity for VirusMAPPER, because no such measurement exists in the repository and none was produced here.

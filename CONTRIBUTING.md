@@ -6,9 +6,13 @@ in the laboratory, or an assistant working with either of them. That is a
 design requirement (ADR-020 in [`DECISIONS.md`](DECISIONS.md)), and most of what
 follows is checked by the build rather than left to memory.
 
-Nothing reaches `master` without the approval of the group's two supervisors.
-Work happens on `dev`; `qa` is where the bundles are built and tried; the
-promotion to `master` is a workflow that asks for a human approval.
+Work happens on `dev`; `qa` is where the bundles are built and tried; `master`
+is the release branch, and a promotion to it is a workflow that asks for a
+human approval ([`docs/release-gate.md`](docs/release-gate.md)). `master` has
+held this rework since 30 December 2026, by its author's decision. Three things
+stay out of the repository until the group's two supervisors answer: a licence
+file, anything taken from PVDP, and computing for the laboratory beyond the
+installed tool.
 
 **No licence has been granted yet.** The project's own code is intended to be
 open source under the MIT licence; the licence file waits on the laboratory
@@ -122,7 +126,8 @@ On every push, on Windows, Linux and macOS:
   figure appears.
 - **`tests/test_tools.py`** — a program that is found but cannot start is
   reported as broken, by `doctor` and by the vendoring script.
-- **`tests/test_site.py`** — the project page says it is in review, offers no
+- **`tests/test_site.py`** — the project page says it is a development version with no
+  release, offers no
   download, takes its statements from `constraints.py`, shows commands that
   parse, and states no performance figure. The page is not deployed if these
   fail. Its rules are in [`site/README.md`](site/README.md).
