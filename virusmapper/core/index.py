@@ -379,14 +379,18 @@ def _build_masked(makeblastdb, sequences, stem, title):
                 % sequences
             )
 
-        mask_data = os.path.join(work, "mask.asnb")
+        # The text form, not the binary one. On Windows convert2blastmask
+        # writes its output as text, which puts a carriage return before every
+        # line feed: harmless in text, and it breaks the binary form, so that
+        # makeblastdb stopped with "error while reading masks".
+        mask_data = os.path.join(work, "mask.asn")
         # No comma in it: makeblastdb reads -mask_desc, like -mask_data and
         # -mask_id, as a list separated by commas.
         described = "the lower case of the sequences.fasta of the catalogue"
         _run([
             convert.path, "-in", named, "-parse_seqids",
             "-masking_algorithm", "other", "-masking_options", described,
-            "-outfmt", "maskinfo_asn1_bin", "-out", mask_data,
+            "-outfmt", "maskinfo_asn1_text", "-out", mask_data,
         ], "convert2blastmask", sequences)
         completed = _run([
             makeblastdb.path, "-in", named, "-dbtype", "nucl",
