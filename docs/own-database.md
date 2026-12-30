@@ -259,17 +259,51 @@ database (section 7).
 
 ### Masking
 
-`--mask` soft-masks low-complexity and repeated regions, with the parameters
-PVDP uses: DUST at window 64, level 20, linker 1, then WindowMasker at
-defaults (Gutiérrez et al. 2021, section 2.2). The search honours soft masking,
-so masked regions can be part of an extension but cannot seed a hit.
+`--mask` marks the low-complexity and the repeated regions of the catalogue,
+with the parameters PVDP uses: DUST at window 64, level 20, linker 1, and
+WindowMasker at defaults (Gutiérrez et al. 2021, section 2.2). The regions of
+both programs are joined and written as lower case in `sequences.fasta`, and
+`catalogue.json` records how many bases, records and regions were marked.
+
+The mask takes effect in the search index. When the index is built, the lower
+case is turned into mask data and stored inside the index, and the default
+search (dc-megablast) asks for it. A read then cannot start a match inside a
+masked region. A match that starts outside one can still run into it.
 
 It is **off by default**, because it changes what the search can find and that
 should be your decision, recorded in the catalogue, rather than a default you
 did not know about. Turn it on for a large database where low-complexity
 background is producing junk hits; leave it off for a small curated set.
 
-It needs `dustmasker` and `windowmasker`, which come inside the download.
+It needs `dustmasker`, `windowmasker` and `convert2blastmask`, which come
+inside the download. If one of them is missing, the command stops and says
+which one. An index for a masked catalogue is never built without its mask.
+
+Four things to know:
+
+- **A catalogue masked with an earlier version has to be indexed again.** Its
+  index holds no mask, so a run on it searches the masked regions too, and
+  says so in one line. This adds the mask:
+
+  ```bash
+  virusmapper db index my-viruses
+  ```
+
+  Earlier versions wrote only WindowMasker's regions into the catalogue and
+  lost DustMasker's. To have both, build the catalogue again with `--mask`.
+- **`--aligner magicblast` does not use the mask.** Only the default search
+  does. A Magic-BLAST run on a masked catalogue says so.
+- **Lower case is a mask only in a catalogue that says it is masked**: one
+  built with `--mask`, or imported from a BLAST database that holds a mask. A
+  catalogue built from GenBank files is lower case from end to end and is
+  searched in full.
+- **A read that is low-complexity from end to end finds nothing with or without
+  the mask**, because the search also filters the reads themselves. What the
+  mask adds is on the side of the references: above all the regions that are
+  ordinary sequence and repeated across your set, which WindowMasker finds.
+
+To see whether an index holds the mask, open `sequences.nmask.json` beside it.
+It says whether a mask was stored and over how many bases.
 
 ### Checking what you built
 
@@ -374,6 +408,11 @@ virusmapper db import /data/blast/viral --out my-viruses --metadata topology-fix
 A BLAST database knows identifiers, titles and sequences, and nothing about
 taxonomy or topology, so the import records every genome as linear unless a
 `--metadata` table says otherwise, and says in the manifest that it did.
+
+If the database holds a mask (it was built with `makeblastdb -mask_data`), the
+import keeps it: the masked regions are written as lower case, the catalogue
+is recorded as masked, and its index carries the mask as described under
+[Masking](#masking).
 
 A thesis-format `.tsv` is also still read directly by `--db`, so an existing
 installation keeps working; it is loaded as class `legacy_table`, linear, with

@@ -45,6 +45,7 @@ install location, outputs in a user-chosen directory or the OS data directory, c
 | `virusmapper` CLI | yes | the native interface |
 | Optional desktop window | yes | a local page, no extra dependency; `virusmapper-window` opens it with a double-click |
 | BLAST+ (`blastn`, `makeblastdb`) and Magic-BLAST | yes | NCBI states BLAST is public domain, so it redistributes freely |
+| BLAST+ helpers (`dustmasker`, `windowmasker`, `convert2blastmask`, `blastdbcmd`) | yes | for a masked catalogue and for importing a BLAST database; taken from the same NCBI archive by `packaging/fetch_blast.py`, which stops if one is not in it |
 | minimap2 (optional backend) | yes | MIT |
 | Bowtie2 | **no** | GPL-3; copyleft on a bundled installer is avoidable, and nothing requires it |
 | Test FASTQ + a small demo catalogue | **yes** | required: the walkthrough runs on them |

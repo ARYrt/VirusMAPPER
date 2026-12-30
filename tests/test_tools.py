@@ -40,6 +40,7 @@ def windows_archive(path, with_dlls=True):
         "ncbi-blast-2.17.0+/bin/makeblastdb.exe": b"MZ makeblastdb",
         "ncbi-blast-2.17.0+/bin/dustmasker.exe": b"MZ dustmasker",
         "ncbi-blast-2.17.0+/bin/windowmasker.exe": b"MZ windowmasker",
+        "ncbi-blast-2.17.0+/bin/convert2blastmask.exe": b"MZ convert2blastmask",
         "ncbi-blast-2.17.0+/bin/blastdbcmd.exe": b"MZ blastdbcmd",
         "ncbi-blast-2.17.0+/bin/blastp.exe": b"MZ blastp, not wanted",
         "ncbi-blast-2.17.0+/doc/README.txt": b"not wanted",
@@ -92,6 +93,7 @@ class FetchBlastTests(unittest.TestCase):
             bundle.writestr("x/bin/makeblastdb.exe", b"MZ")
             bundle.writestr("x/bin/dustmasker.exe", b"MZ")
             bundle.writestr("x/bin/windowmasker.exe", b"MZ")
+            bundle.writestr("x/bin/convert2blastmask.exe", b"MZ")
             bundle.writestr("x/bin/blastdbcmd.exe", b"MZ")
             bundle.writestr("/abs/bin/evil.dll", b"MZ")
         out = os.path.join(self.work, "out")
