@@ -184,16 +184,17 @@ class TableTests(unittest.TestCase):
     def test_a_row_holds_only_what_its_file_holds(self):
         row = benchmark.table_rows([a_record()])[0]
         self.assertEqual(len(row), len(benchmark.TABLE_HEAD))
-        self.assertIn("Lab desktop 2", row[0])
-        self.assertIn("Linux Mint 22", row[0])
-        self.assertIn("own computer", row[0])
+        self.assertEqual(row[0], "Lab desktop 2<br>Some CPU<br>Linux Mint 22; own computer")
+        hosted = a_record(label="GitHub-hosted runner, ubuntu-latest")
+        hosted["where"] = "GitHub-hosted runner (ubuntu26)"
+        self.assertEqual(benchmark.table_rows([hosted])[0][0],
+                         "GitHub-hosted runner, ubuntu-latest<br>Some CPU<br>Linux Mint 22")
         self.assertEqual(row[1], "8")
         self.assertEqual(row[2], "15.6 GB")
         self.assertEqual(row[3], "3.9 million (1 GB)")
         self.assertEqual(row[4:7], ("1 min 40 s", "40.0 s", "50.0 s"))
         self.assertEqual(row[7], "1.5 GB")
-        self.assertIn("2026-12-30", row[8])
-        self.assertIn("2.16.0", row[8])
+        self.assertEqual(row[8], "2026-12-30<br>VirusMAPPER 2.0.0.dev0<br>BLAST+ 2.16.0+")
 
     def test_no_measurement_gives_a_line_saying_so_and_no_numbers(self):
         lines = benchmark.table_markdown([])

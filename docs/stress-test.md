@@ -30,7 +30,7 @@ What does help, in the order it matters:
 | --- | --- | --- |
 | **More processors for the search** | The search and the host step are most of the time. Without `--threads` they run on one processor. | `--threads 8` (use the number of processors you have) |
 | **A host database** | On a plant sample nearly every read is host. Removing those reads first uses a fast exact-match search, and the slower virus search then sees only what is left. It also keeps host reads from giving weak virus hits. | `--host-db PATH` |
-| **Enough memory** | The first stage keeps every *distinct* read in memory. A sample with many identical reads needs little; a sample of mostly unique reads needs more. See the table below. | close other programs; 16 GB is comfortable for 10 GB of reads |
+| **Enough memory** | The first stage keeps every *distinct* read in memory. Measured on the 1 GB benchmark workload, where nearly every read is distinct, VirusMAPPER needed about 1.5 GB of memory for 1 GB of reads. By that measure the 10 GB set here, which is also mostly distinct reads, needs about 15 GB for that stage alone. A real sample with many identical reads needs less. | start with `--size-gb 2`; read the peak memory on the report's last page before going bigger |
 | **A fast disk** | Reads are read once and results written once. A solid-state disk helps a little; a network share slows everything. | put the reads and `--out` on a local disk |
 
 `--threads` only helps because VirusMAPPER asks BLAST+ to share the *reads*
@@ -57,8 +57,17 @@ One command, about a minute, and about 11 GB of free disk:
 ```
 
 From a source install the command is `virusmapper stress --out DIR` on every
-system. Choose a folder on a disk with room. `--size-gb 2` writes a smaller set
-for a first try.
+system. Choose a folder on a disk with room.
+
+**Start smaller unless the computer has 32 GB of memory.** `--size-gb 2` writes
+a 2 GB set. The 1 GB benchmark workload needed about 1.5 GB of memory in the
+first stage (measured). By that measure a 2 GB set needs about 3 GB and the
+full 10 GB set about 15 GB, because nearly all of its reads are different from
+each other and that stage keeps every different read in memory. Those two
+figures are worked out from the 1 GB measurement; the 10 GB run itself has not
+been made. On a computer with 16 GB it would probably run out of memory or
+become very slow. This is a limit of the current program and it is item 12 of
+`ROADMAP.md`.
 
 What appears in the folder:
 

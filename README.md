@@ -702,7 +702,10 @@ the demo catalogue and the rest random background. It is run three ways: on one
 processor, on all of them, and on all of them with host reads removed first.
 
 <!-- benchmark-table:start -->
-*No measurement has been recorded yet.*
+| Computer | Processors | Memory | Reads | One processor | All processors | All processors, host reads removed | Peak memory | Measured |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| GitHub-hosted runner, ubuntu-latest<br>AMD EPYC 9V45 96-Core Processor<br>Ubuntu 26.04.1 LTS | 4 | 15.6 GB | 3.9 million (1 GB) | 3 min 57 s | 2 min 26 s | 2 min 32 s | 3.1 GB | 2026-12-30<br>VirusMAPPER 2.0.0.dev0<br>BLAST+ 2.17.0+ |
+| GitHub-hosted runner, windows-latest<br>INTEL(R) XEON(R) PLATINUM 8573C<br>Windows 2025Server | 4 | 16 GB | 3.9 million (1 GB) | 5 min 28 s | 3 min 01 s | 3 min 33 s | 1.7 GB | 2026-12-30<br>VirusMAPPER 2.0.0.dev0<br>BLAST+ 2.17.0+ |
 <!-- benchmark-table:end -->
 
 **These are speed and memory measurements and nothing else.** A program wrote
@@ -712,7 +715,9 @@ figure exists for this tool. Rows labelled *GitHub-hosted runner* are the
 shared machines GitHub lends for automated checks, measured by
 `.github/workflows/benchmark.yml`; they are small and their speed varies from
 one hour to the next, so read them as a rough guide. No row uses a graphics
-card.
+card. Linux and Windows are measured. macOS has no row yet: on 30 December 2026
+the macOS machine GitHub lends was still waiting in its queue, and a row that
+was not measured is not written.
 
 To add your own computer, which is what this table is for:
 
