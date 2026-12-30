@@ -244,3 +244,16 @@ body:has(.scrim) #toast { top: 8px; bottom: auto; }
 .storage-key { width: 11px; height: 11px; border-radius: 3px; flex: none; }
 .s-results { background: var(--accent); } .s-databases { background: var(--accent-2); } .s-blast { background: var(--unal); } .s-program { background: #a08bf0; } .s-other { background: var(--ink-3); }
 .thresholds input { width: 78px; }
+
+/* Green guides the eye: section marks, table heads, labels, step numbers and
+   finished steps. It is structure and never a finding, so it stays off names,
+   calls, identities, flags, scores and depth, where it would read as healthy. */
+.group > h2::before, .about .card.text h3::before, .sheet header h2::before { content: ""; display: inline-block; width: 4px; height: 1.05em; border-radius: 2px; background: var(--unal); flex: none; }
+.about .card.text h3, .sheet header h2 { display: flex; align-items: center; gap: 10px; }
+.nav-item[aria-current="page"] { box-shadow: inset 4px 0 0 var(--unal); }
+th { border-bottom: 2px solid var(--unal); }
+.stack .row .label, .field > span { color: var(--unal-text); }
+.guide-steps li::marker { color: var(--unal-text); font-weight: 650; }
+.step.done { box-shadow: inset 0 3px 0 var(--unal); } .step.done:first-child { border-radius: 14px 0 0 0; } .step.done:last-child { border-radius: 0 14px 0 0; }
+.step.done b i { background: var(--unal); border-color: var(--unal); }
+details > summary::before { border-color: var(--unal); }

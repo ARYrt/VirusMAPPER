@@ -15,7 +15,7 @@
   /* The Universidad Nacional's institutional green, #94B43B as its libraries'
      image manual publishes it. A touch and never the meaning of a call: green
      beside a result would read as "healthy". */
-  --unal: #94b43b; --unal-soft: #2f3b22;
+  --unal: #94b43b; --unal-text: #b3cf63; --unal-soft: #2f3b22;
 
   /* surfaces, back to front */
   --window: #151a25; --side-a: #1f2738; --side-b: #1a2130; --card: #1e2533; --field: #262e3f;

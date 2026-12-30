@@ -70,6 +70,14 @@ const [address, shots] = process.argv.slice(2);
     await page.keyboard.type("ary");
     assert.strictEqual(await page.locator(".signature-rain").count(), 0, "the rain fell over a result");
     await shot("window-result-" + sample);
+    // Green is for structure. On a finding it would read as healthy.
+    const green = await page.evaluate(() => {
+      const probe = document.createElement("i"); document.body.append(probe);
+      const shades = ["--unal", "--unal-text", "--unal-soft"].map((name) => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color; });
+      probe.remove();
+      return [...document.querySelectorAll(".headline, tbody *, .detail *:not(summary)")].filter((one) => { const look = getComputedStyle(one); return ["color", "backgroundColor", "fill", "stroke", "borderTopColor"].some((key) => shades.includes(look[key])); }).map((one) => one.outerHTML.slice(0, 80));
+    });
+    assert.deepStrictEqual(green, [], "green on a finding");
     return page.locator("#content").innerText();
   };
 
