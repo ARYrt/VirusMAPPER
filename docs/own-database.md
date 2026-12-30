@@ -21,7 +21,24 @@ my-viruses/
 ```
 
 `catalogue.json` and `sequences.fasta` are the catalogue. The `sequences.n*`
-files are derived and can be rebuilt at any time.
+files are derived: a run builds them the first time a catalogue is used, and
+`virusmapper db index --force my-viruses` rebuilds them. Do not copy them
+between computers or commit them — an index written by one build of BLAST+ is
+not always readable by another, and building one takes seconds.
+
+`catalogue.json` is the catalogue's **manifest**. Beside the records it states
+the id and version, a `catalogue_class`, your own description of what the
+catalogue is for, the query the sequences were chosen with, the source files,
+and what was excluded and why. The classes are:
+
+| Class | What it is |
+| --- | --- |
+| `custom` | one you built or imported. This is the one to screen with |
+| `demo` | the five genomes shipped with the download. Not a screening database |
+| `thesis_test` | the group's April 2020 snapshot. See section 7 |
+| `legacy_table` | a thesis-format table read directly, with no manifest |
+
+Every report prints the class above the result.
 
 You point a run at the directory:
 
@@ -29,8 +46,8 @@ You point a run at the directory:
 virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results
 ```
 
-The catalogue's id, version and checksum go into `run_manifest.json` for every
-run, so a result can always be traced back to the exact database that produced
+The catalogue's id, version, class and the checksums of its two files go into
+`run_manifest.json` for every run, so a result can always be traced back to the exact database that produced
 it. That is the reason the catalogue carries metadata at all, and the reason a
 bare FASTA is not enough.
 
@@ -94,13 +111,54 @@ indexed 1284 records at my-viruses/sequences
 
 That is it. The index is built for you, so the catalogue is ready to use.
 
-Several files at once:
+Several files at once, GenBank and FASTA mixed. Each file is recognised by its
+content, not its extension:
 
 ```bash
-virusmapper db build refseq.gb local-isolates.gb --out my-viruses
+virusmapper db build refseq.gb local-isolates.fasta --out my-viruses
 ```
 
 Duplicate accessions across files are reported, not silently collapsed to one.
+
+### FASTA, and the metadata table
+
+A GenBank record states its own taxonomy, topology and host. A FASTA record
+states an identifier and a sequence, and nothing else. For your own isolates,
+or anything you only have as FASTA, say the rest in a tab-separated table:
+
+```
+accession	name	family	genus	topology	host	country
+LAB_PVY_017	Potato virus Y isolate La Union 17	Potyviridae	Potyvirus	linear	Solanum tuberosum	Colombia
+LAB_BGMV_02	Bean golden mosaic virus isolate 02	Geminiviridae	Begomovirus	circular	Phaseolus vulgaris	Colombia
+```
+
+```bash
+virusmapper db build local-isolates.fasta --metadata local-isolates.tsv --out my-viruses
+```
+
+The columns are `accession`, `name`, `family`, `genus`, `topology`, `host`,
+`country` and `segment`; only `accession` is required. The table also overrides
+what a GenBank record states, which is how a wrong topology gets corrected
+without editing the file. A column the tool does not know, or a row for an
+accession that is not among the sequences, stops the build with a message — a
+typo in a column name should not silently leave every genome linear.
+
+Without a table, a FASTA record is taken as linear and its taxonomy is left
+empty, and the catalogue records which records had their topology assumed.
+
+### Say what it is for
+
+```bash
+virusmapper db build refseq.gb local-isolates.fasta --out my-viruses \
+    --name potato-colombia-2026 \
+    --description "Potato viruses, Antioquia, RefSeq plus our isolates" \
+    --query 'txid10239[Organism:exp] AND srcdb_refseq[PROP] AND "Solanaceae"[Host]'
+```
+
+Both are written into the manifest and printed on every report. They cost one
+line now. In two years they are the only record of what the database contained
+and how it was chosen — which is exactly what is missing for the group's 2020
+database (section 7).
 
 ### Options
 
@@ -108,6 +166,9 @@ Duplicate accessions across files are reported, not silently collapsed to one.
 | --- | --- |
 | `--out DIR` | where to write the catalogue. Required |
 | `--name ID` | the id recorded on every run. Defaults to the directory name |
+| `--metadata TSV` | a table stating what the sequence files do not |
+| `--description TEXT` | what this catalogue is for, in your own words |
+| `--query TEXT` | how the sequences were chosen, so the catalogue can be rebuilt |
 | `--include-unverified` | keep records NCBI marked `UNVERIFIED` |
 | `--mask` | soft-mask with DustMasker and WindowMasker |
 | `--ictv-msl MSL` | record which ICTV release you checked the taxonomy against |
@@ -147,9 +208,16 @@ virusmapper run --r1 reads_R1.fastq.gz --db my-viruses \
   --host-db potato-host --out results
 ```
 
-Host reads are subtracted before the virus search. For a plant sample that is
-most of the data, so this makes the run both faster and cleaner: background
+Reads that are plainly host are removed before the virus search. For a plant
+sample that is most of the data, so the search has less to do, and background
 that never reaches the virus database cannot produce a weak hit in it.
+
+A read is removed only when its best alignment to the host covers at least 80%
+of the read at 90% identity or better. That is deliberately conservative — a
+virus read removed by mistake is a missed detection, and plant genomes carry
+endogenous viral elements — so some host reads get through. The report says how
+many reads were removed and against which database, and the run manifest
+records the database's checksum and the thresholds.
 
 PVDP uses the potato genome SolTub_3.0 (assembly GCF_000226075.1) plus
 mitochondrial genomes, masked. To build the equivalent:
@@ -164,7 +232,11 @@ reported from it, so it needs no metadata.
 
 This is a large download, around 800 MB, and it is the one part of the setup
 that genuinely takes a while. It is also optional: without it, runs are slower
-and noisier but not wrong.
+and noisier but not wrong, and the report says that no host subtraction was
+done.
+
+How much time it saves on a real sample has not been measured here; the
+bundled test files contain no host reads.
 
 ## 5. Keeping it current
 
@@ -197,23 +269,62 @@ you say which release you checked against, because an unverified species name
 on a reference record is the kind of claim that ends up in a report as if it
 were established.
 
-## 7. If you are moving from the old database
+## 7. If you already have a database
 
-The old `Databases/database_viral.tsv` — a 13-column tab-separated table with
-the full sequence inline — is still read, so existing installations keep
-working. It is loaded as linear topology with no version and no checksum, and
-the tool says so when it loads one.
+You do not have to start again. `virusmapper db import` adopts what exists and
+gives it a manifest.
 
-Two reasons to rebuild from GenBank rather than keep it:
+**A table in the thesis version's format** — 13 tab-separated columns with the
+sequence inline, like the old `Databases/database_viral.tsv`:
+
+```bash
+virusmapper db import old/database_viral.tsv --out my-viruses --name lab-2023
+```
+
+**A BLAST nucleotide database** — give its stem, the path without the
+`.nin`/`.nsq` endings. It needs `blastdbcmd`, which comes inside the download:
+
+```bash
+virusmapper db import /data/blast/viral --out my-viruses --metadata topology-fixes.tsv
+```
+
+A BLAST database knows identifiers, titles and sequences, and nothing about
+taxonomy or topology, so the import records every genome as linear unless a
+`--metadata` table says otherwise, and says in the manifest that it did.
+
+A thesis-format `.tsv` is also still read directly by `--db`, so an existing
+installation keeps working; it is loaded as class `legacy_table`, linear, with
+no version. Two reasons to import or rebuild rather than leave it:
 
 - **Topology.** The old table had no topology column, so every reference was
   treated as linear. Circular genomes — geminiviruses, nanoviruses — have
   alignments that wrap the origin, and treating them as linear truncates
   coverage at both ends.
-- **Provenance.** The old table had no version, no build date and no checksum,
-  so a result produced with it cannot be tied to a specific database state.
+- **Provenance.** The old table had no version, no build date and no record of
+  how it was chosen, so a result produced with it cannot be tied to a specific
+  database state.
 
-Rebuilding needs the GenBank file the table was made from. If you no longer
-have it, the accessions in the first column are enough to fetch the records
-again from NCBI, and the sequences in the table let you check that what you
-fetched matches what you had.
+### The group's April 2020 database
+
+The reference database the thesis and PVDP used is a snapshot built on
+27 April 2020: 37,019 sequences, 112.5 million bases. It is a **thesis test
+database**. It was built for the thesis work and, by the thesis author's
+account, was exercised then against real laboratory NGS sequencing outputs.
+That is a record of how it was used, not a validation. How it was curated was
+never written down and no build script survives, so it is not an audited
+reference catalogue, and it is now more than six years old.
+
+If you have a copy and want to keep using it, import it with the flag that says
+what it is:
+
+```bash
+virusmapper db import /path/to/the/blast/database/stem --out pvdp-2020 --thesis-test-db
+```
+
+The catalogue is stamped `catalogue_class: thesis_test`, carries the statement
+above, and records whether what you imported matches the documented size, so a
+different file cannot borrow the label. Every report run against it prints the
+class and the warning above the result.
+
+For screening, build your own with a query you have written down. Section 2
+gives a starting point.

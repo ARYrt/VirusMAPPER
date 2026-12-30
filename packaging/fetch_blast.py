@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Download the official BLAST+ binaries for one platform and verify them.
 
-VirusMAPPER needs ``blastn`` and ``makeblastdb``, and the database build needs
-``dustmasker`` and ``windowmasker``. BLAST+ is in the public domain -- NCBI
+VirusMAPPER needs ``blastn`` and ``makeblastdb``, the database build needs
+``dustmasker`` and ``windowmasker``, and importing an existing BLAST database
+needs ``blastdbcmd``. BLAST+ is in the public domain -- NCBI
 states this in the BLAST+ release notes and on its software page -- so the
 binaries can be redistributed inside a bundle. That is what makes a one-file
 download possible at all: without it the first step of every walkthrough would
@@ -14,15 +15,25 @@ NCBI and checked against the md5 NCBI publishes beside them.
     python3 packaging/fetch_blast.py --version 2.17.0 --platform linux \
         --out packaging/vendor/linux
 
+On Windows the executables are not self-contained: NCBI ships DLLs beside them
+in the archive's ``bin`` folder, and ``blastn.exe`` copied without them is found
+on ``PATH`` and cannot start (exit status 0xC0000135). So every ``.dll`` in that
+folder is kept too, and after extraction the fetched ``blastn`` is executed
+with ``PATH`` cut down to the operating system's own folders. A hosted CI
+runner has enough software installed that a missing DLL can be satisfied by
+something unrelated on its ``PATH``; a laboratory PC has nothing of the kind.
+
 This script needs network access to ftp.ncbi.nlm.nih.gov, which the
 development container used to write it does not have. It is exercised in CI on
-the release runners, not here.
+the hosted runners, not there.
 """
 
 import argparse
 import hashlib
 import os
+import platform as host_platform
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -41,9 +52,10 @@ ARCHIVES = {
     "windows": "ncbi-blast-{version}+-x64-win64.tar.gz",
 }
 
-#: Only these are shipped. The full release is over 200 MB and most of it is
-#: protein search, which this tool does not do.
-WANTED = ("blastn", "makeblastdb", "dustmasker", "windowmasker")
+#: Only these executables are shipped, plus on Windows the DLLs beside them.
+#: The full release is over 200 MB and most of it is protein search, which this
+#: tool does not do.
+WANTED = ("blastn", "makeblastdb", "dustmasker", "windowmasker", "blastdbcmd")
 
 
 def download(url, destination):
@@ -77,26 +89,38 @@ def verify(archive, md5_file):
 
 
 def extract(archive, out_dir):
-    """Pull out only the four executables, flat, discarding the archive paths.
+    """Pull out the wanted executables and the DLLs beside them, flat.
 
     Archive members are untrusted input, so each name is checked and each file
     is written by basename into a directory we chose. Nothing is extracted by
     the path the archive asks for.
+
+    Returns ``(executables, libraries)``.
     """
 
     os.makedirs(out_dir, exist_ok=True)
     found = []
+    libraries = []
 
     def take(name, reader):
         base = os.path.basename(name)
-        stem = base[:-4] if base.lower().endswith(".exe") else base
-        if stem not in WANTED:
-            return
+        lowered = base.lower()
+        parent = os.path.basename(os.path.dirname(name.replace("\\", "/")))
+        if lowered.endswith(".dll"):
+            # Only the ones shipped beside the executables. They are what the
+            # Windows loader looks for first, in the executable's own folder.
+            if parent != "bin":
+                return
+            libraries.append(base)
+        else:
+            stem = base[:-4] if lowered.endswith(".exe") else base
+            if stem not in WANTED:
+                return
+            found.append(stem)
         target = os.path.join(out_dir, base)
         with open(target, "wb") as handle:
             shutil.copyfileobj(reader, handle)
         os.chmod(target, 0o755)
-        found.append(stem)
 
     if archive.endswith(".zip"):
         with zipfile.ZipFile(archive) as bundle:
@@ -117,7 +141,62 @@ def extract(archive, out_dir):
     missing = sorted(set(WANTED) - set(found))
     if missing:
         raise SystemExit("error: not in the archive: %s" % ", ".join(missing))
-    return sorted(set(found))
+    return sorted(set(found)), sorted(set(libraries))
+
+
+def runs_here(platform):
+    """Whether binaries for ``platform`` can be executed on this machine."""
+
+    system = host_platform.system()
+    machine = host_platform.machine().lower()
+    arm = machine in ("arm64", "aarch64")
+    return {
+        "windows": system == "Windows" and not arm,
+        "linux": system == "Linux" and not arm,
+        "linux-arm64": system == "Linux" and arm,
+        # Apple silicon runs x64 binaries through Rosetta when it is installed,
+        # which is not something to assume. Only the matching build is tried.
+        "macos": system == "Darwin" and not arm,
+        "macos-arm64": system == "Darwin" and arm,
+    }.get(platform, False)
+
+
+def isolated_path():
+    """A ``PATH`` holding only what the operating system itself provides."""
+
+    if os.name == "nt":
+        root = os.environ.get("SystemRoot", r"C:\Windows")
+        return os.pathsep.join([os.path.join(root, "System32"), root])
+    return os.pathsep.join(["/usr/bin", "/bin"])
+
+
+def verify_starts(out_dir, names=("blastn", "makeblastdb")):
+    """Execute the fetched binaries with nothing else on ``PATH`` to lean on.
+
+    This is the check that would have caught a Windows bundle shipping without
+    its DLLs. It fails the fetch, so it fails the build.
+    """
+
+    environment = dict(os.environ)
+    environment["PATH"] = isolated_path()
+    suffix = ".exe" if os.name == "nt" else ""
+    for name in names:
+        binary = os.path.join(out_dir, name + suffix)
+        try:
+            completed = subprocess.run(
+                [binary, "-version"], capture_output=True, text=True, timeout=60,
+                check=False, env=environment,
+            )
+        except OSError as error:
+            raise SystemExit("error: %s could not be run: %s" % (binary, error)) from error
+        if completed.returncode != 0 or not (completed.stdout or "").strip():
+            raise SystemExit(
+                "error: %s does not start on its own (exit status %d, 0x%08X). "
+                "Something it needs is not in %s.\n%s"
+                % (binary, completed.returncode, completed.returncode & 0xFFFFFFFF,
+                   out_dir, (completed.stderr or "").strip())
+            )
+        sys.stderr.write("starts on its own: %s\n" % completed.stdout.strip().splitlines()[0])
 
 
 def main(argv=None):
@@ -125,6 +204,10 @@ def main(argv=None):
     parser.add_argument("--version", required=True, help="BLAST+ release, e.g. 2.17.0")
     parser.add_argument("--platform", required=True, choices=sorted(ARCHIVES))
     parser.add_argument("--out", required=True, help="directory for the binaries")
+    parser.add_argument(
+        "--skip-start-check", action="store_true",
+        help="do not execute the fetched blastn afterwards (it is executed by "
+             "default whenever the platform fetched is the one this is running on)")
     args = parser.parse_args(argv)
 
     name = ARCHIVES[args.platform].format(version=args.version)
@@ -134,15 +217,31 @@ def main(argv=None):
         archive = download(url, os.path.join(work, name))
         md5_file = download(url + ".md5", os.path.join(work, name + ".md5"))
         checksum = verify(archive, md5_file)
-        found = extract(archive, args.out)
+        found, libraries = extract(archive, args.out)
+
+    if args.platform == "windows" and not libraries:
+        # Not an error by itself -- a future release could link statically --
+        # but worth saying, because the check below is then the only guard.
+        sys.stderr.write("note: the archive carried no .dll beside its executables\n")
 
     with open(os.path.join(args.out, "BLAST_VERSION.txt"), "w", encoding="utf-8") as handle:
         handle.write(
             "BLAST+ %s (%s)\narchive: %s\narchive md5: %s\nbinaries: %s\n"
+            "libraries: %s\n"
             "BLAST+ is in the public domain (NCBI). Redistributed unmodified.\n"
-            % (args.version, args.platform, name, checksum, ", ".join(found))
+            % (args.version, args.platform, name, checksum, ", ".join(found),
+               ", ".join(libraries) or "none")
         )
-    sys.stderr.write("wrote %s to %s\n" % (", ".join(found), args.out))
+    sys.stderr.write("wrote %s to %s\n" % (", ".join(found + libraries), args.out))
+
+    if args.skip_start_check:
+        sys.stderr.write("start check skipped by request\n")
+    elif runs_here(args.platform):
+        verify_starts(args.out)
+    else:
+        sys.stderr.write(
+            "start check not possible: %s binaries do not run on this machine\n"
+            % args.platform)
     return 0
 
 

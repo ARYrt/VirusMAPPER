@@ -13,13 +13,24 @@ import sys
 
 from virusmapper import __version__
 
-EPILOG = """\
-Confidence is the empirical logistic of Gutierrez et al. 2021
-(Physiol. Mol. Plant Pathol. 113:101604) over coverage evenness and dispersion.
-It is a confidence that the hit distribution looks like a true positive, not a
-probability of infection. High-throughput sequencing does not establish
-causality: confirm every detection with an independent targeted assay.
-"""
+
+# Taken from core.constraints, so the help text, every report and the run
+# manifest say the same thing in the same words.
+def _epilog():
+    from virusmapper.core import constraints
+
+    return "\n\n".join(
+        "\n".join(constraints._wrap(paragraph, 79))
+        for paragraph in (
+            constraints.SCOPE,
+            constraints.CONFIDENCE_IS,
+            constraints.CONFIRMATION,
+            constraints.NO_PERFORMANCE_CLAIM,
+        )
+    )
+
+
+EPILOG = _epilog()
 
 
 def build_parser():
@@ -41,7 +52,9 @@ def build_parser():
     run.add_argument("--db", required=True, metavar="PATH",
                      help="reference catalogue directory, catalogue file, or BLAST database stem")
     run.add_argument("--host-db", metavar="PATH",
-                     help="BLAST database of host sequences to subtract first")
+                     help="a BLAST nucleotide database of host sequences; reads that "
+                          "are plainly host are removed before the virus search, "
+                          "and counted on the report")
     run.add_argument("--out", metavar="DIR", help="output directory (default: OS data directory)")
     run.add_argument("--aligner", choices=("dc-megablast", "magicblast"),
                      default="dc-megablast",
@@ -94,12 +107,23 @@ def build_parser():
     db_build = db_sub.add_parser(
         "build", help="build a catalogue from GenBank files you supply",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-        description="Turn one or more GenBank flat files into a reference "
+        description="Turn GenBank and/or FASTA files into a reference "
                     "catalogue. No network access and no API key are needed: "
                     "the files are already on disk. See docs/own-database.md.",
     )
     db_build.add_argument("genbank", nargs="+", metavar="FILE",
-                          help="GenBank flat file(s), .gb or .gbk")
+                          help="GenBank flat files and/or FASTA files, told apart "
+                               "by content")
+    db_build.add_argument("--metadata", metavar="TSV",
+                          help="a tab-separated table stating what the sequence "
+                               "files do not: accession, name, family, genus, "
+                               "topology, host, country, segment")
+    db_build.add_argument("--description", metavar="TEXT",
+                          help="what this catalogue is for, in your own words; "
+                               "recorded in the catalogue and on every run")
+    db_build.add_argument("--query", metavar="TEXT",
+                          help="how the sequences were chosen, e.g. the NCBI query "
+                               "you used; recorded so the catalogue can be rebuilt")
     db_build.add_argument("--out", required=True, metavar="DIR",
                           help="directory to write the catalogue into")
     db_build.add_argument("--name", metavar="ID",
@@ -118,6 +142,28 @@ def build_parser():
                                "by default and recorded in the catalogue")
     db_build.add_argument("--no-index", action="store_true",
                           help="do not run makeblastdb afterwards")
+
+    db_import = db_sub.add_parser(
+        "import", help="turn an existing database into a catalogue with a manifest",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        description="Adopt a database that already exists: a table in the thesis "
+                    "version's 13-column format, or a BLAST nucleotide database "
+                    "(give its stem). The result is a catalogue like any other, "
+                    "with a version, a checksum and a record of where it came from.",
+    )
+    db_import.add_argument("source", metavar="SOURCE",
+                           help="a legacy .tsv table, or the stem of a BLAST database")
+    db_import.add_argument("--out", required=True, metavar="DIR")
+    db_import.add_argument("--name", metavar="ID")
+    db_import.add_argument("--metadata", metavar="TSV",
+                           help="a table overriding what the source states, e.g. to "
+                                "mark circular genomes")
+    db_import.add_argument("--description", metavar="TEXT")
+    db_import.add_argument("--thesis-test-db", action="store_true",
+                           help="stamp the result as the 27 April 2020 thesis test "
+                                "database, with its provenance statement, and record "
+                                "whether its size matches the documented snapshot")
+    db_import.add_argument("--no-index", action="store_true")
 
     db_index = db_sub.add_parser(
         "index", help="build the BLAST index a catalogue needs before its first run")
@@ -239,43 +285,60 @@ def command_doctor(args):
         except Exception as error:
             payload["catalogue"] = {"error": str(error)}
 
-    missing = [name for name in tools.REQUIRED if not found[name].available]
-    # dc-megablast is the default search and needs only blastn.
-    blocking = [name for name in ("blastn",) if not found[name].available]
+    missing = [name for name in tools.REQUIRED if not found[name].found]
+    broken = [name for name, tool in found.items() if tool.found and not tool.available]
+    # Finding a file is not the same as being able to run it, so the two tools
+    # a run needs are actually used once: index a small sequence, search it.
+    self_test_ok, self_test_detail = tools.self_test()
+    blocking = [name for name in tools.REQUIRED if not found[name].available]
+    healthy = not blocking and self_test_ok
+    payload["missing_required"] = missing
+    payload["broken"] = broken
+    payload["self_test"] = {"ok": self_test_ok, "detail": self_test_detail}
+    payload["healthy"] = healthy
 
     if args.json:
-        payload["missing_required"] = missing
         json.dump(payload, sys.stdout, indent=2)
         sys.stdout.write("\n")
     else:
         sys.stdout.write("VirusMAPPER %s\n\n" % __version__)
         for name, tool in found.items():
             if tool.available:
-                mark = "ok  "
+                mark, note = "ok  ", "%s  (%s)" % (tool.version or "version not reported",
+                                                    tool.path)
+            elif tool.found:
+                # On PATH but it does not start. Reporting this as present is
+                # how a Windows install without BLAST's DLLs looked healthy.
+                mark, note = "FAIL", tool.error
             elif name in tools.REQUIRED:
-                mark = "MISS"
+                mark, note = "MISS", "not found on PATH"
             else:
                 # An optional tool that is absent is not a problem, and showing
                 # it as MISS made a working installation look broken.
-                mark = "none"
-            note = tool.version or tool.error or ""
-            if mark == "none":
-                note = "not installed (optional)"
+                mark, note = "none", "not installed (optional)"
             sys.stdout.write("[%s] %-12s %s\n" % (mark, name, note))
+        sys.stdout.write("[%s] %-12s %s\n" % (
+            "ok  " if self_test_ok else "FAIL", "self-test", self_test_detail))
         sys.stdout.write("\ninstall root : %s\n" % payload["install_root"])
         sys.stdout.write("data home    : %s\n" % payload["data_home"])
         sys.stdout.write("output       : %s\n" % payload["output_writable"])
         if payload["catalogue"] is not None:
             sys.stdout.write("catalogue    : %s\n" % json.dumps(payload["catalogue"])[:400])
-        if missing:
-            sys.stdout.write(
-                "\nMissing: %s. Install BLAST+, which provides blastn and\n"
-                "makeblastdb. The portable download already carries them.\n"
-                % ", ".join(missing)
-            )
-        else:
+        if healthy:
             sys.stdout.write("\nEverything a run needs is present.\n")
-    return 1 if blocking else 0
+        else:
+            sys.stdout.write("\nNOT READY. A run will fail until this is fixed:\n")
+            if missing:
+                sys.stdout.write(
+                    "  - missing: %s. Install BLAST+, which provides blastn and\n"
+                    "    makeblastdb. The portable download already carries them.\n"
+                    % ", ".join(missing))
+            for name in broken:
+                if name in tools.REQUIRED:
+                    sys.stdout.write("  - %s\n" % found[name].error)
+            if not blocking and not self_test_ok:
+                sys.stdout.write("  - the search self-test failed: %s\n" % self_test_detail)
+    return 0 if healthy else 1
 
 
 def command_db(args):
@@ -283,10 +346,12 @@ def command_db(args):
 
     if args.db_command is None:
         sys.stderr.write(
-            "virusmapper db: choose a subcommand (build, index, info, verify)\n")
+            "virusmapper db: choose a subcommand (build, import, index, info, verify)\n")
         return 2
     if args.db_command == "build":
         return _build_catalogue(args)
+    if args.db_command == "import":
+        return _import_catalogue(args)
     if args.db_command == "index":
         return _index_catalogue(args.path, force=args.force)
     catalogue = Catalogue.load(args.path)
@@ -322,6 +387,9 @@ def _build_catalogue(args):
         exclude_unverified=not args.include_unverified,
         mask=args.mask,
         ictv_msl=args.ictv_msl,
+        metadata_path=args.metadata,
+        description=args.description,
+        query=args.query,
         progress=lambda message: sys.stderr.write("  %s\n" % message),
     )
     sys.stdout.write(
@@ -329,6 +397,7 @@ def _build_catalogue(args):
         % (metadata["catalogue_id"], metadata["record_count"],
            metadata["total_bases"])
     )
+    _report_build_notes(metadata, args.description, args.query)
     for reason, accessions in sorted(metadata["excluded"].items()):
         if accessions:
             shown = ", ".join(accessions[:5])
@@ -341,51 +410,83 @@ def _build_catalogue(args):
 
 
 
-def _index_catalogue(path, force=False):
-    """Run makeblastdb over a catalogue's sequences, which `run` needs first.
+def _report_build_notes(metadata, description, query):
+    """Tell the builder what was assumed and what was left unrecorded."""
 
-    Doing this from the tool rather than from the walkthrough keeps first use to
-    two commands, and keeps the index stem in step with
-    ``blast_db_name`` instead of leaving the user to guess it.
+    assumed = metadata.get("topology_assumed_linear") or []
+    if assumed:
+        sys.stdout.write(
+            "  topology not stated for %d record(s); assumed linear. A circular "
+            "genome recorded as linear loses coverage at both ends: state it "
+            "with --metadata.\n" % len(assumed)
+        )
+    if not description or not query:
+        missing = [name for name, value in (("--description", description),
+                                            ("--query", query)) if not value]
+        sys.stdout.write(
+            "  not recorded: %s. Say what this catalogue is for and how its "
+            "sequences were chosen, or in a year nobody will know.\n"
+            % " and ".join(missing)
+        )
+
+
+def _import_catalogue(args):
+    from virusmapper.core import build
+
+    metadata = build.import_database(
+        args.source,
+        args.out,
+        catalogue_id=args.name,
+        thesis_test=args.thesis_test_db,
+        metadata_path=args.metadata,
+        description=args.description,
+        progress=lambda message: sys.stderr.write("  %s\n" % message),
+    )
+    sys.stdout.write(
+        "imported %s: %d records, %d bases, class %s\n"
+        % (metadata["catalogue_id"], metadata["record_count"],
+           metadata["total_bases"], metadata["catalogue_class"])
+    )
+    snapshot = metadata.get("thesis_snapshot")
+    if snapshot:
+        if snapshot["matches_documented_snapshot"]:
+            sys.stdout.write(
+                "  size matches the documented 27 April 2020 snapshot "
+                "(37,019 sequences, 112,542,625 bases)\n")
+        else:
+            sys.stdout.write(
+                "  NOTE: size does not match the documented 27 April 2020 snapshot "
+                "(37,019 sequences, 112,542,625 bases); this import has %d and %d. "
+                "Recorded in the catalogue.\n"
+                % (snapshot["imported_sequences"], snapshot["imported_bases"]))
+        sys.stdout.write(
+            "  This is a thesis test database, not an audited reference "
+            "catalogue. Its curation criteria were not recorded.\n")
+    assumed = metadata.get("topology_assumed_linear") or []
+    if assumed:
+        sys.stdout.write(
+            "  topology not stated for %d record(s); assumed linear. State "
+            "circular genomes with --metadata.\n" % len(assumed))
+    if args.no_index:
+        return 0
+    return _index_catalogue(args.out, force=True)
+
+
+def _index_catalogue(path, force=False):
+    """Run makeblastdb over a catalogue's sequences.
+
+    The work is in ``core.index`` so that the optional window can do the same
+    thing. A run builds a missing index by itself; this command is also how a
+    stale or unreadable one is rebuilt.
     """
 
-    from virusmapper.core import tools
-    from virusmapper.core.catalogue import Catalogue
+    from virusmapper.core import index
 
-    if os.path.isdir(path):
-        directory = path
-        catalogue_path = os.path.join(path, "catalogue.json")
+    stem, records, built = index.build(path, force=force)
+    if built:
+        sys.stdout.write("indexed %d records at %s\n" % (records, stem))
     else:
-        directory = os.path.dirname(os.path.abspath(path))
-        catalogue_path = path
-    catalogue = Catalogue.load(catalogue_path)
-
-    sequences = os.path.join(directory, catalogue.metadata.get("sequence_file", "sequences.fasta"))
-    if not os.path.isfile(sequences):
-        raise FileNotFoundError("catalogue has no sequence file at " + sequences)
-    stem = os.path.join(directory, catalogue.metadata.get("blast_db_name", "sequences"))
-
-    fresh = os.path.isfile(stem + ".nin") or os.path.isfile(stem + ".nal")
-    if fresh and not force:
-        if os.path.getmtime(stem + ".nin") >= os.path.getmtime(sequences):
-            sys.stdout.write("index already current: %s\n" % stem)
-            return 0
-
-    tools.require("makeblastdb")
-    makeblastdb = tools.find("makeblastdb")
-    command = [
-        makeblastdb.path, "-in", sequences, "-dbtype", "nucl",
-        "-out", stem, "-parse_seqids",
-        "-title", str(catalogue.metadata.get("catalogue_id", "virusmapper")),
-    ]
-    import subprocess
-    completed = subprocess.run(command, capture_output=True, text=True, check=False)
-    if completed.returncode != 0:
-        raise RuntimeError(
-            "makeblastdb failed (exit %d): %s"
-            % (completed.returncode, (completed.stderr or "").strip())
-        )
-    sys.stdout.write("indexed %d records at %s\n" % (len(catalogue), stem))
+        sys.stdout.write("index already current: %s\n" % stem)
     return 0
 
 
@@ -418,7 +519,7 @@ def command_gui(_args):
         from virusmapper.app import main as gui_main
     except ImportError as error:
         sys.stderr.write(
-            "the desktop window needs tkinter and pillow: %s\n"
+            "the desktop window needs tkinter: %s\n"
             "The command line works without them.\n" % error
         )
         return 1

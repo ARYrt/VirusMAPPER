@@ -197,13 +197,23 @@ class DiscontiguousMegablast:
         os.makedirs(os.path.dirname(os.path.abspath(out_table)), exist_ok=True)
         if progress is not None:
             progress("searching with dc-megablast")
-        completed = subprocess.run(
-            self.argv(query_fasta, out_table), capture_output=True, text=True, check=False
-        )
+        try:
+            completed = subprocess.run(
+                self.argv(query_fasta, out_table), capture_output=True, text=True,
+                check=False,
+            )
+        except OSError as error:
+            raise RuntimeError("blastn could not be run: %s" % error) from error
         if completed.returncode != 0:
+            stderr = (completed.stderr or "").strip()
+            # A raw NTSTATUS or an LMDB message tells a user nothing. Say what
+            # it means and what to do, and keep the original text after it.
+            reason = tools.explain_failure(completed.returncode, stderr)
             raise RuntimeError(
                 "blastn exited with status %d: %s"
-                % (completed.returncode, (completed.stderr or "").strip()[:2000])
+                % (completed.returncode,
+                   ("%s [%s]" % (reason, stderr[:500]) if reason and stderr else
+                    reason or stderr[:2000] or "no message"))
             )
         if not os.path.isfile(out_table):
             # blastn writes nothing at all when there are no hits.

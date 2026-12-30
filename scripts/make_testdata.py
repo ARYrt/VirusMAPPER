@@ -95,6 +95,7 @@ SAMPLES = [
         "reads": 1200,
         "seed": 20261230,
         "expect": "PVY and PVX detected; the other three references absent.",
+        "calls": {"NC_001616.1": "detected", "NC_011620.1": "detected"},
     },
     {
         "name": "demo_divergent",
@@ -103,6 +104,7 @@ SAMPLES = [
         "reads": 1200,
         "seed": 20261231,
         "expect": "a divergent potyvirus below the 90 percent species demarcation.",
+        "calls": {"NC_001616.1": "weak"},
     },
     {
         "name": "demo_negative",
@@ -110,7 +112,8 @@ SAMPLES = [
         "identity": 99,
         "reads": 600,
         "seed": 20261232,
-        "expect": "no virus reported.",
+        "expect": "nothing reported: no reference in the catalogue has a retained alignment.",
+        "calls": {},
     },
 ]
 
@@ -181,6 +184,11 @@ def write_catalogue(genomes):
     document = {
         "catalogue_id": "virusmapper-demo",
         "version": "1",
+        "catalogue_class": "demo",
+        "catalogue_class_description": (
+            "The five-genome demo catalogue shipped for the walkthrough. Not a "
+            "screening database."
+        ),
         "built_by": "scripts/make_testdata.py",
         "ictv_msl": None,
         "sequence_file": "sequences.fasta",
@@ -268,6 +276,9 @@ def main():
             "read_length": 101,
             "seed": sample["seed"],
             "expected_outcome": sample["expect"],
+            # Machine-readable, so the tests and the release check compare a
+            # run against this file instead of each keeping their own copy.
+            "expected_calls": sample["calls"],
         })
 
     manifest = {

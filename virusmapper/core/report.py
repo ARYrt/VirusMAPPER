@@ -1,5 +1,9 @@
 """Output writers: FASTA, TSV, JSON.
 
+Every writer carries the constraints from ``core.constraints``, so a reader
+holding one file alone -- a consensus FASTA in a submission, a TSV in a
+spreadsheet -- still receives them.
+
 All of them open their file in ``w``. The legacy writers used ``a+``, so a
 second run over the same sample produced a file containing both runs' records
 concatenated with no separator.
@@ -11,6 +15,8 @@ breaks any downstream parser on a field containing a tab or a newline.
 
 import json
 import re
+
+from virusmapper.core import constraints
 
 _UNSAFE = re.compile(r"[\s|>]+")
 
@@ -38,15 +44,24 @@ def write_consensus_fasta(path, records, catalogue):
             accession = record["reference"]
             reference = catalogue.get(accession)
             consensus = record.pop("_consensus", "")
-            header = ">%s %s reads=%s rpm=%s breadth=%s identity=%s confidence=%s call=%s" % (
-                sanitize_header_field(accession),
-                sanitize_header_field(reference.name),
-                record["reads"]["total"],
-                record["reads"]["rpm"],
-                record["coverage"]["breadth_fraction"],
-                record["identity"]["mean_percent"],
-                record["confidence_percent"],
-                record["call"],
+            # The constraint travels on the header because a consensus
+            # sequence outlives the report beside it: it ends up in a
+            # submission, a phylogeny or an email with no context at all.
+            header = (
+                ">%s %s reads=%s rpm=%s breadth=%s identity=%s "
+                "confidence_read_distribution=%s call=%s%s %s" % (
+                    sanitize_header_field(accession),
+                    sanitize_header_field(reference.name),
+                    record["reads"]["total"],
+                    record["reads"]["rpm"],
+                    record["coverage"]["breadth_fraction"],
+                    record["identity"]["mean_percent"],
+                    record["confidence_percent"],
+                    record["call"],
+                    " below_species_demarcation=true"
+                    if record["identity"].get("below_species_demarcation") else "",
+                    constraints.fasta_header_notice(),
+                )
             )
             handle.write(header + "\n")
             for index in range(0, len(consensus), 70):
@@ -56,13 +71,20 @@ def write_consensus_fasta(path, records, catalogue):
 
 SUMMARY_COLUMNS = (
     "reference", "name", "genus", "family", "call", "reads", "rpm",
-    "breadth_fraction", "depth_median", "identity_percent", "evenness",
-    "dispersion", "confidence_percent", "tie_positions", "flags",
+    "breadth_fraction", "depth_median", "identity_percent",
+    "below_species_demarcation", "evenness", "dispersion",
+    "confidence_percent", "tie_positions", "confirmation_required", "flags",
 )
 
 
 def write_summary_tsv(path, records):
     with open(path, "w") as handle:
+        # Comment lines before the header, so a spreadsheet or `cut` still
+        # works but the file cannot be read without the constraint.
+        handle.write("# %s\n" % constraints.SCOPE)
+        handle.write("# %s\n" % constraints.CONFIRMATION)
+        handle.write("# confidence_percent is a read-distribution score, "
+                     "not a probability of infection.\n")
         handle.write("\t".join(SUMMARY_COLUMNS) + "\n")
         for record in records:
             handle.write("\t".join([
@@ -76,10 +98,12 @@ def write_summary_tsv(path, records):
                 str(record["coverage"]["breadth_fraction"]),
                 str(record["coverage"]["depth_median"]),
                 str(record["identity"]["mean_percent"]),
+                str(record["identity"].get("below_species_demarcation", "")).lower(),
                 str(record["evenness"]),
                 str(record["dispersion"]),
                 str(record["confidence_percent"]),
                 str(record["consensus"]["tie_positions"]),
+                str(record.get("confirmation_required", True)).lower(),
                 ";".join(record.get("flags", [])),
             ]) + "\n")
     return path
@@ -101,37 +125,127 @@ def write_hits_jsonl(path, hits):
     return path
 
 
+def below_demarcation_note(record):
+    """The sentence that goes under a record whose identity is below the
+    species demarcation, or ``None``. One wording, used by every interface."""
+
+    if not record["identity"].get("below_species_demarcation"):
+        return None
+    return (
+        "below the species demarcation: evidence of a virus in genus %s, "
+        "NOT of %s." % (
+            record["taxonomy"].get("genus") or "(unplaced)",
+            str(record["taxonomy"]["name"])[:40],
+        )
+    )
+
+
+def status_line(payload):
+    """One line for a status bar. Never the call without the caveat beside it.
+
+    The window's first status bar read "0 detected, 1 weak" for a sample below
+    the species demarcation and said nothing else, which hid the one thing the
+    reader most needed. The count of such records is part of the line.
+    """
+
+    records = payload.get("viruses", [])
+    if not records:
+        return "No reference in this catalogue had a retained alignment"
+    counts = {}
+    for record in records:
+        counts[record["call"]] = counts.get(record["call"], 0) + 1
+    parts = ["%d %s" % (counts[call], call.replace("_", " "))
+             for call in ("detected", "weak", "below_threshold") if counts.get(call)]
+    divergent = sum(
+        1 for record in records if record["identity"].get("below_species_demarcation"))
+    if divergent:
+        parts.append("%d below the species demarcation (genus-level evidence only)"
+                     % divergent)
+    warnings = sum(1 for flag in payload.get("flags", []) if flag["severity"] != "info")
+    if warnings:
+        parts.append("%d QC warning%s" % (warnings, "" if warnings == 1 else "s"))
+    return "Reads aligned to %d reference%s: %s" % (
+        len(records), "" if len(records) == 1 else "s", ", ".join(parts))
+
+
+def host_line(run):
+    """What host subtraction did, in one line. Never silent either way."""
+
+    host = run.get("host_subtraction")
+    if not host:
+        return "host subtraction: none (no --host-db given)"
+    total = host.get("reads_removed", 0) + host.get("reads_kept", 0)
+    share = (100.0 * host.get("reads_removed", 0) / total) if total else 0.0
+    return "host subtraction: %d of %d reads (%.1f%%) removed against %s" % (
+        host.get("reads_removed", 0), total, share, host.get("name", "?"))
+
+
 def render_text_report(payload):
-    """The plain-text summary the CLI prints. Deliberately unglamorous."""
+    """The plain-text summary the CLI prints. Deliberately unglamorous.
+
+    The wording is neutral by design: a row says reads aligned to a reference,
+    not that a plant is infected. The call, the mean identity and the flags are
+    on the same line, because reading any one of them alone is how a divergent
+    hit gets mistaken for the species named beside it.
+    """
 
     lines = []
+    for line in constraints.banner().splitlines():
+        lines.append("! " + line)
+    lines.append("")
     run = payload.get("run", {})
     lines.append("VirusMAPPER run %s" % run.get("run_id", "?"))
     lines.append("sample: %s" % run.get("sample", "?"))
-    lines.append("catalogue: %s %s" % (
-        payload.get("catalogue", {}).get("catalogue_id", "?"),
-        payload.get("catalogue", {}).get("version") or "(unversioned)",
+    catalogue = payload.get("catalogue", {})
+    lines.append("catalogue: %s %s (%s references searched)" % (
+        catalogue.get("catalogue_id", "?"),
+        catalogue.get("version") or "(unversioned)",
+        catalogue.get("record_count", "?"),
     ))
+    # What kind of database stood behind this result is part of the result.
+    catalogue_class = catalogue.get("catalogue_class")
+    if catalogue_class:
+        lines.append("catalogue class: %s" % catalogue_class)
+        note = catalogue.get("catalogue_class_description")
+        if note and catalogue_class != "custom":
+            for line in constraints._wrap(note, 75):
+                lines.append("  ! " + line)
     lines.append("reads: %s total, %s non-redundant" % (
         run.get("total_reads", "?"), run.get("collapsed_reads", "?")))
+    lines.append(host_line(run))
     lines.append("")
 
     records = payload.get("viruses", [])
     if not records:
-        lines.append("No reference had a retained alignment.")
+        lines.append("No reference in this catalogue had a retained alignment.")
+        lines.append(
+            "A virus absent from the catalogue above cannot be reported, so this "
+            "is not evidence that the sample is free of viruses."
+        )
     else:
-        lines.append("%-14s %-32s %-16s %8s %10s %8s %6s" % (
-            "ACCESSION", "VIRUS", "CALL", "READS", "RPM", "BREADTH", "CONF"))
+        lines.append(
+            "Reads aligned to the following references. This is sequence "
+            "similarity, not a diagnosis."
+        )
+        lines.append("")
+        lines.append("%-14s %-30s %-16s %8s %10s %8s %7s %6s" % (
+            "ACCESSION", "CLOSEST REFERENCE", "CALL", "READS", "RPM",
+            "BREADTH", "IDENT", "CONF"))
         for record in records:
-            lines.append("%-14s %-32s %-16s %8s %10s %7.1f%% %5.1f" % (
+            identity = record["identity"]["mean_percent"]
+            lines.append("%-14s %-30s %-16s %8s %10s %7.1f%% %6s%% %5.1f" % (
                 record["reference"],
-                str(record["taxonomy"]["name"])[:32],
+                str(record["taxonomy"]["name"])[:30],
                 record["call"],
                 record["reads"]["total"],
                 record["reads"]["rpm"],
                 100 * record["coverage"]["breadth_fraction"],
+                "n/a" if identity is None else ("%.1f" % identity),
                 record["confidence_percent"],
             ))
+            note = below_demarcation_note(record)
+            if note:
+                lines.append("%-14s   -> %s" % ("", note))
     lines.append("")
     flags = payload.get("flags", [])
     if flags:
@@ -139,13 +253,6 @@ def render_text_report(payload):
         for flag in flags:
             lines.append("  [%s] %s x%s - %s" % (
                 flag["severity"], flag["flag"], flag["count"], flag["description"]))
-    lines.append("")
-    lines.append(
-        "Confidence is the empirical logistic of Gutierrez et al. 2021 (PMPP 113:101604) "
-        "over coverage evenness and dispersion. It is NOT a probability of infection."
-    )
-    lines.append(
-        "High-throughput sequencing does not establish causality. Confirm every detection "
-        "with an independent targeted assay (EPPO PM 7/151)."
-    )
+        lines.append("")
+    lines.extend(constraints.notice_lines())
     return "\n".join(lines)

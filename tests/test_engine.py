@@ -21,7 +21,7 @@ from virusmapper.core.catalogue import Catalogue, Reference
 from virusmapper.core.flags import FlagSet
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEMO_DB = os.path.join(REPO, "Databases", "viral_refseqs")
+DEMO_FASTA = os.path.join(REPO, "Databases", "viral_refseqs.fasta")
 DEMO_TABLE = os.path.join(REPO, "Databases", "database_viral.tsv")
 DEMO_R1 = os.path.join(REPO, "testfile_1.fastq")
 DEMO_R2 = os.path.join(REPO, "testfile_2.fastq")
@@ -30,7 +30,34 @@ DEMO_R2 = os.path.join(REPO, "testfile_2.fastq")
 def has_blastn():
     from virusmapper.core import tools
 
-    return tools.find("blastn").available
+    return tools.find("blastn").available and tools.find("makeblastdb").available
+
+
+def build_demo_database(directory):
+    """Index the thesis demonstration set in ``directory`` and return its stem.
+
+    The index is built here, by the BLAST+ on this machine, rather than read
+    from the repository. A committed index was read fine by the BLAST+ that
+    wrote it and failed on macOS with "File is not an LMDB file": Homebrew's
+    BLAST+ links a newer LMDB whose files NCBI's own binaries cannot open, and
+    the reverse. An index is derived data and does not travel.
+    """
+
+    import shutil
+
+    from virusmapper.core import tools
+
+    shutil.copy(DEMO_FASTA, os.path.join(directory, "viral_refseqs.fasta"))
+    shutil.copy(DEMO_TABLE, os.path.join(directory, "database_viral.tsv"))
+    stem = os.path.join(directory, "viral_refseqs")
+    completed = subprocess.run(
+        [tools.find("makeblastdb").path, "-in", stem + ".fasta", "-dbtype", "nucl",
+         "-out", stem, "-parse_seqids"],
+        capture_output=True, text=True, check=False,
+    )
+    if completed.returncode != 0:
+        raise RuntimeError("makeblastdb failed: " + completed.stderr)
+    return stem
 
 
 class ReverseComplementTests(unittest.TestCase):
@@ -432,9 +459,18 @@ class PathTests(unittest.TestCase):
         self.assertFalse(output.startswith(install + os.sep))
 
     def test_unwritable_directory_gives_an_actionable_error(self):
-        with self.assertRaises(OSError) as caught:
-            paths.ensure_writable("/proc/virusmapper-should-not-exist")
-        self.assertIn("--out", str(caught.exception))
+        # A directory cannot be created underneath a regular file on any
+        # operating system. The first version of this test used /proc, which on
+        # Windows is simply C:\proc: the call succeeded, the test failed, and it
+        # left an empty folder behind on the machine it ran on.
+        with tempfile.TemporaryDirectory(prefix="vm-unwritable-") as work:
+            blocker = os.path.join(work, "a-file-not-a-folder")
+            with open(blocker, "w") as handle:
+                handle.write("x")
+            with self.assertRaises(OSError) as caught:
+                paths.ensure_writable(os.path.join(blocker, "results"))
+            self.assertIn("--out", str(caught.exception))
+            self.assertEqual(os.listdir(work), ["a-file-not-a-folder"])
 
 
 class CliTests(unittest.TestCase):
@@ -487,8 +523,9 @@ class IntegrationTests(unittest.TestCase):
         from virusmapper.core import pipeline
 
         cls.directory = tempfile.mkdtemp(prefix="vm-integration-")
+        cls.database = build_demo_database(tempfile.mkdtemp(prefix="vm-demo-db-"))
         cls.result = pipeline.run(
-            r1=DEMO_R1, r2=DEMO_R2, database=DEMO_DB, output_root=cls.directory,
+            r1=DEMO_R1, r2=DEMO_R2, database=cls.database, output_root=cls.directory,
         )
 
     def test_both_demo_viruses_are_reported(self):

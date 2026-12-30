@@ -2,6 +2,22 @@
 
 **Status: a proposal. Nothing in this document has been built.**
 
+> ### Precondition: the teachers' approval
+>
+> **Nothing goes live at `actuallysmart.dev/virusmapper` until Pablo Gutiérrez
+> and Mauricio Marín have both approved it.** No page that accepts reads, no
+> bucket, no instance or job, no DNS record for that path.
+>
+> This is a precondition of everything below, not a step inside it. Approval of
+> the installed tool is not approval of the hosted page: they are asked
+> separately, in [`PROPOSAL.md`](PROPOSAL.md) under "What is being asked", and
+> the decision is recorded as ADR-021 in [`DECISIONS.md`](DECISIONS.md). If the
+> answer is no, this annex closes unbuilt and nothing else in the project
+> changes.
+>
+> The project's public description page on GitHub Pages is a different thing:
+> it describes the proposal, runs nothing and accepts no data.
+
 This annex answers a question raised while Phase 4 was in progress: whether the
 lab could run VirusMAPPER from a web page instead of only on each lab machine,
 and whether the lab computers could reach that service. Those are the same
@@ -17,7 +33,7 @@ more.
 
 **The installed offline tool stays the primary product.** Everything in Phase 4
 — the portable download for three operating systems, the bundled test files,
-the three walkthroughs — exists because a diagnostic tool has to work on a lab
+the three walkthroughs — exists because a tool for a laboratory bench has to work on a lab
 machine with no internet, on the day it is needed. A hosted service does not
 replace that and is not allowed to become the thing that gets maintained while
 the installed version rots.

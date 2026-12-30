@@ -131,6 +131,32 @@ index and the catalogue disagree on the accession set. That closes the `TypeErro
 `sam.py:128-129`, where an accession present in the index but absent from the table yields
 `length = None`.
 
+### 1.2 Catalogue classes
+
+Every catalogue states what kind of thing it is, in `catalogue_class`, and every report prints the
+class above the result. A reader of an empty table needs to know what was searched before deciding
+what the emptiness means.
+
+| `catalogue_class` | Written by | What it is |
+| --- | --- | --- |
+| `custom` | `db build`, `db import` | A catalogue somebody built from sequences they chose. `description` and `selection_query` say what for and how. |
+| `demo` | `scripts/make_testdata.py` | The five genomes shipped for the walkthrough. Reports say it is not a screening database. |
+| `thesis_test` | `db import --thesis-test-db` | The group's 27 April 2020 snapshot: 37,019 sequences, 112,542,625 bases. Built for the thesis; by the thesis author's account exercised during that work against real laboratory NGS outputs; curation provenance undocumented. **Not an audited reference catalogue.** |
+| `legacy_table` | reading a 13-column thesis-format `.tsv` directly | A table with no manifest. Imported with `db import` it becomes `custom`. |
+
+A `thesis_test` catalogue also carries a `thesis_snapshot` block recording the documented size, the
+size actually imported and whether they match, so the label cannot be borrowed by a different
+file. The class is a statement about provenance. It is never a statement about quality, and no
+class implies a performance figure.
+
+The implemented `catalogue.json` carries, beside the records: `catalogue_id`, `version`,
+`catalogue_class`, `catalogue_class_description`, `built_by`, `description`, `selection_query`,
+`sources`, what was `excluded` and why, which records had their topology assumed, `ictv_msl`,
+`sequence_file` and `record_count`. The two checksums are **computed from the files when a
+catalogue is loaded**, not read from it, and are what the run manifest records: a stored checksum
+can be stale, a computed one cannot. The BLAST index is not part of the catalogue: it is derived,
+built on the machine that searches it, and never committed (ADR-022).
+
 ---
 
 ## 2. Alignment hits
@@ -185,6 +211,7 @@ the reference 3' end (`sam.py:178`), ties in the majority vote (`sam.py:283`), a
 | `input_mate_mismatch` | input | error | mates differ in compression or record count |
 | `dedup_strand_collapsed` | dedup | info | reads collapsed by reverse complement |
 | `host_filter_skipped` | host | info | no host database supplied |
+| `host_reads_subtracted` | host | info | reads matching the host database were removed before the virus search; the count is reads, not unique sequences |
 | `ref_low_breadth` | call | warn | breadth below the reporting floor |
 | `ref_low_depth` | call | warn | median depth below the floor |
 | `ref_single_read` | call | **warn** | exactly one collapsed read; **reported, not dropped** |
@@ -375,7 +402,7 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
 
 ```jsonc
 {
-  "manifest_version": "1.0",
+  "manifest_version": "1.1",                 // 1.1 added `constraints` and the catalogue class
   "run_id": "01JGQ…",                       // ULID
   "started_at": "2026-12-30T09:14:02-05:00",
   "finished_at": "2026-12-30T09:41:55-05:00",
@@ -387,8 +414,12 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
     { "name": "blastn", "version": "2.16.0+", "path": "…", "sha256": "sha256:…" }
   ],
   "catalogue": { "catalogue_id": "vm-solanaceae-co", "version": "2026.12.0",
-                 "catalogue_sha256": "sha256:…", "ictv_msl": "MSL41", "verified": true },
-  "host_database": null,                     // user-supplied; id, path and checksum when present
+                 "catalogue_class": "custom",   // custom | demo | thesis_test | legacy_table; see 1.2
+                 "catalogue_sha256": "sha256:…", "sequence_sha256": "sha256:…",
+                 "ictv_msl": "MSL41" },
+  "host_database": null,                     // null, or: path, name, files[{name,bytes,sha256}], parameters
+                                             // {task, min_identity_percent, min_query_coverage_percent, max_evalue},
+                                             // sequences_removed/kept, reads_removed/kept
   "inputs": [ { "role": "R1", "path": "…", "bytes": 0, "sha256": "sha256:…", "reads": 0 } ],
   "parameters": { "resolved": {}, "overridden": [], "defaults_version": "1.0" },
   "stages": [                                // one entry per stage, with what it dropped
@@ -398,15 +429,58 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
   "ncbi": { "requests": 0, "cache_hits": 0, "throttle_waits_s": 0.0, "retries": [], "api_key_used": false },
   "outputs": [ { "path": "…_summary.tsv", "kind": "summary_tsv", "sha256": "sha256:…" } ],
   "flags": [],
-  "error": null
+  "error": null,
+  "constraints": { }                         // what the tool may and may not claim; see 5.1
 }
 ```
 
 Nothing here is cosmetic. Pinning the tool versions, the catalogue version and checksum, the ICTV
 MSL, the resolved parameters and which of them were overridden is what makes a result
-reproducible — and it is exactly the per-step record EPPO PM 7/151 expects a diagnostic report to
-carry. It is also the thing the current tool cannot produce at all: today a result records neither
+reproducible — and it is exactly the per-step record EPPO PM 7/151 expects a report to carry. It is also the thing the current tool cannot produce at all: today a result records neither
 which database it came from nor which thresholds produced it.
+
+### 5.1 The `constraints` block, and where the same statements appear
+
+What the tool may and may not claim is data, not prose. `virusmapper/core/constraints.py` is the
+only place the wording lives (ADR-018), and the block below is written into both
+`run_manifest.json` and `<sample>_results.json`:
+
+```jsonc
+{
+  "tool_class": "screening_triage",
+  "is_diagnostic": false,
+  "reports": "sequence_similarity_to_reference",
+  "scope": "VirusMAPPER is a screening and triage tool, not a diagnostic. …",
+  "detection_meaning": "A reported record means reads were found that align to that reference. …",
+  "confidence_is": "Confidence is a read-distribution score … NOT a probability of infection …",
+  "confirmation_required": true,
+  "confirmation_standard": "EPPO PM 7/151",
+  "confirmation_notice": "High-throughput sequencing does not establish causality. …",
+  "wet_lab_validation": false,
+  "performance_metrics_stated": false,
+  "no_performance_claim": "No sensitivity, specificity, false positive rate, limit of detection or accuracy figure is stated …"
+}
+```
+
+The same statements travel with every other output, so that a file separated from its results
+folder still says what it is:
+
+| Output | Carries |
+| --- | --- |
+| text report | the scope notice above the table; the catalogue's id, version and class; the four paragraphs at the foot |
+| `<sample>_summary.tsv` | three `#` comment lines ahead of the header; columns `below_species_demarcation` and `confirmation_required` |
+| `<sample>_consensus.fasta` | each header: `reads= rpm= breadth= identity= confidence_read_distribution= call= below_species_demarcation=` then `screening-not-diagnostic confirm-by-independent-assay-EPPO-PM-7/151 no-validation-no-performance-metrics` |
+| coverage figures | the title: closest reference, call, identity and read-distribution score together |
+| the window | the same text report, and a status line built by `report.status_line` |
+
+Three rules follow, and `tests/test_constraints.py` holds each of them:
+
+- **The call, the identity, the read-distribution score and the flags are surfaced together.** No
+  interface shows `confidence_percent` alone. A record below the species demarcation says, in
+  words, that the reads are evidence at genus level and not of the species named.
+- **The wording is neutral.** The table is headed `CLOSEST REFERENCE`; a record is "reads aligned
+  to", never "virus found" and never a statement about the plant.
+- **No performance figure appears anywhere**, in an output or in a document.
 
 ---
 
@@ -435,7 +509,9 @@ which database it came from nor which thresholds produced it.
    linker 1 plus WindowMasker at defaults, covering 2,856 species across 137 genera of which 2,893
    accessions are RefSeq — but no build script was in the folder, so the curation criteria are not
    recorded anywhere. `virusmapper db build` therefore records its own criteria explicitly
-   (§1.1) rather than inheriting undocumented ones.
+   (§1.1) rather than inheriting undocumented ones. For the same reason that snapshot is
+   treated as a **thesis test database**, never as an audited reference catalogue: `db import
+   --thesis-test-db` stamps it `catalogue_class: thesis_test` (§1.2, ADR-019).
 2. Which instrument the README's "health risk" sentence meant — the ICA regulated-pest list or
    the seed certification tolerances the paper cites.
 3. The v1 accession list itself. The group's record gives the starting set for eastern Antioquia —

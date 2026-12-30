@@ -1,6 +1,8 @@
 {
   "catalogue_id": "virusmapper-demo",
   "version": "1",
+  "catalogue_class": "demo",
+  "catalogue_class_description": "The five-genome demo catalogue shipped for the walkthrough. Not a screening database.",
   "built_by": "scripts/make_testdata.py",
   "ictv_msl": null,
   "sequence_file": "sequences.fasta",

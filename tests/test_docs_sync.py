@@ -1,0 +1,381 @@
+"""The documentation is checked against the tool, so the two cannot drift.
+
+Co-maintenance is a design requirement of this project: the tool has to stay
+usable by someone other than its author. These tests are how that is enforced
+rather than hoped for. A change to the command line that the walkthroughs do
+not follow fails here, and so does a document that states a performance figure
+nobody measured.
+
+None of these need BLAST+.
+"""
+
+import glob
+import os
+import re
+import shlex
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO)
+
+from tests.test_constraints import claims_in  # noqa: E402
+from virusmapper.cli import build_parser  # noqa: E402
+from virusmapper.core import constraints, report  # noqa: E402
+
+WALKTHROUGHS = {
+    "linux": os.path.join(REPO, "docs", "walkthrough-linux.md"),
+    "macos": os.path.join(REPO, "docs", "walkthrough-macos.md"),
+    "windows": os.path.join(REPO, "docs", "walkthrough-windows.md"),
+}
+ARGUMENTS = os.path.join(REPO, "docs", "arguments.md")
+README = os.path.join(REPO, "README.md")
+DECISIONS = os.path.join(REPO, "DECISIONS.md")
+
+
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+class DocTestCase(unittest.TestCase):
+    """`assertIn` against a whole document prints the whole document on failure.
+
+    These say which document lacks what, and stop there.
+    """
+
+    def assertMentions(self, text, needle, where):
+        if needle not in text:
+            self.fail("%s does not mention %r" % (where, needle))
+
+    def assertOmits(self, text, needle, where):
+        if needle in text:
+            self.fail("%s must not say %r" % (where, needle))
+
+
+def code_blocks(markdown):
+    return re.findall(r"```[a-z]*\n(.*?)```", markdown, flags=re.S)
+
+
+def commands_in(markdown):
+    """Every `virusmapper ...` invocation in a document's code blocks.
+
+    Shell and PowerShell line continuations are joined, and placeholders such
+    as `<version>` are left alone -- they only ever appear in file names, never
+    in the option names this is checking.
+    """
+
+    commands = []
+    for block in code_blocks(markdown):
+        joined = re.sub(r"[\\`]\n\s*", " ", block)
+        for line in joined.splitlines():
+            line = line.strip()
+            match = re.match(r"^(?:\./|\.\\)?virusmapper(?:\.exe)?\s+(.*)$", line)
+            if match:
+                commands.append(match.group(1).split("#")[0].strip())
+    return commands
+
+
+def parser_options(parser):
+    """Option strings per subcommand path, e.g. {"run": {"--r1", ...}}."""
+
+    import argparse
+
+    found = {}
+
+    def walk(current, path):
+        options = set()
+        for action in current._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                for name, child in action.choices.items():
+                    walk(child, path + [name])
+            else:
+                options.update(o for o in action.option_strings if o.startswith("--"))
+        found[" ".join(path)] = options
+
+    walk(parser, [])
+    return found
+
+
+class WalkthroughTests(DocTestCase):
+    def test_all_three_walkthroughs_exist(self):
+        for path in WALKTHROUGHS.values():
+            self.assertTrue(os.path.isfile(path), path)
+
+    def test_every_command_in_every_walkthrough_still_parses(self):
+        """A renamed option breaks here, not on a new user's first morning."""
+
+        parser = build_parser()
+        for system, path in WALKTHROUGHS.items():
+            commands = commands_in(read(path))
+            self.assertGreaterEqual(len(commands), 6, system)
+            for command in commands:
+                if "<" in command and ">" in command and "--" not in command:
+                    continue
+                argv = shlex.split(command.replace("\\", "/"))
+                if any(token in ("--help", "-h") for token in argv):
+                    continue
+                try:
+                    parser.parse_args(argv)
+                except SystemExit as error:
+                    self.fail("%s walkthrough: `virusmapper %s` no longer parses (%s)"
+                              % (system, command, error))
+
+    def test_every_walkthrough_covers_the_same_steps(self):
+        required = (
+            "doctor",
+            "db index",
+            "demo_positive",
+            "demo_negative",
+            "demo_divergent",
+            "arguments.md",
+            ".sha256",
+            "Installing from source",
+            "fetch_blast.py",
+        )
+        for system, path in WALKTHROUGHS.items():
+            text = read(path)
+            for needle in required:
+                self.assertMentions(text, needle, "the %s walkthrough" % system)
+            # `virusmapper gui`, or `.\virusmapper.exe gui` on Windows.
+            self.assertTrue(re.search(r"virusmapper(\.exe)? gui\b", text),
+                            "the %s walkthrough does not show how to open the window" % system)
+
+    def test_every_walkthrough_shows_the_table_the_tool_prints(self):
+        """The sample output in a walkthrough is the real header, not a memory of it."""
+
+        payload = {"run": {}, "catalogue": {}, "flags": [], "viruses": [{
+            "reference": "X", "taxonomy": {"name": "x", "genus": "g"},
+            "call": "detected", "reads": {"total": 1, "rpm": 1.0},
+            "coverage": {"breadth_fraction": 1.0},
+            "identity": {"mean_percent": 99.0}, "confidence_percent": 100.0,
+        }]}
+        rendered = report.render_text_report(payload)
+        header = next(line for line in rendered.splitlines() if "ACCESSION" in line)
+        columns = header.split()
+        for system, path in WALKTHROUGHS.items():
+            documented = next(
+                (line for line in read(path).splitlines() if line.startswith("ACCESSION")),
+                None,
+            )
+            self.assertIsNotNone(documented, "%s walkthrough shows no result table" % system)
+            self.assertEqual(documented.split(), columns, system)
+
+    def test_every_walkthrough_carries_the_constraints(self):
+        for system, path in WALKTHROUGHS.items():
+            flat = " ".join(read(path).split())
+            self.assertIn("EPPO", flat, system)
+            self.assertIn("not a probability", flat.lower(), system)
+            self.assertIn("screening", flat.lower(), system)
+            self.assertIn("NOT of Potato virus Y", flat, system)
+
+
+class ArgumentReferenceTests(unittest.TestCase):
+    def test_every_run_option_is_documented(self):
+        documented = read(ARGUMENTS)
+        for option in sorted(parser_options(build_parser())["run"]):
+            if option == "--help":
+                continue
+            self.assertIn("`%s`" % option, documented,
+                          "docs/arguments.md does not document %s" % option)
+
+    def test_every_documented_option_exists(self):
+        options = parser_options(build_parser())
+        every = set().union(*options.values())
+        for option in re.findall(r"`(--[a-z0-9-]+)", read(ARGUMENTS)):
+            self.assertIn(option, every,
+                          "docs/arguments.md documents %s, which does not exist" % option)
+
+    def test_every_subcommand_is_documented(self):
+        documented = read(ARGUMENTS)
+        readme = read(README)
+        for path in parser_options(build_parser()):
+            if not path:
+                continue
+            self.assertIn(path, documented, "docs/arguments.md lacks `%s`" % path)
+            self.assertIn(path.split()[-1], readme, "README lacks `%s`" % path)
+
+
+class ReadmeTests(DocTestCase):
+    def setUp(self):
+        self.text = read(README)
+        self.flat = " ".join(self.text.split())
+
+    def test_the_scope_banner_is_near_the_top(self):
+        head = " ".join(self.text.split("\n")[:40])
+        self.assertMentions(head.lower(), "screening", "the top of the README")
+        self.assertMentions(head.lower(), "not a diagnostic", "the top of the README")
+        self.assertMentions(head, "EPPO PM 7/151", "the top of the README")
+
+    def test_it_excludes_performance_claims_explicitly(self):
+        for term in ("sensitivity", "false positive rate", "limit of detection"):
+            self.assertMentions(self.flat.lower(), term, "the README")
+
+    def test_the_2020_snapshot_is_a_thesis_test_database(self):
+        self.assertMentions(self.flat, "37,019", "the README")
+        self.assertMentions(self.flat.lower(), "thesis test database", "the README")
+        self.assertOmits(self.flat.lower(), "production database", "the README")
+        self.assertOmits(self.flat.lower(), "production reference", "the README")
+
+    def test_custom_databases_have_their_own_section(self):
+        self.assertTrue(re.search(r"(?m)^## .*[Cc]ustom [Dd]atabases", self.text),
+                        "the README has no Custom Databases section")
+        for needle in ("virusmapper db build", "virusmapper db import", "--metadata"):
+            self.assertMentions(self.text, needle, "the README")
+
+    def test_interpreting_results_defines_confidence(self):
+        self.assertTrue(re.search(r"(?m)^## Interpreting results", self.text),
+                        "the README has no Interpreting results section")
+        for needle in ("read-distribution", "twelve", "demo_divergent"):
+            self.assertMentions(self.flat, needle, "the README")
+
+    def test_maintenance_section_links_what_must_be_kept_current(self):
+        self.assertTrue(re.search(r"(?m)^## Maintenance and contributions", self.text),
+                        "the README has no Maintenance and contributions section")
+        for link in ("docs/walkthrough-windows.md", "docs/walkthrough-linux.md",
+                     "docs/walkthrough-macos.md", "DECISIONS.md", "CONTRIBUTING.md"):
+            self.assertMentions(self.text, link, "the README")
+
+    def test_the_status_names_both_gates(self):
+        """Nothing reaches master, and nothing goes live, without the teachers."""
+
+        self.assertMentions(self.flat, "Nothing reaches `master` without their approval",
+                            "the README status")
+        self.assertMentions(self.flat, "actuallysmart.dev/virusmapper", "the README status")
+        self.assertMentions(self.flat, "until Pablo and Mauricio have approved it",
+                            "the README status")
+
+    def test_every_local_link_resolves(self):
+        for target in re.findall(r"\]\((?!http)([^)#]+)", self.text):
+            self.assertTrue(os.path.exists(os.path.join(REPO, target.lstrip("/"))),
+                            "the README links %s, which does not exist" % target)
+
+
+class ReadmeImageTests(DocTestCase):
+    """The README's pictures show the tool as it is now.
+
+    They are captures of real runs written by ``scripts/make_readme_images.py``.
+    A picture cannot be diffed by eye in review, so the things that matter about
+    each one are read back out of it here.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, os.path.join(REPO, "scripts"))
+        import make_readme_images
+
+        cls.maker = make_readme_images
+        cls.readme = read(README)
+        cls.images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", cls.readme)
+
+    def lines(self, name):
+        return self.maker.text_of(read(os.path.join(REPO, "images", name)))
+
+    def test_the_readme_has_pictures_and_each_one_exists(self):
+        self.assertGreaterEqual(len(self.images), 3)
+        for image in self.images:
+            self.assertTrue(os.path.exists(os.path.join(REPO, image.lstrip("/"))),
+                            "the README shows %s, which does not exist" % image)
+
+    def test_no_thesis_era_picture_is_shown_as_the_current_tool(self):
+        for name in ("VirusMAPPER.gif", "flow_chart2.png"):
+            self.assertFalse(os.path.exists(os.path.join(REPO, "images", name)),
+                             "images/%s shows the thesis version" % name)
+            self.assertNotIn("](images/%s" % name, self.readme)
+            self.assertNotIn("](/images/%s" % name, self.readme)
+
+    def test_every_picture_is_one_the_script_generates(self):
+        for image in self.images:
+            self.assertTrue(image.startswith("images/") and image.endswith(".svg"), image)
+            self.assertIn("<svg", read(os.path.join(REPO, image))[:300], image)
+
+    def test_the_run_capture_shows_the_current_report(self):
+        text = "\n".join(self.lines("terminal-run-positive.svg"))
+        self.assertMentions(text, "virusmapper run", "the run capture")
+        self.assertMentions(text, "CLOSEST REFERENCE", "the run capture")
+        self.assertMentions(text, "screening and triage tool, not a diagnostic", "the run capture")
+        self.assertMentions(text, "EPPO PM 7/151", "the run capture")
+        for accession in ("NC_001616.1", "NC_011620.1"):
+            self.assertMentions(text, accession, "the run capture")
+
+    def test_the_divergent_capture_shows_call_identity_score_and_flags_together(self):
+        lines = self.lines("report-divergent.svg")
+        # A capture wraps where a terminal would, so join without a separator.
+        text = "".join(lines)
+        row = [line for line in lines if line.lstrip().startswith("NC_001616.1")]
+        self.assertEqual(len(row), 1, "one row for the PVY reference")
+        self.assertIn("weak", row[0])
+        self.assertIn("86.2", row[0])
+        self.assertIn("100.0", row[0])
+        self.assertMentions(text, "below the species demarcation", "the divergent capture")
+        self.assertMentions(text, "NOT of Potato virus Y", "the divergent capture")
+        self.assertMentions(text, "ref_below_species_demarcation", "the divergent capture")
+
+    def test_the_negative_capture_does_not_call_the_sample_clean(self):
+        text = "\n".join(self.lines("report-negative.svg"))
+        self.assertMentions(text, "No reference in this catalogue had a retained alignment",
+                            "the negative capture")
+        for word in ("virus-free", "clean sample", "healthy"):
+            self.assertOmits(text.lower(), word, "the negative capture")
+
+    def test_the_doctor_capture_shows_tools_that_were_run(self):
+        text = "\n".join(self.lines("terminal-doctor.svg"))
+        self.assertMentions(text, "virusmapper doctor", "the doctor capture")
+        self.assertMentions(text, "self-test", "the doctor capture")
+        self.assertMentions(text, "Everything a run needs is present", "the doctor capture")
+
+
+class DecisionRecordTests(DocTestCase):
+    def test_decision_records_are_numbered_without_gaps(self):
+        numbers = [int(n) for n in re.findall(r"(?m)^## ADR-(\d+)", read(DECISIONS))]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+
+    def test_the_guardrails_have_a_decision_record(self):
+        flat = " ".join(read(DECISIONS).split())
+        for needle in ("screening and triage", "thesis test database", "co-maintenance"):
+            self.assertMentions(flat.lower(), needle, "DECISIONS.md")
+
+    def test_the_hosted_page_is_gated_on_both_teachers_in_every_document(self):
+        """The gate is written where each reader will meet it, and says the same thing."""
+
+        hosted = read(os.path.join(REPO, "HOSTED_SERVICE.md"))
+        head = " ".join(hosted.split("\n")[:25])
+        self.assertMentions(head, "Precondition", "the top of HOSTED_SERVICE.md")
+        self.assertMentions(head, "actuallysmart.dev/virusmapper", "the top of HOSTED_SERVICE.md")
+        for name in ("Pablo", "Mauricio"):
+            self.assertMentions(head, name, "the top of HOSTED_SERVICE.md")
+        proposal = " ".join(read(os.path.join(REPO, "PROPOSAL.md")).split())
+        self.assertMentions(proposal, "actuallysmart.dev/virusmapper", "PROPOSAL.md")
+        self.assertMentions(proposal, "until both of you have approved it", "PROPOSAL.md")
+        decisions = " ".join(read(DECISIONS).split())
+        self.assertMentions(decisions, "Nothing goes live on the hosted page", "DECISIONS.md")
+
+    def test_contributing_states_the_co_maintenance_rule(self):
+        text = read(os.path.join(REPO, "CONTRIBUTING.md"))
+        for needle in ("co-maintained", "docs/walkthrough-windows.md", "docs/walkthrough-linux.md",
+                       "docs/walkthrough-macos.md", "DECISIONS.md", "python -m pytest",
+                       "virusmapper/core/constraints.py"):
+            self.assertMentions(text, needle, "CONTRIBUTING.md")
+
+
+class NoUnverifiedClaimTests(unittest.TestCase):
+    """No document in the repository may state a performance figure."""
+
+    def test_no_document_states_a_performance_figure(self):
+        documents = glob.glob(os.path.join(REPO, "*.md")) + glob.glob(
+            os.path.join(REPO, "docs", "*.md"))
+        self.assertGreater(len(documents), 10)
+        for path in sorted(documents):
+            for term, excerpt in claims_in(read(path)):
+                # Figures quoted from the PVDP paper about PVDP's own search
+                # are that paper's measurements on simulated reads, and are
+                # labelled as such wherever they appear. Anything else fails.
+                self.fail("%s states a figure beside %r: %r"
+                          % (os.path.relpath(path, REPO), term, excerpt))
+
+    def test_the_constraint_vocabulary_is_not_empty(self):
+        self.assertGreaterEqual(len(constraints.PROHIBITED_METRICS), 6)
+
+
+if __name__ == "__main__":
+    unittest.main()

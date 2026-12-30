@@ -33,7 +33,11 @@ def main():
 
     argv = sys.argv[1:]
     if not argv:
-        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        # The documents sit beside the executable, where the user unpacked them.
+        if getattr(sys, "frozen", False):
+            base = os.path.dirname(os.path.abspath(sys.executable))
+        else:
+            base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         guide = os.path.join(base, "docs")
         sys.stderr.write(
             "VirusMAPPER\n\n"

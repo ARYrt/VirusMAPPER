@@ -24,9 +24,10 @@ dependencies = []
 [project.optional-dependencies]
 # Coverage plots. matplotlib only; seaborn was listed and is imported nowhere.
 report = ["matplotlib>=3.6,<4"]
-# The optional desktop window. tkinter comes with Python; Pillow is for the
-# banner image and matplotlib for the plots shown in the window.
-gui = ["pillow>=9,<12", "matplotlib>=3.6,<4"]
+# The optional desktop window needs only tkinter, which comes with Python.
+# matplotlib adds the coverage figures and is skipped when absent. Pillow was
+# listed here and is no longer imported: Tk reads PNG by itself.
+gui = ["matplotlib>=3.6,<4"]
 dev = ["pytest>=7", "ruff>=0.4"]
 
 [project.scripts]

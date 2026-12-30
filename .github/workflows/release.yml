@@ -71,31 +71,63 @@ jobs:
       - name: Build the bundle
         run: pyinstaller --clean --noconfirm packaging/virusmapper.spec
 
-      - name: Smoke test the bundle
+      # Run from inside the bundle, with PATH cut down to the operating
+      # system's own folders, typing what the walkthrough tells a new user to
+      # type. The first version of this step ran from the repository root with
+      # the runner's whole PATH, and would have passed a bundle whose blastn
+      # could not start on a clean PC and whose test files were not where the
+      # walkthrough says they are.
+      - name: Smoke test the bundle as a new user would run it
         shell: bash
         run: |
           set -euo pipefail
+          PYTHON="$(command -v python)"
+          cd dist/VirusMAPPER
           if [ "${{ runner.os }}" = "Windows" ]; then
-            BIN="dist/VirusMAPPER/virusmapper.exe"
+            BIN="./virusmapper.exe"
+            ISOLATED="/c/Windows/System32:/c/Windows"
           else
-            BIN="dist/VirusMAPPER/virusmapper"
+            BIN="./virusmapper"
+            ISOLATED="/usr/bin:/bin"
           fi
-          "$BIN" --version
-          "$BIN" doctor
-          "$BIN" db index testdata/catalogue
-          "$BIN" run \
-            --r1 testdata/reads/demo_positive_R1.fastq.gz \
-            --r2 testdata/reads/demo_positive_R2.fastq.gz \
-            --db testdata/catalogue --out "${RUNNER_TEMP}/smoke" --json \
-            > "${RUNNER_TEMP}/smoke.json"
-          python - "${RUNNER_TEMP}/smoke.json" <<'EOF'
-          import json, sys
-          payload = json.load(open(sys.argv[1]))
-          calls = {v["reference"]: v["call"] for v in payload["viruses"]}
-          expected = {"NC_001616.1": "detected", "NC_011620.1": "detected"}
-          if calls != expected:
-              raise SystemExit("bundle gave %r, expected %r" % (calls, expected))
-          print("bundle reproduces the expected calls")
+          isolated() { env PATH="$ISOLATED" "$@"; }
+
+          test -d testdata/catalogue
+          test -f docs/arguments.md
+          isolated "$BIN" --version
+          # Exits non-zero unless blastn and makeblastdb start and can index
+          # and search a sequence.
+          isolated "$BIN" doctor
+          isolated "$BIN" doctor --json > "${RUNNER_TEMP}/doctor.json"
+          isolated "$BIN" db index testdata/catalogue
+          for sample in positive negative divergent; do
+            isolated "$BIN" run \
+              --r1 "testdata/reads/demo_${sample}_R1.fastq.gz" \
+              --r2 "testdata/reads/demo_${sample}_R2.fastq.gz" \
+              --db testdata/catalogue --out "${RUNNER_TEMP}/smoke" --json \
+              > "${RUNNER_TEMP}/smoke_${sample}.json"
+          done
+          "$PYTHON" - "${RUNNER_TEMP}" testdata/testdata.json <<'EOF'
+          import json, os, sys
+          work, expected_path = sys.argv[1], sys.argv[2]
+          doctor = json.load(open(os.path.join(work, "doctor.json")))
+          for name in ("blastn", "makeblastdb"):
+              path = doctor["tools"][name]["path"] or ""
+              if "_internal" not in path.replace("\\", "/"):
+                  raise SystemExit("%s came from %r, not from the bundle" % (name, path))
+          if not doctor["healthy"]:
+              raise SystemExit("doctor does not report a healthy bundle")
+          expected = {
+              entry["sample"]: entry["expected_calls"]
+              for entry in json.load(open(expected_path))["samples"]
+          }
+          for sample in ("positive", "negative", "divergent"):
+              payload = json.load(open(os.path.join(work, "smoke_%s.json" % sample)))
+              calls = {v["reference"]: v["call"] for v in payload["viruses"]}
+              wanted = expected["demo_" + sample]
+              if calls != wanted:
+                  raise SystemExit("%s: bundle gave %r, expected %r" % (sample, calls, wanted))
+          print("the bundle reproduces the expected calls for all three samples")
           EOF
 
       - name: Archive

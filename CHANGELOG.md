@@ -5,6 +5,133 @@
 The rework. The thesis version is tagged `v1.0-thesis` and `master` still holds
 it unchanged.
 
+### What the tool may claim
+
+Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
+
+- **VirusMAPPER is a screening and triage tool, not a diagnostic, and now says
+  so itself.** `virusmapper/core/constraints.py` is the single source of the
+  wording: the scope, what a reported record means, what `confidence` is, the
+  confirmation requirement (EPPO PM 7/151), and that no wet-lab validation and
+  no performance figure exists. Every interface takes it from there.
+- **The constraints travel with every output**: a notice at the top of the text
+  report and four paragraphs at its foot, a `constraints` block in
+  `*_results.json` and `run_manifest.json` (manifest version 1.1), three comment
+  lines and two columns (`below_species_demarcation`, `confirmation_required`)
+  in `*_summary.tsv`, a notice on every consensus FASTA header, and the call,
+  identity and score together in every coverage figure's title.
+- **Neutral wording.** The result table is headed `CLOSEST REFERENCE`, a row is
+  "reads aligned to", and a record below the species demarcation says in words
+  that the reads are evidence at genus level and not of the species named.
+- **`confidence` is described everywhere as a read-distribution score**, fitted
+  on twelve datasets, not a probability of infection, and is never shown
+  without the call, the identity and the flags.
+- **No performance figure can be merged by accident.** A detector for a
+  performance term standing beside a figure runs over every output and every
+  document in the repository.
+- **The 27 April 2020 database is labelled a thesis test database** throughout:
+  built for the thesis, by the thesis author's account exercised then against
+  real laboratory NGS outputs, curation provenance undocumented, not an audited
+  reference catalogue.
+- **Nothing goes live at actuallysmart.dev/virusmapper until both teachers
+  approve.** Written as a precondition at the top of `HOSTED_SERVICE.md`, as a
+  decision asked of them in `PROPOSAL.md`, and in the README status.
+- Added `CONTRIBUTING.md`: co-maintenance as a rule, with what a change must
+  update and what is not accepted.
+
+### Databases
+
+- **`virusmapper db build` now reads FASTA as well as GenBank**, told apart by
+  content, and takes `--metadata` (a table stating what the sequence files do
+  not: name, family, genus, topology, host, country, segment), `--description`
+  and `--query`. An unknown column or a row for a sequence that is not there is
+  an error.
+- **Added `virusmapper db import`**, which adopts a thesis-format table or an
+  existing BLAST nucleotide database as a catalogue. `--thesis-test-db` stamps
+  the result as the 2020 snapshot and records whether its size matches the
+  documented one.
+- Catalogues carry a `catalogue_class` (`custom`, `demo`, `thesis_test`,
+  `legacy_table`), printed above every result.
+- **A run builds a missing BLAST index itself**, so first use needs no separate
+  step. `db index` remains, and `db index --force` repairs one.
+- **Fixed: JSON catalogues recorded no checksum in the run manifest.** The
+  documentation promised one. `catalogue_sha256` and `sequence_sha256` are now
+  computed from the files when a catalogue is loaded.
+- **Removed the committed BLAST index** `Databases/viral_refseqs.n*`. It is a
+  derived file and was not readable by every build of BLAST+ (ADR-022). Rebuild
+  it with `makeblastdb -in Databases/viral_refseqs.fasta -dbtype nucl -out
+  Databases/viral_refseqs -parse_seqids`.
+
+### Fixed — found by installing on a real Windows machine
+
+- **`blastn` could not start on Windows.** `packaging/fetch_blast.py` kept only
+  the `.exe` files, and NCBI's Windows build needs the DLLs shipped beside
+  them. The script now keeps them, and finishes by starting the fetched
+  `blastn` with nothing else on `PATH`. The release check runs the bundle the
+  same way; the build machine had those libraries elsewhere on its own `PATH`,
+  which is what hid this.
+- **`doctor` reported a `blastn` that could not start as present.** It now runs
+  every tool, then indexes a short sequence and searches it. A program that is
+  found but does not run is `[FAIL]`, the last line is `NOT READY`, and the
+  exit status is non-zero.
+- **The window searched a 720-base demo with no way to choose another
+  database.** It now shows the catalogue it will search, with its class, and
+  has a button to choose one, which it remembers.
+- **The window hid the species warning.** It printed a count of "viruses" and
+  nothing else. It now shows the same text report as the command line — call,
+  identity, score and flags together — and a status line that says what kind of
+  result it is.
+- The three walkthroughs gained installing from source, the window, and what
+  `doctor` prints now.
+- The window needs only tkinter, which comes with Python. Pillow is no longer
+  used; the `gui` extra now adds matplotlib alone, for the coverage figures.
+
+### Fixed — `--host-db` did nothing
+
+- **`--host-db` was accepted, written into the run manifest, and ignored.** No
+  read was ever subtracted, while the documentation said host reads were
+  removed first. A run with the option looked host-filtered and was not.
+  Reported from the interface work.
+- It now does what it says (`virusmapper/core/hostfilter.py`). A read is removed
+  only when its best megablast alignment to the host database covers at least
+  80% of the read at 90% identity or better, E-value 1e-10 or lower. That is
+  conservative on purpose, since a virus read removed by mistake is a missed
+  detection, so some host reads get through. These thresholds are this tool's
+  own and are not taken from PVDP's host filter.
+- The report prints what was removed and against which database, or that no
+  host subtraction was done. The manifest records the database, the checksum of
+  its sequence files, the thresholds and the counts, as a `host` stage. New flag
+  `host_reads_subtracted`. RPM is still per million reads of the sample.
+- A path that is not a BLAST database stops the run before it starts.
+
+### Fixed — CI had been failing on `dev`
+
+Every push to `dev` since the rework had a red build, and it had not been
+looked at. Three separate causes:
+
+- Windows: a test assumed `/proc` is unwritable, which on Windows created
+  `C:\proc`.
+- macOS: the committed BLAST index could not be opened by Homebrew's BLAST+.
+- Linux: the runner image no longer offers Python 3.9. The matrix is now 3.9
+  and 3.13 on Windows and macOS, 3.10 and 3.13 on Linux.
+
+Building the portable bundle locally found two more faults that would have
+broken the download: the test files and documentation were placed where the
+walkthrough's commands could not find them, and the window could not start
+from a bundle because it imported a library the bundle excluded.
+
+### README
+
+- Rewritten for the above: a scope and disclaimer banner at the top, and
+  sections for interpreting results, the thesis test database, custom
+  databases, and maintenance and contributions.
+- **The thesis-era pictures are gone from this branch.** The animation of the
+  old window and the old pipeline diagram showed a tool that no longer exists;
+  `master` still has both. In their place are captures of real runs of the
+  current command line, regenerated by `scripts/make_readme_images.py`.
+- `testdata/testdata.json` gained `expected_calls` per sample, which the tests
+  and the release check both read.
+
 ### Interface
 
 - **The command line is now the native interface.** `virusmapper run`,

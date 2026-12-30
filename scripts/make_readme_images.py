@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Regenerate the terminal captures shown in the README, from real runs.
+
+    python3 scripts/make_readme_images.py
+
+Each image is the output of the command printed at its top, run by this script
+against the bundled test files, and drawn as an SVG. Nothing is typed in by
+hand and nothing is a mock-up: change what the tool prints and the next run of
+this script changes the pictures.
+
+Three things are done to the captured text, all of them cosmetic:
+
+- the temporary directory the commands ran in is shown as ``.``, because a
+  path under ``/tmp`` means nothing to a reader;
+- lines longer than the picture are wrapped, as a terminal of that width would
+  wrap them;
+- a capture given ``until`` stops at that line. Where that is used the README
+  says so beside the picture.
+
+SVG rather than PNG so that the pictures are text: they diff, they need no
+browser to regenerate, and tests/test_docs_sync.py reads them to check that
+the table they show is the table the tool prints today.
+
+Needs BLAST+ on PATH, like any run.
+"""
+
+import html
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IMAGES = os.path.join(ROOT, "images")
+
+COLUMNS = 116
+FONT_SIZE = 14
+CHAR_WIDTH = 8.4       # advance of one character at FONT_SIZE; forced by textLength
+LINE_HEIGHT = 19
+PADDING = 18
+TITLE_BAR = 34
+
+BACKGROUND = "#0d1117"
+TITLE_BACKGROUND = "#161b22"
+BORDER = "#30363d"
+TEXT = "#e6edf3"
+DIM = "#8b949e"
+PROMPT = "#3fb950"
+WARN = "#d29922"
+HEAD = "#79c0ff"
+
+FONT = ("ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, "
+        "'Liberation Mono', 'DejaVu Sans Mono', monospace")
+
+READS = "testdata/reads/demo_%s_R%d.fastq.gz"
+
+
+def run_command(arguments, cwd):
+    """Run ``virusmapper <arguments>`` and return what a terminal would show."""
+
+    environment = dict(os.environ)
+    environment["PYTHONPATH"] = ROOT + os.pathsep + environment.get("PYTHONPATH", "")
+    # Results go under the working directory, not the user's real data folder.
+    environment["VIRUSMAPPER_HOME"] = os.path.join(cwd, "virusmapper-home")
+    completed = subprocess.run(
+        [sys.executable, "-m", "virusmapper"] + arguments,
+        cwd=cwd, env=environment, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+    )
+    if completed.returncode != 0:
+        raise SystemExit("`virusmapper %s` failed:\n%s" % (" ".join(arguments), completed.stdout))
+    text = completed.stdout.replace(os.path.realpath(cwd), ".").replace(cwd, ".")
+    return text.rstrip("\n").split("\n")
+
+
+def wrap(line):
+    if not line:
+        return [""]
+    return [line[start:start + COLUMNS] for start in range(0, len(line), COLUMNS)]
+
+
+def colour_of(line, is_command):
+    stripped = line.strip()
+    if is_command:
+        return PROMPT
+    if stripped.startswith("!") or stripped.startswith("->") or "[warn]" in line \
+            or "[FAIL]" in line or "NOT READY" in line:
+        return WARN
+    if stripped.startswith("ACCESSION"):
+        return HEAD
+    if stripped.startswith("[info]") or stripped.startswith("[none]"):
+        return DIM
+    return TEXT
+
+
+def render(title, sessions, until=None):
+    """``sessions`` is a list of (command shown, output lines)."""
+
+    rows = []     # (text, colour, bold)
+    for shown, output in sessions:
+        if rows:
+            rows.append(("", TEXT, False))
+        for piece in wrap("$ " + shown):
+            rows.append((piece, PROMPT, True))
+        for line in output:
+            if until is not None and line.startswith(until):
+                break
+            for piece in wrap(line):
+                rows.append((piece, colour_of(line, False),
+                             line.strip().startswith("ACCESSION")))
+
+    width = int(COLUMNS * CHAR_WIDTH + 2 * PADDING)
+    height = TITLE_BAR + 2 * PADDING + LINE_HEIGHT * len(rows)
+    out = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" '
+        'height="%d" role="img" aria-label="%s">' % (
+            width, height, width, height, html.escape(title, quote=True)),
+        "<title>%s</title>" % html.escape(title),
+        '<rect x="0.5" y="0.5" width="%d" height="%d" rx="8" fill="%s" stroke="%s"/>' % (
+            width - 1, height - 1, BACKGROUND, BORDER),
+        '<path d="M0.5 %d V8.5 a8 8 0 0 1 8 -8 H%d a8 8 0 0 1 8 8 V%d Z" fill="%s" '
+        'stroke="%s"/>' % (TITLE_BAR, width - 8.5, TITLE_BAR, TITLE_BACKGROUND, BORDER),
+        '<circle cx="20" cy="17" r="5.5" fill="#ff5f57"/>',
+        '<circle cx="38" cy="17" r="5.5" fill="#febc2e"/>',
+        '<circle cx="56" cy="17" r="5.5" fill="#28c840"/>',
+        '<text x="%d" y="22" text-anchor="middle" font-family="%s" font-size="12" '
+        'fill="%s">%s</text>' % (width // 2, FONT, DIM, html.escape(title)),
+        '<g font-family="%s" font-size="%d">' % (FONT, FONT_SIZE),
+    ]
+    baseline = TITLE_BAR + PADDING + FONT_SIZE
+    for number, (text, colour, bold) in enumerate(rows):
+        if not text:
+            continue
+        # Non-breaking spaces keep the columns; textLength pins the advance so
+        # the table lines up whichever monospace font the reader has.
+        body = html.escape(text).replace(" ", "\u00a0")
+        out.append(
+            '<text x="%d" y="%d" fill="%s"%s textLength="%.1f" lengthAdjust="spacing">%s</text>'
+            % (PADDING, baseline + number * LINE_HEIGHT, colour,
+               ' font-weight="600"' if bold else "", len(text) * CHAR_WIDTH, body))
+    out.append("</g>")
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
+def text_of(svg):
+    """The captured lines back out of a picture. Used by the tests."""
+
+    import re
+
+    lines = []
+    for match in re.finditer(r"<text x=\"%d\"[^>]*>(.*?)</text>" % PADDING, svg):
+        lines.append(html.unescape(match.group(1)).replace("\u00a0", " "))
+    return lines
+
+
+def main():
+    os.makedirs(IMAGES, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="virusmapper-readme-")
+    try:
+        # The commands are shown exactly as typed, so they are run from a
+        # directory where those relative paths are true. The index is built
+        # there, not in the repository.
+        shutil.copytree(
+            os.path.join(ROOT, "testdata"), os.path.join(work, "testdata"),
+            ignore=shutil.ignore_patterns("sequences.n??"))
+
+        doctor = run_command(["doctor"], work)
+        index = run_command(["db", "index", "testdata/catalogue"], work)
+
+        def run_arguments(sample):
+            return ["run", "--r1", READS % (sample, 1), "--r2", READS % (sample, 2),
+                    "--db", "testdata/catalogue", "--out", "results"]
+
+        positive = run_command(run_arguments("positive"), work)
+        divergent = run_command(run_arguments("divergent"), work)
+        negative = run_command(run_arguments("negative"), work)
+
+        pictures = {
+            "terminal-doctor.svg": render(
+                "virusmapper doctor, then indexing the demo catalogue",
+                [("virusmapper doctor", doctor),
+                 ("virusmapper db index testdata/catalogue", index)]),
+            "terminal-run-positive.svg": render(
+                "virusmapper run on the bundled positive sample",
+                [("virusmapper " + " ".join(run_arguments("positive")), positive)]),
+            "report-divergent.svg": render(
+                "The report for the bundled divergent sample: call, identity and flags together",
+                [("virusmapper " + " ".join(run_arguments("divergent")), divergent)],
+                until="A reported record means"),
+            "report-negative.svg": render(
+                "The report for the bundled negative control",
+                [("virusmapper " + " ".join(run_arguments("negative")), negative)],
+                until="QC flags:"),
+        }
+        for name, svg in sorted(pictures.items()):
+            path = os.path.join(IMAGES, name)
+            with open(path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(svg)
+            print("%s  (%d lines)" % (os.path.relpath(path, ROOT), len(text_of(svg))))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -15,9 +15,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # The oldest Python each runner still provides, and a current one. 3.9 is
+      # what macOS ships as /usr/bin/python3, so it is kept where it can be
+      # tested; the Ubuntu 26.04 runner starts at 3.10.
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.9", "3.12"]
+        python: ["3.9", "3.13"]
+        exclude:
+          - os: ubuntu-latest
+            python: "3.9"
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
     steps:
       - uses: actions/checkout@v4
 
@@ -39,6 +48,13 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install blast || echo "BLAST+ unavailable; integration tests will skip"
 
+      # The same script the release uses, so the Windows bundle's BLAST+ is
+      # exercised on every push. It keeps the DLLs NCBI ships beside the
+      # executables and then runs the fetched blastn with PATH cut down to the
+      # operating system's own folders. That second part matters here: a hosted
+      # runner has enough installed that a missing DLL can be satisfied by
+      # something unrelated on its PATH, which is how a fetch that kept only
+      # the .exe files passed on this runner and failed on a laboratory PC.
       - name: Install BLAST+ (Windows)
         if: runner.os == 'Windows'
         shell: bash
@@ -48,10 +64,17 @@ jobs:
           echo "${RUNNER_TEMP}/blast" >> "$GITHUB_PATH"
 
       - name: Lint
-        run: python -m ruff check virusmapper tests
+        run: python -m ruff check virusmapper tests packaging scripts
+
+      # No network: the tests use the data in the repository. On Linux they
+      # run under a virtual display so the optional window is exercised too;
+      # elsewhere the window tests run if a display exists and skip if not.
+      - name: Unit and integration tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -m pytest -q
 
       - name: Unit and integration tests
-        # No network: the integration tests use the demo data in the repository.
+        if: runner.os != 'Linux'
         run: python -m pytest -q
 
       # The same commands the walkthroughs tell a new user to type, run on
@@ -60,12 +83,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # doctor executes blastn and makeblastdb and exits non-zero if either
+          # cannot start, so a broken installation stops the job here.
           python -m virusmapper doctor
           python -m virusmapper db index testdata/catalogue
-          python -m virusmapper run \
-            --r1 testdata/reads/demo_positive_R1.fastq.gz \
-            --r2 testdata/reads/demo_positive_R2.fastq.gz \
-            --db testdata/catalogue --out "${RUNNER_TEMP}/vm"
+          for sample in positive negative divergent; do
+            python -m virusmapper run \
+              --r1 "testdata/reads/demo_${sample}_R1.fastq.gz" \
+              --r2 "testdata/reads/demo_${sample}_R2.fastq.gz" \
+              --db testdata/catalogue --out "${RUNNER_TEMP}/vm"
+          done
 
       # The bundled test files are generated. If the generator and the
       # committed bytes disagree, one of the two is stale.

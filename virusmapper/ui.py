@@ -1,4 +1,14 @@
-"""Tk interface: file selection, status, and the results gallery."""
+"""Tk interface: choose a database and reads, run, read the report.
+
+The window is an optional front end over the same engine as the command line.
+It shows the same text report the command line prints, word for word, because
+a second summary written for the window is a second place for the wording to
+drift -- and the first one did: it reported "1 virus(es)" for a sample below
+the species demarcation and showed neither the identity nor the flag.
+
+Only tkinter is needed. Coverage figures appear when matplotlib is installed
+and are skipped when it is not.
+"""
 
 import os
 import tkinter as tk
@@ -10,13 +20,19 @@ from tkinter import (
     SUNKEN,
     Toplevel,
     filedialog,
+    messagebox,
     ttk,
 )
 
-from PIL import Image, ImageTk
-
-from virusmapper.core import plots
+from virusmapper.core import constraints, plots, report
 from virusmapper.workflow import AnalysisWorkflow
+
+#: The short form of the constraints, shown on the window at all times.
+NOTICE = (
+    "Screening and triage, not a diagnostic. A reported record means reads "
+    "aligned to that reference, not that a plant is infected. Confirm every "
+    "record with an independent targeted assay (EPPO PM 7/151)."
+)
 
 
 class TkProgress:
@@ -36,64 +52,90 @@ class TkProgress:
 
 
 class ResultsGallery:
-    """Page through the coverage and summary images written for one sample."""
+    """Page through the coverage figures written for one run."""
 
     def __init__(self, ui, image_paths):
         self.ui = ui
-        self.image_paths = image_paths
+        self.image_paths = list(image_paths)
+        self.index = 0
 
     def show(self):
         self.top = Toplevel(self.ui.root)
-        self.top.wait_visibility()
-        self.top.geometry("900x540")
-        self.top.title("VirusMAPPER - Results")
+        self.top.title("VirusMAPPER - Coverage")
         self.top["bg"] = "#ccc2bd"
-        self.top.resizable(False, False)
         self.ui.top_level = self.top
 
-        self.images = []
-        for path in self.image_paths:
-            self.images.append(ImageTk.PhotoImage(Image.open(path)))
-        self.stop_next = len(self.images)
-
+        # Tk reads PNG itself, so Pillow is not needed for this.
+        self.images = [tk.PhotoImage(file=path) for path in self.image_paths]
         self.img_lbl = ttk.Label(self.top, image=self.images[0])
-        self.img_lbl.place(x=0, y=0, width=900, height=540)
+        self.img_lbl.pack(padx=6, pady=6)
         self.ui.img_lbl = self.img_lbl
 
-        self.btn_back = ttk.Button(self.top, text="<<", state="disabled")
-        self.btn_back.place(x=360, y=510)
-        self.btn_next = ttk.Button(
-            self.top, text=">>", command=lambda: self._next(2)
-        )
-        self.btn_next.place(x=460, y=510)
+        bar = ttk.Frame(self.top)
+        bar.pack(pady=(0, 8))
+        self.btn_back = ttk.Button(bar, text="<<", command=lambda: self._go(-1))
+        self.btn_back.pack(side="left", padx=4)
+        self.position = ttk.Label(bar, text="")
+        self.position.pack(side="left", padx=8)
+        self.btn_next = ttk.Button(bar, text=">>", command=lambda: self._go(1))
+        self.btn_next.pack(side="left", padx=4)
         self.ui.btn7_r = self.btn_back
         self.ui.btn8_r = self.btn_next
+        self._go(0)
 
-    def _next(self, image_number):
-        self.img_lbl.place_forget()
-        self.img_lbl.config(image=self.images[image_number - 1])
-        self.img_lbl.place(x=0, y=0, width=900, height=560)
-        self.btn_back.config(command=lambda: self._back(image_number - 1))
-        self.btn_next.config(command=lambda: self._next(image_number + 1))
-        if image_number == self.stop_next:
-            self.btn_next.config(state="disabled")
-        if image_number != 1:
-            self.btn_back.config(state="normal")
-        if image_number == 1:
-            self.btn_next.config(state="normal")
+    def _go(self, step):
+        self.index = max(0, min(len(self.images) - 1, self.index + step))
+        self.img_lbl.config(image=self.images[self.index])
+        self.position.config(text="%d of %d" % (self.index + 1, len(self.images)))
+        self.btn_back.config(state=NORMAL if self.index > 0 else DISABLED)
+        self.btn_next.config(
+            state=NORMAL if self.index < len(self.images) - 1 else DISABLED)
 
-    def _back(self, image_number):
-        self.img_lbl.place_forget()
-        self.img_lbl.config(image=self.images[image_number - 1])
-        self.img_lbl.place(x=0, y=0, width=900, height=560)
-        self.btn_back.config(command=lambda: self._back(image_number - 1))
-        self.btn_next.config(command=lambda: self._next(image_number + 1))
-        if image_number == 1:
-            self.btn_back.config(state="disabled")
-        if image_number != self.stop_next:
-            self.btn_next.config(state="normal")
-        if image_number == self.stop_next:
-            self.btn_back.config(state="normal")
+
+class ReportWindow:
+    """The text report, exactly as the command line prints it."""
+
+    def __init__(self, ui, result, image_paths):
+        self.ui = ui
+        self.result = result
+        self.image_paths = image_paths
+        self.text = report.render_text_report(result.payload)
+
+    def show(self):
+        self.top = Toplevel(self.ui.root)
+        self.top.title("VirusMAPPER - Report")
+        self.top.geometry("1000x600")
+
+        bar = ttk.Frame(self.top)
+        bar.pack(side="bottom", fill="x", padx=8, pady=6)
+        ttk.Label(
+            bar, text="Results, the summary table and the run manifest are in: %s"
+            % self.result.directory,
+        ).pack(side="left")
+        ttk.Button(bar, text="Close", command=self.top.destroy).pack(side="right")
+        self.btn_plots = ttk.Button(
+            bar, text="Coverage plots",
+            state=NORMAL if self.image_paths else DISABLED,
+            command=lambda: ResultsGallery(self.ui, self.image_paths).show(),
+        )
+        self.btn_plots.pack(side="right", padx=6)
+
+        frame = ttk.Frame(self.top)
+        frame.pack(side="top", fill="both", expand=True, padx=8, pady=(8, 0))
+        vertical = ttk.Scrollbar(frame, orient="vertical")
+        horizontal = ttk.Scrollbar(frame, orient="horizontal")
+        self.widget = tk.Text(
+            frame, wrap="none", font="TkFixedFont",
+            yscrollcommand=vertical.set, xscrollcommand=horizontal.set,
+        )
+        vertical.config(command=self.widget.yview)
+        horizontal.config(command=self.widget.xview)
+        vertical.pack(side="right", fill="y")
+        horizontal.pack(side="bottom", fill="x")
+        self.widget.pack(side="left", fill="both", expand=True)
+        self.widget.insert("1.0", self.text)
+        # Read-only, but still selectable so a result can be copied out.
+        self.widget.config(state=DISABLED)
 
 
 class VirusMapperUI:
@@ -102,10 +144,11 @@ class VirusMapperUI:
     def __init__(self, root, config, state=None):
         style = ttk.Style()
         style.configure(".", font=("Book Antiqua", 11))
+        style.configure("Notice.TLabel", font=("Book Antiqua", 9))
         self.root = root
         self.config = config
         self.state = state
-        self.root.geometry("700x315")
+        self.root.geometry("700x400")
         self.root.title("VirusMAPPER")
         self.root["bg"] = "#ccc2bd"
         self.root.resizable(False, False)
@@ -122,26 +165,33 @@ class VirusMapperUI:
         self.route_file2 = ""
         self.name_main = ""
         self.path_to_sr = ""
+        self.report_window = None
+        # Two lines high and wrapped: the status line carries the caveats
+        # beside the calls, and a caveat cut off at the edge is a caveat hidden.
         self.statusbar = ttk.Label(
             root,
             text="Welcome",
             relief=SUNKEN,
             borderwidth=1,
             anchor=CENTER,
+            justify="center",
+            style="Notice.TLabel",
+            wraplength=650,
         )
-        self.statusbar.place(x=20, y=270, width=660)
+        self.statusbar.place(x=20, y=350, width=660, height=40)
         self.progress_pump = TkProgress(root, self.statusbar)
         self.workflow = AnalysisWorkflow(self, config)
         self._build_tabs()
         self._build_home()
         self._build_aligner()
         self._build_about()
+        self._show_database()
         self.periodic_call()
 
     def periodic_call(self):
         """Drain the worker's queue. Only this thread touches a widget."""
 
-        self.root.after(self.workflow.POLL_MS, self.periodic_call)
+        self._poll = self.root.after(self.workflow.POLL_MS, self.periodic_call)
         for kind, payload in self.workflow.drain():
             if kind == "progress":
                 self.progress_pump.status(str(payload))
@@ -150,38 +200,35 @@ class VirusMapperUI:
             elif kind == "done":
                 self._on_done(payload)
 
+    def stop(self):
+        """Cancel the timer, so the window can be destroyed cleanly."""
+
+        try:
+            self.root.after_cancel(self._poll)
+        except (AttributeError, tk.TclError):
+            pass
+
     def _on_error(self, message):
         self._reenable()
         self.progress_pump.status("Run failed")
-        tk.messagebox.showerror("VirusMAPPER", message[:1500])
+        messagebox.showerror("VirusMAPPER", message[:1500])
 
     def _on_done(self, result):
+        """Show the report the command line would have printed.
+
+        The status bar carries the calls and the caveats together, and the
+        report window carries everything else: the constraints, the database
+        and its class, each record with its call, identity and score on one
+        row, the note under any record below the species demarcation, and the
+        QC flags. Nothing is summarised a second way here.
+        """
+
         self._reenable()
-        reported = [r for r in result.payload["viruses"] if r["call"] in ("detected", "weak")]
-        if not reported:
-            self.progress_pump.status("No virus cleared the reporting thresholds")
-            tk.messagebox.showwarning(
-                "Process finished",
-                "No reference cleared the reporting thresholds.\n\n"
-                "Results and the run manifest were written to:\n" + result.directory,
-            )
-            return
+        self.progress_pump.status(report.status_line(result.payload))
         images = plots.coverage_plots(result, result.directory)
-        detected = sum(1 for r in reported if r["call"] == "detected")
-        self.progress_pump.status(
-            "%d detected, %d weak" % (detected, len(reported) - detected)
-        )
-        if images:
-            self.enable_results(images)
-        tk.messagebox.showinfo(
-            title="Process finished",
-            message=(
-                "%d virus(es) reported.\n\nResults, the summary table and the run "
-                "manifest were written to:\n%s\n\nHTS detection does not establish "
-                "causality: confirm with an independent targeted assay."
-                % (len(reported), result.directory)
-            ),
-        )
+        self.report_window = ReportWindow(self, result, images)
+        self.btn_4.config(state=NORMAL, command=self.report_window.show)
+        self.report_window.show()
 
     def _reenable(self):
         if getattr(self, "progress", None) is not None:
@@ -190,17 +237,13 @@ class VirusMapperUI:
                 self.progress.place_forget()
             except tk.TclError:
                 pass
-        for widget in (self.btn_1, self.btn_2, self.btn_3,
+        for widget in (self.btn_1, self.btn_2, self.btn_3, self.btn_db,
                        self.radio_btn1, self.radio_btn2):
             try:
                 widget.config(state=NORMAL)
             except tk.TclError:
                 pass
-
-    def enable_results(self, image_paths):
-        gallery = ResultsGallery(self, image_paths)
-        self.results_gallery = gallery
-        self.btn_4.config(state=NORMAL, command=gallery.show)
+        self.select_layout(self.value)
 
     def _build_tabs(self):
         self.tab_control = ttk.Notebook(self.root)
@@ -211,15 +254,24 @@ class VirusMapperUI:
         self.tab_control.add(self.tab_1, text="RNA-seq aligner")
         self.tab_control.add(self.tab_2, text="About us")
         self.tab_control.place(
-            x=20, y=20, width=660, height=210, bordermode=INSIDE
+            x=20, y=20, width=660, height=295, bordermode=INSIDE
         )
 
     def _build_home(self):
         self.information2 = ttk.Label(
             self.tab,
-            text="""\nVirusMAPPER is able to align reads to a database with genomes of reference.\n\n The result obtained includes a fasta file \
-with the generated scaffolds, coverage images for the \n mapped references, non-redundant sequence file and a summary of what was found.\
-    \n\n If you have any trouble please feel free to contact us.""",
+            wraplength=630,
+            justify="left",
+            text=(
+                "VirusMAPPER aligns sequencing reads to a reference catalogue you "
+                "choose, and reports which references the reads align to, how much "
+                "of each is covered, at what identity, and a consensus sequence.\n\n"
+                + constraints.SCOPE + " " + constraints.CONFIRMATION + "\n\n"
+                "The result includes a text report, a summary table, a consensus "
+                "FASTA, coverage figures and a run manifest recording the database "
+                "and every threshold.\n\n"
+                "The command line is the full interface: virusmapper run --help"
+            ),
         )
         self.information2.place(x=10, y=10)
 
@@ -232,7 +284,19 @@ with the generated scaffolds, coverage images for the \n mapped references, non-
             text="""This program support single or paired-end reads from Illumina\
  sequencing technology \nin FASTQ format (or fastq.gz):""",
         )
-        self.information.place(x=10, y=10)
+        self.information.place(x=10, y=8)
+
+        # The database is part of the result, so it is on the window before a
+        # run and not buried in a settings file.
+        self.lbl_db_title = ttk.Label(self.tab_1, text="Database:")
+        self.lbl_db_title.place(x=10, y=58)
+        self.lbl_db = ttk.Label(self.tab_1, text="none chosen")
+        self.lbl_db.place(x=90, y=58, width=445)
+        self.btn_db = ttk.Button(self.tab_1, text="Choose...", command=self.choose_database)
+        self.btn_db.place(x=545, y=54)
+        self.lbl_db_note = ttk.Label(
+            self.tab_1, text="", style="Notice.TLabel", wraplength=540, justify="left")
+        self.lbl_db_note.place(x=90, y=82)
 
         self.radio_btn1 = ttk.Radiobutton(
             self.tab_1,
@@ -241,7 +305,7 @@ with the generated scaffolds, coverage images for the \n mapped references, non-
             value=1,
             command=lambda: self.select_layout(self.read_count.get()),
         )
-        self.radio_btn1.place(x=130, y=60)
+        self.radio_btn1.place(x=130, y=120)
 
         self.btn_1 = ttk.Button(
             self.tab_1,
@@ -249,10 +313,10 @@ with the generated scaffolds, coverage images for the \n mapped references, non-
             state="disabled",
             command=self.open_query,
         )
-        self.btn_1.place(x=310, y=60)
+        self.btn_1.place(x=310, y=120)
 
         self.lbl1 = ttk.Label(self.tab_1, text="No file selected")
-        self.lbl1.place(x=425, y=60)
+        self.lbl1.place(x=425, y=120)
 
         self.radio_btn2 = ttk.Radiobutton(
             self.tab_1,
@@ -261,7 +325,7 @@ with the generated scaffolds, coverage images for the \n mapped references, non-
             value=2,
             command=lambda: self.select_layout(self.read_count.get()),
         )
-        self.radio_btn2.place(x=130, y=90)
+        self.radio_btn2.place(x=130, y=150)
 
         self.btn_2 = ttk.Button(
             self.tab_1,
@@ -269,10 +333,10 @@ with the generated scaffolds, coverage images for the \n mapped references, non-
             state="disabled",
             command=self.open_mate,
         )
-        self.btn_2.place(x=310, y=90)
+        self.btn_2.place(x=310, y=150)
 
         self.lbl2 = ttk.Label(self.tab_1, text="No file selected")
-        self.lbl2.place(x=425, y=90)
+        self.lbl2.place(x=425, y=150)
 
         self.btn_3 = ttk.Button(
             self.tab_1,
@@ -280,10 +344,15 @@ with the generated scaffolds, coverage images for the \n mapped references, non-
             state="disabled",
             command=self.process,
         )
-        self.btn_3.place(x=210, y=140)
+        self.btn_3.place(x=210, y=188)
 
         self.btn_4 = ttk.Button(self.tab_1, text="Results", state="disabled")
-        self.btn_4.place(x=350, y=140)
+        self.btn_4.place(x=350, y=188)
+
+        self.lbl_notice = ttk.Label(
+            self.tab_1, text=NOTICE, style="Notice.TLabel", wraplength=630,
+            justify="left")
+        self.lbl_notice.place(x=10, y=224)
 
     def _build_about(self):
         self.about = ttk.Label(
@@ -301,20 +370,52 @@ el diagnóstico de virus en cultivos y material de siembra de papa (Solanum tube
         )
         self.about.place(x=10, y=10)
 
+    def _show_database(self):
+        """Put the chosen database, its size and its class on the window."""
+
+        choice = self.config.choice
+        if choice is None:
+            self.lbl_db.config(text="none chosen")
+            self.lbl_db_note.config(
+                text="Choose a catalogue folder. To make one: virusmapper db build")
+            return
+        self.lbl_db.config(text=choice.label())
+        self.lbl_db_note.config(text=choice.warning() or choice.path)
+
+    def choose_database(self):
+        folder = filedialog.askdirectory(
+            title="Select a catalogue folder (the one holding catalogue.json)",
+            mustexist=True,
+        )
+        if not folder:
+            return
+        try:
+            self.config.choose(folder)
+        except (OSError, ValueError, KeyError) as error:
+            messagebox.showerror("VirusMAPPER", str(error)[:1500])
+            return
+        self._show_database()
+
     def select_layout(self, value):
         self.value = value
         if value == 1:
             self.btn_1.config(state="normal")
             self.btn_2.config(state="disabled")
-        if value == 2:
+        elif value == 2:
             self.btn_1.config(state="normal")
             self.btn_2.config(state="normal")
+        else:
+            self.btn_1.config(state="disabled")
+            self.btn_2.config(state="disabled")
+        self.btn_3.config(state=NORMAL if self.route_file1 else DISABLED)
 
     def open_query(self):
         filename = filedialog.askopenfilename(
             title="Select a file",
-            filetypes=[("fastq files", "*.fastq *.fastq.gz *.fq")],
+            filetypes=[("fastq files", "*.fastq *.fastq.gz *.fq *.fq.gz")],
         )
+        if not filename:
+            return
         self.route_file1 = filename
         self.name_file1 = _basename(filename)
         self.lbl1.config(text=self.name_file1)
@@ -323,28 +424,34 @@ el diagnóstico de virus en cultivos y material de siembra de papa (Solanum tube
     def open_mate(self):
         filename = filedialog.askopenfilename(
             title="Select a file",
-            filetypes=[("fastq files", "*.fastq *.fastq.gz *.fq")],
+            filetypes=[("fastq files", "*.fastq *.fastq.gz *.fq *.fq.gz")],
         )
+        if not filename:
+            return
         self.route_file2 = filename
         self.name_file2 = _basename(filename)
         self.lbl2.config(text=self.name_file2)
 
     def process(self):
-        if len(self.lbl1.cget("text")) == 0:
-            tk.messagebox.showerror("Error", "No files")
+        if not self.route_file1:
+            messagebox.showerror("Error", "No files")
             return
         if self.route_file2 == "" and self.value == 2:
-            tk.messagebox.showerror("Error", "Select both files")
+            messagebox.showerror("Error", "Select both files")
+            return
+        if self.config.choice is None:
+            messagebox.showerror(
+                "VirusMAPPER",
+                "Choose a reference database first, with the 'Choose...' button "
+                "beside 'Database'.")
             return
 
         self.progress = ttk.Progressbar(self.root, mode="indeterminate")
-        self.progress.place(x=20, y=240, width=660)
+        self.progress.place(x=20, y=322, width=660)
         self.progress.start()
-        self.btn_1.config(state=DISABLED)
-        self.btn_2.config(state=DISABLED)
-        self.btn_3.config(state=DISABLED)
-        self.radio_btn1.config(state=DISABLED)
-        self.radio_btn2.config(state=DISABLED)
+        for widget in (self.btn_1, self.btn_2, self.btn_3, self.btn_db,
+                       self.radio_btn1, self.radio_btn2):
+            widget.config(state=DISABLED)
         mate = self.route_file2 if self.value == 2 else None
         if not self.workflow.start(self.route_file1, mate):
             self._reenable()

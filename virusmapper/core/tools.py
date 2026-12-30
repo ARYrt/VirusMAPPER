@@ -7,6 +7,12 @@ inside a Tk callback. ``virusmapper doctor`` exists because of that.
 ``shutil.which`` searches ``PATH``, and a portable bundle appends its own
 ``blast`` folder to ``PATH`` rather than prepending it, so a BLAST+ the user
 installed themselves still wins and the run manifest records which one ran.
+
+Finding a file is not the same as being able to run it. On Windows a
+``blastn.exe`` copied without the DLLs that ship beside it is found on ``PATH``
+and cannot start, and the first version of this module reported that as
+healthy. Every tool is now executed, and one that does not start is reported
+as broken with the reason, not as present.
 """
 
 import hashlib
@@ -20,7 +26,16 @@ import subprocess
 # installation as broken. The maskers are needed to build a screening
 # database, not to use one.
 REQUIRED = ("blastn", "makeblastdb")
-OPTIONAL = ("magicblast", "dustmasker", "windowmasker", "minimap2")
+# blastdbcmd is only needed for `db import` of an existing BLAST database.
+OPTIONAL = ("magicblast", "dustmasker", "windowmasker", "blastdbcmd", "minimap2")
+
+#: Windows NTSTATUS values a process "exits" with when the loader could not
+#: start it at all. subprocess reports them as large positive integers.
+_WINDOWS_LOADER_FAILURES = {
+    0xC0000135: "a DLL it needs is missing",
+    0xC000007B: "it or one of its DLLs is for a different processor architecture",
+    0xC0000139: "a DLL it needs is the wrong version",
+}
 
 
 class ToolError(RuntimeError):
@@ -35,8 +50,16 @@ class ExternalTool:
         self.error = error
 
     @property
-    def available(self):
+    def found(self):
+        """A file of that name is on ``PATH``. It may still be unable to run."""
+
         return self.path is not None
+
+    @property
+    def available(self):
+        """Found, and it started when it was executed."""
+
+        return self.path is not None and self.error is None
 
     def as_record(self):
         record = {"name": self.name, "version": self.version, "path": self.path}
@@ -58,25 +81,74 @@ def _sha256(path):
     return "sha256:" + digest.hexdigest()
 
 
-def _version_of(path, name):
+def explain_failure(returncode, stderr=""):
+    """Turn an exit status into something a person can act on, or ``None``.
+
+    Two failures are common enough, and opaque enough as raw output, to be
+    worth naming: a Windows executable that cannot load, and a BLAST index
+    written by a different BLAST+ build.
+    """
+
+    status = returncode & 0xFFFFFFFF if returncode is not None else None
+    if status in _WINDOWS_LOADER_FAILURES:
+        return (
+            "Windows could not start it: %s (status 0x%08X). BLAST+ for Windows "
+            "needs the .dll files that ship beside its .exe files, in the same "
+            "folder. Re-run packaging/fetch_blast.py, or copy every .dll from "
+            "the bin folder of NCBI's BLAST+ archive next to the executables."
+            % (_WINDOWS_LOADER_FAILURES[status], status)
+        )
+    text = stderr or ""
+    if "LMDB" in text or "not an LMDB file" in text:
+        return (
+            "the BLAST index beside this database was written by a different "
+            "BLAST+ build, and this one cannot read it. The index is derived "
+            "data: rebuild it with `virusmapper db index --force <catalogue>`."
+        )
+    if "No alias or index file found" in text:
+        return (
+            "this database has no BLAST index yet. Build it with "
+            "`virusmapper db index <catalogue>`."
+        )
+    return None
+
+
+def _probe(path):
+    """Execute the tool. Returns ``(version, error)``; one of them is ``None``.
+
+    ``error`` is set only when the tool demonstrably did not start: the
+    operating system refused to run it, or it exited non-zero without printing
+    anything for either spelling of the version flag.
+    """
+
+    failure = None
     for argv in ([path, "-version"], [path, "--version"]):
         try:
             completed = subprocess.run(
                 argv, capture_output=True, text=True, timeout=30, check=False
             )
-        except (OSError, subprocess.SubprocessError):
+        except subprocess.TimeoutExpired:
+            failure = "it did not answer `%s` within 30 seconds" % argv[1]
+            continue
+        except OSError as error:
+            failure = "the operating system refused to run it (%s)" % error
             continue
         text = (completed.stdout or completed.stderr or "").strip()
         if text:
-            return text.splitlines()[0].strip()
-    return None
+            return text.splitlines()[0].strip(), None
+        if completed.returncode != 0:
+            failure = explain_failure(completed.returncode) or (
+                "it exited with status %d and printed nothing" % completed.returncode
+            )
+    return None, "found at %s but it does not run: %s" % (path, failure or "no output")
 
 
 def find(name):
     path = shutil.which(name)
     if path is None:
         return ExternalTool(name, error="not found on PATH")
-    return ExternalTool(name, path=path, version=_version_of(path, name))
+    version, error = _probe(path)
+    return ExternalTool(name, path=path, version=version, error=error)
 
 
 def inspect(names=None):
@@ -85,11 +157,76 @@ def inspect(names=None):
 
 
 def require(*names):
-    """Raise a message a user can act on, naming every tool that is missing."""
+    """Raise a message a user can act on, naming every tool that cannot be used."""
 
-    missing = [name for name in names if not find(name).available]
+    missing, broken = [], []
+    for name in names:
+        tool = find(name)
+        if not tool.found:
+            missing.append(name)
+        elif not tool.available:
+            broken.append("%s: %s" % (name, tool.error))
+    problems = []
     if missing:
-        raise ToolError(
-            "missing external tool(s): %s. Install BLAST+ and Magic-BLAST, or run "
-            "'virusmapper doctor' to see what was found." % ", ".join(missing)
+        problems.append(
+            "not found on PATH: %s. Install BLAST+, which provides blastn and "
+            "makeblastdb; the portable download already carries them."
+            % ", ".join(missing)
         )
+    problems.extend(broken)
+    if problems:
+        raise ToolError(
+            "external tool problem. " + " ".join(problems)
+            + " Run `virusmapper doctor` to see what was found."
+        )
+
+
+def self_test():
+    """Index a small sequence and search it. Returns ``(ok, detail)``.
+
+    `-version` proves a binary starts. This proves the pair can do the one
+    thing a run needs of them -- build an index and find an alignment in it --
+    on this machine, with these binaries, in about a tenth of a second.
+    """
+
+    import random
+    import tempfile
+
+    blastn, makeblastdb = find("blastn"), find("makeblastdb")
+    if not (blastn.available and makeblastdb.available):
+        return False, "skipped: blastn and makeblastdb are both needed"
+
+    generator = random.Random(20261230)
+    subject = "".join(generator.choice("ACGT") for _ in range(600))
+    query = subject[200:400]
+    with tempfile.TemporaryDirectory(prefix="virusmapper-selftest-") as work:
+        fasta = os.path.join(work, "subject.fasta")
+        probe = os.path.join(work, "query.fasta")
+        with open(fasta, "w", encoding="ascii") as handle:
+            handle.write(">SELFTEST_1\n%s\n" % subject)
+        with open(probe, "w", encoding="ascii") as handle:
+            handle.write(">QUERY_1\n%s\n" % query)
+        stem = os.path.join(work, "selftest")
+        steps = (
+            [makeblastdb.path, "-in", fasta, "-dbtype", "nucl", "-out", stem],
+            [blastn.path, "-task", "dc-megablast", "-db", stem, "-query", probe,
+             "-outfmt", "6 sseqid pident length"],
+        )
+        output = ""
+        for argv in steps:
+            try:
+                completed = subprocess.run(
+                    argv, capture_output=True, text=True, timeout=120, check=False
+                )
+            except (OSError, subprocess.SubprocessError) as error:
+                return False, "%s could not be run: %s" % (os.path.basename(argv[0]), error)
+            if completed.returncode != 0:
+                reason = explain_failure(completed.returncode, completed.stderr) or (
+                    (completed.stderr or "").strip()[:300] or "no message")
+                return False, "%s exited with status %d: %s" % (
+                    os.path.basename(argv[0]), completed.returncode, reason)
+            output = completed.stdout or ""
+    fields = output.split()
+    if len(fields) >= 3 and fields[0].endswith("SELFTEST_1") and fields[2] == "200":
+        return True, "indexed a 600 nt sequence and found a 200 nt alignment in it"
+    return False, "the search ran but did not return the expected alignment: %r" % output[:200]

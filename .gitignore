@@ -21,3 +21,7 @@ tempOut.txt
 # sequences beside it.
 testdata/catalogue/sequences.n*
 packaging/vendor/
+# The thesis demonstration set's index is derived too, and an index written by
+# one BLAST+ build is not always readable by another, so it is built where it
+# is used. scripts/make_pvy_pvx_demo.py and the tests both rebuild it.
+Databases/*.n[a-z][a-z]

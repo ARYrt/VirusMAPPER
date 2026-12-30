@@ -54,15 +54,20 @@ pipeline left out, which is the difference between a result and a number.
 
 ### Where the value is not, or is overstated
 
-**The reference database is from April 2020 and nobody knows how it was
-curated.** 37,019 sequences, 112.5 million bases, built 27 April 2020, and no
-build script survives in the group's own folder, so the criteria — which hosts,
-which taxa, what was done about UNVERIFIED records, duplicates and segments —
-are not written down anywhere. That is the largest single weakness in the
-project and no amount of engineering fixes it. `virusmapper db build` is the
-answer: it records its own criteria explicitly rather than inheriting
-undocumented ones. But until somebody builds a current database and writes down
-what went into it, the tool is only as good as a six-year-old snapshot of
+**The April 2020 reference database is a thesis test database, and nobody knows
+how it was curated.** 37,019 sequences, 112.5 million bases, built 27 April
+2020. It was built for the thesis and, by the thesis author's account, was
+exercised during that work against real laboratory NGS sequencing outputs; that
+is a record of use, not a validation. No build script survives in the group's
+own folder, so the criteria — which hosts, which taxa, what was done about
+UNVERIFIED records, duplicates and segments — are not written down anywhere.
+That is the largest single weakness in the project and no amount of engineering
+fixes it. The tool now says so itself: imported with `virusmapper db import
+--thesis-test-db`, the snapshot is stamped as a thesis test database and every
+report run against it prints that above the result. `virusmapper db build` is
+the answer: it records its own criteria explicitly rather than inheriting
+undocumented ones. But until somebody builds a current catalogue and writes down
+what went into it, a screening run is only as good as a six-year-old snapshot of
 unknown provenance.
 
 **There is no wet-lab validation, and the tool must not imply any.** No sample

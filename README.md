@@ -1,18 +1,35 @@
 # VirusMAPPER
 
-Reference-guided detection of plant viruses in sequencing reads, for a computer
+Reference-guided screening of sequencing reads for plant viruses, for a computer
 on a laboratory bench. It takes Illumina FASTQ, searches it against a reference
-catalogue you control, and reports — per reference — how much of the genome was
-covered, how deeply, with what identity, and a consensus sequence reconstructed
-from the reads that aligned.
+catalogue you control, and reports — per reference — how many reads aligned, how
+much of the genome they cover, how deeply, at what identity, and a consensus
+sequence reconstructed from them.
 
 It runs offline. There is no account, no upload, and no service deciding what is
 in the database.
 
-![Running](/images/VirusMAPPER.gif)
+> ### Scope and disclaimer
+>
+> **VirusMAPPER is a screening and triage tool. It is not a diagnostic.**
+>
+> - It reports that **reads align to a reference**. It does not report that a
+>   plant is infected, and its outputs are worded so they cannot be read that way.
+> - **Every reported record requires confirmation by an independent targeted
+>   assay**, as **EPPO PM 7/151** asks of any high-throughput sequencing result.
+>   `confirmation_required` is true on every record and no option turns it off.
+> - **There has been no wet-lab validation.** No sensitivity, no specificity, no
+>   false positive rate and no limit of detection (LoD) has been measured for
+>   this tool, so none is stated anywhere in it, and a test fails the build if
+>   one appears.
+> - `confidence` is a **read-distribution score**, not a probability of
+>   infection. See [Interpreting results](#interpreting-results).
 
-> *The animation above is the thesis version's desktop window. The command line
-> is now the native interface and the window is an optional extra.*
+![A run on the bundled positive sample, captured from the terminal](images/terminal-run-positive.svg)
+
+*A real run on the bundled `demo_positive` sample. The pictures in this README
+are regenerated from actual runs by `scripts/make_readme_images.py`; none is a
+mock-up.*
 
 ---
 
@@ -24,8 +41,10 @@ in the database.
 | --- | --- |
 | **Under review** | By Pablo Gutiérrez and Mauricio Marín. Nothing reaches `master` without their approval. [`PROPOSAL.md`](PROPOSAL.md) is the document to read. |
 | **Licence** | **None yet.** `LICENSE.txt` exists in the group's own PVDP copies and is MIT, copyright the Universidad Nacional de Colombia sede Medellín and the Universidad CES. No `LICENSE` file is added here until Pablo confirms, so **nothing here is licensed for redistribution yet**. |
-| **Validation** | **No wet-lab validation.** Everything verified so far is simulated or arithmetic. Nothing in this tool states a detection rate, a false positive rate or a limit of detection, because those numbers do not exist. |
-| **Reference database** | The group's production database is from **April 2020** and no build script for it survives, so its curation criteria are not recorded anywhere. Build a current one — see [below](#bring-your-own-database). |
+| **Validation** | **None in the laboratory.** Everything verified so far is simulated or arithmetic. See the disclaimer above. |
+| **Reference database** | The group's 27 April 2020 snapshot is a **thesis test database**, not an audited reference catalogue. Bring your own: [Custom Databases](#custom-databases). |
+| **Hosted page** | **Not built, and not to be switched on without approval.** A page at actuallysmart.dev/virusmapper is proposed in [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md). Nothing goes live there until Pablo and Mauricio have approved it. |
+| **Desktop window** | Works, and is an optional extra. A redesigned interface is being built separately, so it is not pictured here. |
 | **`master`** | Still holds the thesis version, unchanged. |
 
 Honest summary of where the value is, and where it is overstated, plus what is
@@ -64,7 +83,7 @@ Full list: [`CHANGELOG.md`](CHANGELOG.md).
 
 ### The portable download — nothing to install first
 
-Bundles for Windows, Linux and macOS are published on this repository's releases
+Bundles for Windows, Linux and macOS are built for this repository's releases
 page. Each carries the Python runtime, the tool, the test files **and the BLAST+
 binaries**, so there is no prerequisite at all. BLAST+ is in the public domain,
 which is what makes that possible.
@@ -85,32 +104,45 @@ reads like a malware finding when it only means the file is not notarized.
 
 Each one is a mini tutorial over the bundled test files: unpack, check, build
 the demo index, run a positive sample, run a negative control, run a divergent
-sample, then the arguments. About fifteen minutes, most of it reading.
+sample, the arguments, the optional window, and installing from source instead.
+About fifteen minutes, most of it reading.
 
 ### From source
 
-Python 3.9 or later, and **BLAST+** on `PATH` (`blastn` and `makeblastdb`; plus
-`dustmasker` and `windowmasker` if you want to build a masked database). Get it
-from the [BLAST+ download page](https://blast.ncbi.nlm.nih.gov/Blast.cgi?CMD=Web&PAGE_TYPE=BlastDocs&DOC_TYPE=Download),
-or on Debian and Ubuntu `sudo apt-get install ncbi-blast+`, or on macOS
-`brew install blast`.
+Python 3.9 or later, and **BLAST+** (`blastn` and `makeblastdb`; plus
+`dustmasker` and `windowmasker` if you want to build a masked database, and
+`blastdbcmd` to import an existing BLAST database).
 
 ```sh
-python -m pip install .
+git clone https://github.com/ARYrt/VirusMAPPER.git
+cd VirusMAPPER
+git checkout dev
+python -m pip install -e .
 ```
 
 That gives you the `virusmapper` command. **It installs no third-party
-packages** — the engine and the command line are standard library only. Two
-optional extras exist and neither is needed for a run:
+packages** — the engine, the command line and the window are standard library
+only. One optional extra adds coverage figures:
 
 ```sh
-python -m pip install ".[report]"   # matplotlib, for coverage plots
-python -m pip install ".[gui]"      # Pillow and matplotlib, for the window
+python -m pip install -e ".[report]"   # matplotlib
 ```
 
-Magic-BLAST is **optional** and only needed for `--aligner magicblast`. The
-default search does not use it. If you want it, it is on the
-[Magic-BLAST download page](https://ncbi.github.io/magicblast/doc/download.html).
+For BLAST+, either use your system's (`sudo apt-get install ncbi-blast+`,
+`brew install blast`) or fetch NCBI's own build with the script the bundles use:
+
+```sh
+python packaging/fetch_blast.py --version 2.17.0 --platform linux --out blast
+```
+
+`--platform` is `linux`, `macos`, `macos-arm64` or `windows`. The script checks
+the download against the checksum NCBI publishes and, on Windows, keeps the
+`.dll` files that sit beside the executables — `blastn.exe` without them is
+found and cannot start. It finishes by starting the fetched `blastn` with
+nothing else on `PATH` to lean on. Then put the folder on `PATH`. Each
+walkthrough has the exact commands for its system, including PowerShell.
+
+Magic-BLAST is **optional** and only needed for `--aligner magicblast`.
 
 Then check the installation:
 
@@ -118,17 +150,18 @@ Then check the installation:
 virusmapper doctor
 ```
 
-It resolves every external tool, prints its version, path and checksum, says
-where results will be written, and ends with `Everything a run needs is
-present.` if it does. Optional tools that are absent are shown as `none`, not as
-a problem.
+![virusmapper doctor, then indexing the demo catalogue](images/terminal-doctor.svg)
+
+`doctor` does not just look for the programs. It **starts** each one, then
+indexes a small sequence and searches it, so `[ok  ]` means the pair worked on
+this machine a moment ago. A program that is present but cannot start is shown
+as `[FAIL]` with the reason, the last line reads `NOT READY`, and the exit
+status is non-zero. Optional tools that are absent are shown as `none`, not as a
+problem.
 
 ## Use
 
 ```sh
-# build the BLAST index for the bundled demo catalogue, once
-virusmapper db index testdata/catalogue
-
 # run the bundled positive sample
 virusmapper run --r1 testdata/reads/demo_positive_R1.fastq.gz \
                 --r2 testdata/reads/demo_positive_R2.fastq.gz \
@@ -145,16 +178,19 @@ virusmapper report results/run_<id> --json
 ```
 
 Single-end data works too: give `--r1` alone. Gzip is detected per file by its
-magic bytes, so a plain R1 with a gzipped R2 is fine.
+magic bytes, so a plain R1 with a gzipped R2 is fine. A run builds the BLAST
+index for a catalogue the first time it is used; `virusmapper db index` does the
+same thing explicitly and is how a stale or unreadable index is rebuilt.
 
 ### The commands
 
 | Command | What it does |
 | --- | --- |
-| `run` | detect viruses in a sample |
-| `doctor` | check the installation |
-| `db build` | build a catalogue from GenBank files you supply |
-| `db index` | build the BLAST index a catalogue needs |
+| `run` | screen a sample against a catalogue |
+| `doctor` | check the installation by actually running the tools |
+| `db build` | build a catalogue from GenBank or FASTA files you supply |
+| `db import` | adopt an existing table or BLAST database as a catalogue |
+| `db index` | build, or rebuild, the BLAST index a catalogue needs |
 | `db info`, `db verify` | what is in a catalogue, and whether it is intact |
 | `report` | re-print a finished run |
 | `simulate` | generate test reads at a known identity from any FASTA |
@@ -165,10 +201,13 @@ the three walkthroughs share so they cannot drift apart. `virusmapper run
 --help` prints the same thing.
 
 The four arguments you will actually use are `--r1`, `--r2`, `--db` and `--out`.
-`--host-db` is the one that matters most on real samples: host reads are
-subtracted before the virus search, which makes the run both faster and cleaner,
-because background that never reaches the virus database cannot produce a weak
-hit in it.
+`--host-db` is the one that matters on real samples. Reads that are plainly
+host — at least 80% of the read aligned to the host database at 90% identity or
+better — are removed before the virus search, counted, and reported:
+background that never reaches the virus database cannot produce a weak hit in
+it. The filter is conservative on purpose, because a virus read removed by
+mistake is a missed detection, so some host reads get through. Without the
+option the report says that no host subtraction was done.
 
 Every threshold is an argument. Overriding one prints a warning, asks you to
 confirm, and records the override on the report, so a tuned result cannot be
@@ -186,39 +225,84 @@ results/run_<id>/
 ```
 
 `run_manifest.json` is the one to keep. It records which binary ran and its
-checksum, the catalogue's version and checksum, every resolved threshold and
-which were overridden, per-stage read counts, and a checksum for every output
-file. It is written when a run fails as well as when it succeeds. The thesis
-version recorded neither the database a result came from nor the thresholds that
-produced it.
+checksum, the catalogue's id, version, class and the checksums of its two files,
+every resolved threshold and which were overridden, per-stage read counts, and a
+checksum for every output file. It is written when a run fails as well as when
+it succeeds. The thesis version recorded neither the database a result came from
+nor the thresholds that produced it.
 
-## How a result is judged
+**The constraints travel with every file**, not just with the text report, so an
+output that gets separated from the rest still says what it is:
+
+| Output | How it carries them |
+| --- | --- |
+| text report | a notice at the top, the four constraint paragraphs at the foot |
+| `*_results.json`, `run_manifest.json` | a `constraints` block: `tool_class: screening_triage`, `is_diagnostic: false`, `wet_lab_validation: false`, `confirmation_standard: EPPO PM 7/151` |
+| `*_summary.tsv` | three `#` comment lines, and `confirmation_required` and `below_species_demarcation` columns |
+| `*_consensus.fasta` | every header ends with a notice, because a consensus sequence is the output most likely to be pasted somewhere on its own |
+| coverage figures | the title names the closest reference, the call, the identity and the score together |
+
+One module, `virusmapper/core/constraints.py`, holds the wording, and every
+interface takes it from there.
+
+## Interpreting results
+
+**The wording is neutral on purpose.** A row in the report says that reads
+aligned to a reference. It does not say the plant is infected, and it does not
+say the named species is what is in the sample. The column is headed
+`CLOSEST REFERENCE`, not "virus", and the report reads "reads aligned to the
+following references", not "viruses found".
 
 **A reference with any retained alignment is reported.** The thresholds decide
 whether it is called `detected`, `weak` or `below_threshold`. They never decide
 whether you get to see it, and everything the pipeline drops, clips or
 down-weights raises a named flag on the report.
 
-Alongside breadth of coverage, median depth, read count, identity and E-value,
-the report carries three statistics reimplemented from the published PVDP method
-(Gutiérrez et al. 2021, §2.4): coverage **evenness**, **dispersion** of the hits
-against a uniform distribution, and a **confidence** derived from the two.
+**Read `CALL`, `IDENT`, `CONF` and the flags together.** They are printed on one
+row so that you can, and no interface shows one without the others.
 
-> **Confidence is not a probability of infection**, and is never labelled one. It
-> is an empirical logistic fit, trained on twelve characterised datasets, that
-> says how much the *distribution of hits along the reference* resembles a true
-> positive. A sample can score 100 and contain nothing of the virus named beside
-> it — the bundled `demo_divergent` sample does exactly that.
+![The report for the bundled divergent sample](images/report-divergent.svg)
 
-Below 90% mean identity — the species demarcation — a hit is reported as
-**evidence of a virus in the genus, not of that species**, with a flag saying so.
-Reads 85% identical to Potato virus Y are a potyvirus; they are not PVY, and a
-tool that printed "Potato virus Y, detected" there would be wrong.
+*The top of the report for the bundled `demo_divergent` sample, which was
+simulated at 85% identity to Potato virus Y. The closing constraint paragraphs
+are the same as in the first picture and are not repeated here.*
 
-**High-throughput sequencing does not establish causality.** Every detection
-needs confirmation by an independent targeted assay, as EPPO standard PM 7/151
-requires. Every record carries a `confirmation_required` field that is always
-true, and every report says so in plain text.
+That sample is the reason for the rule. Its `CONF` is 100.0 and its call is
+still `weak`, because its identity is below the 90% species demarcation. The
+reads are evidence of a virus in the genus *Potyvirus*; they are **not**
+evidence of Potato virus Y, and the line under the row says so in words. A tool
+that printed "Potato virus Y, detected" there would be wrong.
+
+### What `confidence` is
+
+`CONF` — `confidence_percent` in the JSON — is a **read-distribution score**, an
+alignment-shape metric. It is an empirical logistic fit over two statistics
+reimplemented from the published PVDP method (Gutiérrez et al. 2021, §2.4):
+coverage **evenness** and the **dispersion** of the hits against a uniform
+distribution. It was fitted on **twelve** characterised datasets. It answers one
+question: does the way the reads are spread along this reference look like the
+way they are spread in a true positive?
+
+It is **not a probability of infection**, it is never labelled as one, and it
+does not know which species it is looking at. A related virus covers a genome
+just as evenly as the right one, which is exactly what `demo_divergent` shows.
+`IDENT` is what tells them apart.
+
+### What an empty report means
+
+![The report for the bundled negative control](images/report-negative.svg)
+
+Nothing in *this catalogue* matched. A virus that is not in the catalogue cannot
+be reported, so an empty table is not evidence that a sample is free of viruses.
+The report says so every time, and names the catalogue and its class above the
+result so that the reader knows what was searched.
+
+### Confirmation
+
+**High-throughput sequencing does not establish causality.** Every reported
+record needs confirmation by an independent targeted assay, as EPPO standard
+PM 7/151 requires. Every record carries a `confirmation_required` field that is
+always true, and every output says so.
 
 The derivation, the thresholds and their defaults are in
 [`DATA_CONTRACT.md`](DATA_CONTRACT.md) §4.
@@ -226,57 +310,122 @@ The derivation, the thresholds and their defaults are in
 ## Test files
 
 `testdata/` ships with every download and is **generated**, not committed as
-opaque blobs: `python3 scripts/make_testdata.py` rebuilds all 936 KB of it from
-the five reference genomes with a fixed seed, byte-identically, and CI fails if
-the committed bytes and the generator disagree. The generator is
+opaque blobs: `python3 scripts/make_testdata.py` rebuilds all of it from the
+five reference genomes with a fixed seed, byte-identically, and CI fails if the
+committed bytes and the generator disagree. The generator is
 `virusmapper.simulate`, which is
 [ARYrt/Reads-Simulator](https://github.com/ARYrt/Reads-Simulator) folded in.
 
 | Sample | Simulated from | Identity | What it must produce |
 | --- | --- | --- | --- |
 | `demo_positive` | PVY `NC_001616.1`, PVX `NC_011620.1` | 97% | both `detected`; the other three references not reported at all |
-| `demo_divergent` | PVY `NC_001616.1` | 85% | a divergent virus in the genus, **never** PVY |
+| `demo_divergent` | PVY `NC_001616.1` | 85% | `weak`, flagged below the species demarcation, **never** PVY |
 | `demo_negative` | a synthetic non-viral sequence | — | nothing reported |
 
-The negative control is there on purpose. A detection tool that cannot report
-nothing is not telling you anything when it reports something.
+The negative control is there on purpose. A tool that cannot report nothing is
+not telling you anything when it reports something.
 
 Each expected answer is written in `testdata/testdata.json` and asserted in
-`tests/test_testdata.py`. The demo catalogue in `testdata/catalogue/` holds five
-complete potato virus genomes: PVY, PVS `NC_007289.1`, PLRV `NC_001747.1`, PVX,
-and PYVV `NC_006062.1` (one segment of a segmented crinivirus).
+`tests/test_testdata.py`; the release check reads the same file. The demo
+catalogue in `testdata/catalogue/` holds five complete potato virus genomes:
+PVY, PVS `NC_007289.1`, PLRV `NC_001747.1`, PVX, and PYVV `NC_006062.1` (one
+segment of a segmented crinivirus). It is stamped `catalogue_class: demo` and
+every report run against it says it is not a screening database.
 
 **These are simulated reads.** They exercise the pipeline and pin the coordinate
 arithmetic. They are not evidence of sensitivity or specificity on real material,
 and no such claim is made from them.
 
-## Bring your own database
+## The thesis test database
 
-**Five genomes cannot screen a real sample.** The demo catalogue exists so the
-walkthrough works out of the box; anything else needs a database of your own.
+The group's reference database is a snapshot built on **27 April 2020**:
+**37,019 sequences, 112.5 million bases** (112,542,625), masked with DustMasker
+and WindowMasker. It is a **university thesis test database**.
+
+- It was built specifically for the thesis work.
+- By the thesis author's account it was exercised during that work against real
+  laboratory NGS sequencing outputs. That is a record of how it was used. It is
+  not a validation, and no performance figure follows from it.
+- **Its curation provenance is undocumented.** Which hosts and taxa were
+  included, and how unverified records, duplicates and segments were handled,
+  was not recorded, and no build script for it survives.
+- It is **not an audited reference catalogue**, and it is more than six years
+  behind the sequence databases.
+
+If you have a copy and want to keep using it, import it so that it carries a
+manifest saying what it is:
 
 ```sh
-# download a GenBank file from NCBI yourself, then:
-virusmapper db build sequence.gb --out my-viruses --name potato-colombia-2026
+virusmapper db import /path/to/the/blast/database/stem --out pvdp-2020 --thesis-test-db
 ```
 
-No network access and no API key: the GenBank file is already on disk. That is
-deliberate — a database build that needs a live API fails on the day the internet
-is down, which on a lab machine is the day it is needed. Records NCBI has marked
-`UNVERIFIED` are excluded by default and named, and `--mask` applies DustMasker
-and WindowMasker with the parameters PVDP uses.
+The result is stamped `catalogue_class: thesis_test`, carries the statement
+above, records whether its size matches the documented snapshot rather than
+assuming it does, and every report run against it prints the class and the
+warning above the result. For screening, build your own.
+
+## Custom Databases
+
+**Bringing your own database is the supported path**, not an advanced option.
+Five demo genomes cannot screen a real sample, and the thesis test database
+should not be relied on for it either.
+
+**From files you downloaded** — GenBank flat files, FASTA, or both, told apart by
+their content rather than their extension:
+
+```sh
+virusmapper db build refseq.gb local-isolates.fasta \
+    --out my-viruses --name potato-colombia-2026 \
+    --metadata local-isolates.tsv \
+    --description "Potato viruses, Antioquia, RefSeq plus our isolates" \
+    --query 'txid10239[Organism:exp] AND srcdb_refseq[PROP] AND "Solanaceae"[Host]'
+```
+
+- `--metadata` is a tab-separated table stating what the sequence files do not:
+  `accession`, `name`, `family`, `genus`, `topology`, `host`, `country`,
+  `segment`. A FASTA header cannot say that a genome is circular; this can. An
+  unknown column, or a row for a sequence that is not there, is an error rather
+  than something silently ignored.
+- `--description` and `--query` record what the catalogue is for and how its
+  sequences were chosen. Both are printed on every report, because in a year the
+  only question that matters about a database is what was in it and why.
+
+**From a database that already exists** — a table in the thesis version's
+13-column format, or the stem of a BLAST nucleotide database:
+
+```sh
+virusmapper db import old/database_viral.tsv --out my-viruses --name lab-2023
+virusmapper db import /data/blast/viral --out my-viruses --metadata topology-fixes.tsv
+```
+
+**The manifest.** Either way the result is a folder holding `catalogue.json` and
+`sequences.fasta`. `catalogue.json` is the manifest: the id and version, the
+`catalogue_class` (`custom`, `demo`, `thesis_test`), your description and
+selection query, the source files, what was excluded and why, which records had
+their topology assumed, and one record per sequence with its taxonomy and
+provenance. Its id, version, class and checksums are copied into the
+`run_manifest.json` of every run, so a result can always be traced to the exact
+database behind it.
+
+```sh
+virusmapper db info my-viruses      # the manifest, without the records
+virusmapper db verify my-viruses    # every stated length matches its sequence
+virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results/
+```
+
+No network access and no API key are needed at any point: the files are already
+on disk. That is deliberate — a database build that needs a live API fails on
+the day the internet is down, which on a lab machine is the day it is needed.
+Records NCBI has marked `UNVERIFIED` are excluded by default and named, and
+`--mask` applies DustMasker and WindowMasker with the parameters PVDP uses.
 
 The whole path — which NCBI query to start from, RefSeq versus curated GenBank,
 masking, building a host database for `--host-db`, and keeping a catalogue
 current without breaking old results — is in
 **[`docs/own-database.md`](docs/own-database.md)**.
 
-The old 13-column `Databases/database_viral.tsv` is still read, so existing
-installations keep working. It is loaded as linear topology with no version and
-no checksum, and the tool says so. Two reasons to rebuild: it has **no topology
-column**, so circular genomes were all treated as linear, which truncates their
-coverage at both ends; and it has no version or checksum, so a result produced
-with it cannot be tied to a specific database state.
+The optional window uses the same catalogues: it shows the one it will search,
+with its class, before a run, and has a button to choose another.
 
 ## Supported input
 
@@ -294,29 +443,33 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 | Module | Responsibility |
 | --- | --- |
 | `virusmapper/cli.py` | `run`, `doctor`, `db`, `report`, `simulate`, `gui` |
+| `virusmapper/core/constraints.py` | What the tool may and may not claim; the one source of that wording |
 | `virusmapper/core/seqio.py` | FASTQ and FASTA input, IUPAC-safe, streaming |
 | `virusmapper/core/dedup.py` | Reverse-complement canonical collapse |
+| `virusmapper/core/hostfilter.py` | Host subtraction against a database you supply, conservative and counted |
 | `virusmapper/core/catalogue.py` | Reference catalogue, JSON or the legacy TSV |
 | `virusmapper/core/genbank.py` | Reading GenBank flat files |
-| `virusmapper/core/build.py` | `db build`: GenBank to a catalogue, with masking |
+| `virusmapper/core/build.py` | `db build` and `db import`: files or an existing database to a catalogue |
+| `virusmapper/core/index.py` | The BLAST index over a catalogue, built where it is used |
 | `virusmapper/core/blast.py` | dc-megablast search and its tabular hits |
 | `virusmapper/core/aligner.py` | Magic-BLAST, as an alternative backend |
 | `virusmapper/core/sam.py` | SAM parsing, CIGAR-aware |
 | `virusmapper/core/pileup.py` | Per-position counts and the consensus call |
-| `virusmapper/core/evidence.py` | Breadth, depth, RPM, evenness, dispersion, confidence |
-| `virusmapper/core/report.py` | FASTA, TSV, JSON and the text report |
-| `virusmapper/core/plots.py` | Coverage plots, when matplotlib is present |
+| `virusmapper/core/evidence.py` | Breadth, depth, RPM, evenness, dispersion, the read-distribution score |
+| `virusmapper/core/report.py` | FASTA, TSV, JSON, the text report and the status line |
+| `virusmapper/core/plots.py` | Coverage figures, when matplotlib is present |
 | `virusmapper/core/manifest.py` | `run_manifest.json` |
 | `virusmapper/core/flags.py` | The QC flag vocabulary |
-| `virusmapper/core/tools.py` | Finding and checking the external binaries |
+| `virusmapper/core/tools.py` | Finding the external binaries, and proving they run |
 | `virusmapper/core/paths.py` | Install, data and output locations |
 | `virusmapper/core/pipeline.py` | Stage order |
-| `virusmapper/ui.py`, `workflow.py` | The optional Tk window and its worker thread |
+| `virusmapper/ui.py`, `workflow.py`, `guiconfig.py` | The optional Tk window, its worker thread and its settings |
 | `virusmapper/simulate/` | Read simulator, for the bundled test files |
 
 Supporting directories: `packaging/` (the portable bundle and the BLAST+
 vendoring script), `docs/` (the walkthroughs, the option reference and the
-database guide), `testdata/` (generated), `scripts/`, `tests/` (111 tests).
+database guide), `testdata/` (generated), `images/` (generated), `scripts/`,
+`tests/`.
 
 The program never writes into its own folder. Results go to the operating
 system's data directory by default — `~/.local/share/virusmapper/results`,
@@ -347,12 +500,56 @@ merge is `--ff-only`, so a promotion can never rewrite `master`. The workflow
 refuses to run if the environment has no reviewer configured, so the gate cannot
 quietly become a no-op.
 
+## Maintenance and contributions
+
+**This tool is co-maintained, and that is a design requirement, not a hope.** It
+has to stay usable and changeable by someone other than whoever wrote the last
+change — its author, a student who inherits it, or an assistant working with
+either. A tool one person understands stops being maintained the day that person
+is busy. So the things that make it understandable are kept current by the build
+rather than by good intentions.
+
+**Any change that alters behaviour updates, in the same change:**
+
+1. **The tests.** `python -m pytest` must pass. A fix comes with a test that
+   names the defect; a new behaviour comes with a test that pins it.
+2. **The three walkthroughs**, when anything a user types or sees has changed:
+   [`docs/walkthrough-windows.md`](docs/walkthrough-windows.md),
+   [`docs/walkthrough-linux.md`](docs/walkthrough-linux.md),
+   [`docs/walkthrough-macos.md`](docs/walkthrough-macos.md), and the shared
+   [`docs/arguments.md`](docs/arguments.md).
+3. **The decision records**, when a decision was taken or reversed:
+   [`DECISIONS.md`](DECISIONS.md).
+
+**CI enforces it.** On every push, on Windows, Linux and macOS:
+
+- `tests/test_docs_sync.py` parses every command in the three walkthroughs
+  against the real command line, checks that the result table they show is the
+  one the tool prints, that every option is documented and every documented
+  option exists, that this README still has the sections above, and that the
+  decision records are numbered without gaps.
+- `tests/test_constraints.py` runs the pipeline and reads every file it wrote:
+  the constraints must be there, the wording must be neutral, and **no document
+  and no output may state a performance figure** — a sensitivity, a false
+  positive rate, a limit of detection — because none has been measured.
+- The walkthrough commands are run for real on all three systems, and the
+  bundled test files are regenerated and compared byte for byte.
+
+**What is not accepted:** a large change to a single file that arrives without
+tests and that nobody can verify; an accuracy or validation claim without the
+measurement behind it; wording about results that does not come from
+`virusmapper/core/constraints.py`.
+
+The full rules, and how to run the checks before pushing, are in
+**[`CONTRIBUTING.md`](CONTRIBUTING.md)**.
+
 ## Project documents
 
 | Document | What it is |
 | --- | --- |
 | [`PROPOSAL.md`](PROPOSAL.md) | **Start here.** What was wrong, what was built, and what is being asked of the reviewers |
 | [`ROADMAP.md`](ROADMAP.md) | Where the value is and is not, and ranked future work |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to change this tool without breaking what keeps it maintainable |
 | [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | The Phase 1 audit: defects, gaps, tool landscape, backlog |
 | [`DATA_CONTRACT.md`](DATA_CONTRACT.md) | Schemas, thresholds, flag vocabulary, the PVDP statistics |
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records, including why RL is not used |
@@ -360,7 +557,7 @@ quietly become a no-op.
 | [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) | The open questions for PVDP's principal author |
 | [`NCBI_CLIENT.md`](NCBI_CLIENT.md) | The designed, not yet built, NCBI fetch client |
 | [`PACKAGING.md`](PACKAGING.md) | The Phase 2 packaging plan, now largely superseded by `packaging/` |
-| [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md) | A proposal for an optional hosted service. **Nothing built** |
+| [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md) | A proposal for an optional hosted page. **Nothing built, and nothing goes live without the teachers' approval** |
 
 ## Historical notes
 
@@ -395,13 +592,17 @@ two-accession demo was built so its reads passed the broken read
 canonicalization, so it stopped being representative once that was fixed — which
 is why `testdata/` exists.
 
-**The pipeline diagram** in `images/flow_chart2.png` describes the thesis
-version's stage order. It is broadly still right but predates the command line,
-the evidence table and the run manifest.
+**Pictures.** The thesis version's README carried an animation of its desktop
+window and a diagram of its pipeline. Both showed a tool and outputs that no
+longer exist, so they are not on this branch; `master` still has them, in
+`images/`. The pictures here are captures of real runs of the current command
+line, regenerated by `scripts/make_readme_images.py`.
 
 ## Troubleshooting
 
-Start with `virusmapper doctor` — most problems are a missing or shadowed BLAST+.
+Start with `virusmapper doctor`. It runs the tools rather than just finding
+them, so most problems show up there with a reason: a missing BLAST+, a
+`blastn.exe` without its DLLs, an index written by a different BLAST+ build.
 Then the troubleshooting table at the end of your system's walkthrough, which
 covers the operating-system-specific traps: SmartScreen and Mark of the Web on
 Windows, Gatekeeper and quarantine attributes on macOS, the executable bit on

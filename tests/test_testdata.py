@@ -104,6 +104,20 @@ class BundledSampleTests(unittest.TestCase):
             for record in self.results[name].payload["viruses"]
         }
 
+    def test_every_sample_gives_the_calls_recorded_beside_the_files(self):
+        """testdata.json states the answer; the tool has to give it.
+
+        The release check reads the same field, so the tests, the bundle and
+        the walkthroughs are all held to one written-down answer.
+        """
+
+        with open(os.path.join(REPO, "testdata", "testdata.json"), encoding="utf-8") as handle:
+            samples = json.load(handle)["samples"]
+        self.assertEqual(len(samples), 3)
+        for sample in samples:
+            self.assertEqual(self._calls(sample["sample"]), sample["expected_calls"],
+                             sample["sample"])
+
     def test_positive_detects_both_simulated_viruses(self):
         calls = self._calls("demo_positive")
         self.assertEqual(calls.get("NC_001616.1"), "detected")

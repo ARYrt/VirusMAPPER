@@ -21,8 +21,18 @@ This proposes turning it into a standalone program the laboratory can install
 and use: a command-line tool with an optional window, installable on Windows,
 Linux and macOS, that records exactly how every result was produced.
 
-The work is done in five phases with your approval between them. Phases 1 to 3
-are complete on `dev`. This document is the gate before the rest.
+The work is done in five phases with your approval between them. Phases 1 to 4
+are complete on `dev`. This document is the gate before anything is promoted.
+
+**What it is, stated once so that nothing below can be read past it.**
+VirusMAPPER is a **screening and triage tool, not a diagnostic.** It reports
+that reads align to a reference; it does not report that a plant is infected.
+It has had **no wet-lab validation**, and it states no sensitivity, no false
+positive rate and no limit of detection, because none has been measured. Every
+record it reports requires confirmation by an independent targeted assay, as
+EPPO PM 7/151 asks. Those statements are printed by the tool itself, in every
+report and every output file, from one module — they are not a paragraph in a
+document that the outputs can drift away from.
 
 ## Why it needed more than tidying
 
@@ -107,8 +117,8 @@ tie positions. Each of those is now a flag on the report.
 The test suite was replaced. The previous one was written to prove the Phase 1
 refactor changed nothing, so several of its tests asserted the defects above —
 `test_complement_does_not_reverse` is the clearest. The new suite argues for
-correct biology instead: **111 tests**, including end-to-end runs over all three
-bundled test samples, and they pass.
+correct biology instead: more than two hundred tests, including end-to-end runs
+over all three bundled test samples, and they pass on Windows, Linux and macOS.
 
 **It is now an installable program.** Portable bundles for Windows, Linux and
 macOS, each carrying the Python runtime, the tool, the test files and the BLAST+
@@ -134,12 +144,25 @@ a sample simulated at 85% identity to PVY was being reported as "Potato virus Y,
 detected". That is now fixed, and a hit below the demarcation raises a flag that
 reaches the text report rather than sitting in the JSON where nobody looks.
 
-**Anyone can build their own database.** `virusmapper db build` takes GenBank
-flat files that are already on disk — what NCBI's "Send to: File, GenBank"
-button gives you — and writes a catalogue with provenance, optionally masked
-with DustMasker and WindowMasker using your parameters. No network access and no
-API key: a database build that needs a live API fails on the day the internet is
-down, which on a lab machine is the day it is needed.
+**Anyone can build their own database, and that is the supported path.**
+`virusmapper db build` takes GenBank flat files or FASTA that are already on
+disk — what NCBI's "Send to: File" button gives you, or the group's own
+isolates — and writes a catalogue with provenance, optionally masked with
+DustMasker and WindowMasker using your parameters. A small table supplies what a
+FASTA header cannot say, such as that a genome is circular. `virusmapper db
+import` adopts a database that already exists, a thesis-format table or a BLAST
+database, so nobody has to start again. No network access and no API key: a
+database build that needs a live API fails on the day the internet is down,
+which on a lab machine is the day it is needed.
+
+**The April 2020 database is labelled for what it is: a thesis test database.**
+The group's snapshot — 37,019 sequences, 112.5 million bases, built 27 April
+2020 — was built for the thesis and, by Ary's account, was exercised during that
+work against real laboratory sequencing outputs. That is a record of how it was
+used, not a validation. How it was curated is not written down anywhere and no
+build script survives, so the tool does not present it as an audited reference
+catalogue: imported, it is stamped as a thesis test database, and every report
+run against it says so above the result.
 
 This folds in Ary's `Genbank-Info-Extractor`, which turns out to be where the
 repository's `database_viral.tsv` came from — its output columns are exactly the
@@ -189,9 +212,10 @@ correct behaviour.
 
 **No PVDP code, and no `LICENSE` file on either repository.** The detection
 statistics are reimplemented from the published paper with the paper cited in
-the source. Nothing was copied, and the implementation has not been read —
-neither GitHub repository contains the scripts. The questions that need your
-answer before any of that changes are in
+the source. Nothing was copied. The pipeline's scripts have since been read, in
+the group's own Drive copies, only to settle the constants the paper prints
+ambiguously; reading them changed nothing that had been implemented. The
+questions that need your answer before any of that changes are in
 [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md).
 
 **No artificial intelligence of any kind, and no machine-learned model.**
@@ -225,15 +249,18 @@ which is almost certainly what was meant. If so the sentence should say so, sinc
 a certification tolerance is not a quarantine listing. Which instrument did you
 intend?
 
-**The confidence score is being reported as confidence, not probability.** Your
+**The score is reported as a read-distribution score, not a probability.** Your
 paper's §2.4 gives the derivation: an empirical logistic in coverage evenness
 and dispersion, fitted to twelve datasets. So a value of 100 means the logistic
-saturated because coverage was even, not that infection is certain. The field is
-therefore named `confidence_percent` and carries a note stating its basis. One
-detail of the formula is genuinely ambiguous as printed — whether the
-cumulative-sum vector is on a 0–1 or a 0–100 scale, and whether N is the dataset
-reads or the hits for that reference — and rather than guess, the output flags it
-as using an assumed scale. Sight of `outputTables.py` settles it in one look.
+saturated because the reads were spread evenly, not that infection is certain.
+The field is named `confidence_percent`, every output describes it as a
+read-distribution score, and the report never prints it without the call, the
+identity and the flags on the same row. The third test sample is why: reads
+simulated at 85% identity to PVY cover the PVY genome perfectly evenly, the
+score is 100, and the virus is not PVY. The two details of the formula that are
+ambiguous as printed — the scale of the cumulative-sum vector, and whether N is
+the dataset's reads or the hits for that reference — have been settled against
+`selectionOfPositives.py`.
 
 ## What is being asked
 
@@ -260,21 +287,26 @@ as using an assumed scale. Sight of `outputTables.py` settles it in one look.
    overstated or weak — and a ranked list of what is worth adding next. The
    short version: the value is in running offline on a lab computer, in
    producing consensus sequences where PVDP only detects, and in a result that
-   can be audited two years later. The weaknesses are a reference database from
-   2020 whose curation criteria are not recorded anywhere, and the complete
-   absence of wet-lab validation. The most valuable next step is not code: it is
-   running material of known status through it.
-6. **Consider the hosted-service annex**, [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md),
-   separately and probably later. It proposes running the tool from a page on a
-   personal site, on infrastructure that already exists, for about three dollars
-   a month, as a three-month trial behind a 200 dollar cap. Nothing in it has
-   been built. The question it turns on is not technical: it is whether sequence
-   data may leave lab computers at all, which is yours and Mauricio's to answer
-   and not a detail of the design. If the answer is no, the annex closes and the
-   installed tool already does everything the lab needs.
+   can be audited two years later. The weaknesses are that the April 2020
+   reference database is a thesis test database whose curation criteria are not
+   recorded anywhere, and the complete absence of wet-lab validation. The most
+   valuable next step is not code: it is running material of known status
+   through it.
+6. **Decide whether a VirusMAPPER page may go live at
+   actuallysmart.dev/virusmapper.** This is a separate decision from the
+   installed tool, and approving one is not approving the other. **Nothing will
+   be switched on at that address until both of you have approved it.** The
+   annex, [`HOSTED_SERVICE.md`](HOSTED_SERVICE.md), proposes running the tool
+   from a page on Ary's own site, on infrastructure that already exists, for a
+   few dollars a month, as a three-month trial behind a 200 dollar cap. Nothing
+   in it has been built. The question it turns on is not technical: it is
+   whether sequence data may leave lab computers at all, which is yours to
+   answer and not a detail of the design. If the answer is no, the annex closes
+   unbuilt and the installed tool already does everything the lab needs.
 
-What follows, once approved, is the reference database rebuilt from NCBI with
-provenance recorded. The installers, the test data and the per-system
+What follows, once approved, is a reference catalogue rebuilt from NCBI with
+its selection query and provenance recorded, to take the place of the thesis
+test database. The installers, the test data and the per-system
 walkthroughs are now done, and are in `docs/`.
 
 The intention is for this to be something the group installs and keeps using,

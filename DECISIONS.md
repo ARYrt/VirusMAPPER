@@ -338,10 +338,159 @@ every upload and result after 24 hours through an S3 lifecycle rule rather than 
 remembering.
 
 Two things are deliberate and are not negotiable parts of the proposal. **The installed offline tool
-stays the primary product** — a diagnostic tool has to work on a lab machine with no internet, and
+stays the primary product** — a bench tool has to work on a lab machine with no internet, and
 the hosted version is not allowed to become the thing that gets maintained while the installed one
 rots. And **whether sequence data may leave lab computers at all is a decision for the two
 supervisors**, not a detail of the design; the annex is written so that it can be closed unbuilt if
 the answer is no.
 
 *What would change it.* The data-governance answer, either way.
+
+---
+
+## ADR-018 — This is a screening and triage tool, and one module says what it may claim
+**2026-12-30. Accepted. Directed by the thesis author.**
+
+VirusMAPPER is a **screening and triage** tool. It is not a diagnostic, it has had no wet-lab
+validation, and it states no performance metric of any kind — no sensitivity, no specificity, no
+false positive rate, no limit of detection — because none has been measured.
+
+*Why.* The earlier records each settled one piece of this: ADR-006 the name of the statistic,
+ADR-008 the confirmation notice. What was missing was a single place that owned the wording. The
+same sentence had been typed separately into the text report, the README and the walkthroughs, and
+three copies of a caveat drift until one of them is wrong. A consensus FASTA or a summary table
+that had been copied out of its results folder carried nothing at all.
+
+So `virusmapper/core/constraints.py` holds the statements — the scope, what a reported record
+means, what `confidence` is, the confirmation requirement, the absence of any performance claim —
+and every interface takes them from there: the `--help` epilog, the banner and the foot of the text
+report, a `constraints` block in the results JSON and in `run_manifest.json`, comment lines in the
+summary TSV, the header of every consensus record, the title of every coverage figure, the window.
+
+The wording is neutral on purpose. A record says that reads aligned to a reference, the column is
+headed `CLOSEST REFERENCE`, and the call, the identity, the read-distribution score and the flags
+are printed together, because the bundled `demo_divergent` sample shows what happens otherwise: a
+score of one hundred beside a virus that is not the one named.
+
+*How it is held.* `tests/test_constraints.py` runs the pipeline and reads every file it wrote. The
+same module carries a detector for a performance term standing next to a figure, and
+`tests/test_docs_sync.py` runs it over every document in the repository, so an accuracy claim
+cannot be merged by accident — including by an assistant that was asked to make the README sound
+better.
+
+*What would change it.* A validation study on characterised material, designed with the two
+supervisors, with its data in the repository. Then the measured figures go in, with the study
+cited beside each one, and the detector learns to allow exactly those.
+
+---
+
+## ADR-019 — The April 2020 snapshot is a thesis test database; bringing your own is the supported path
+**2026-12-30. Accepted. Directed by the thesis author.**
+
+The group's reference database — 37,019 sequences, 112,542,625 bases, built 27 April 2020 — is
+labelled everywhere as a **thesis test database**: built for the university thesis and, by the
+thesis author's account, exercised during that work against real laboratory NGS sequencing
+outputs. It is not presented as an audited reference catalogue.
+
+*Why.* That is what it is. No build script for it survives, so which records were selected, and
+how unverified records, duplicates and segments were handled, cannot be reconstructed (ROADMAP,
+"where it is weak"; question 13 to PVDP's principal author). A database whose curation nobody can
+describe cannot be offered as the reference for anyone else's screening, however well it served the
+work it was built for. Its use on real sequencing runs is recorded as history, in the author's own
+words, and no performance figure is derived from it.
+
+The decision has two halves, and the second matters more.
+
+1. **The snapshot is stamped, not assumed.** `virusmapper db import STEM --thesis-test-db` writes a
+   catalogue with `catalogue_class: thesis_test`, the statement above, and a comparison of what was
+   actually imported against the documented size, so a different file cannot borrow the label. Every
+   report run against it prints the class and the warning above the result.
+2. **A custom database is first-class.** `db build` reads GenBank or FASTA, told apart by content;
+   `--metadata` supplies what a FASTA header cannot say; `--description` and `--query` record what
+   the catalogue is for and how it was chosen; `db import` adopts a thesis-format table or an
+   existing BLAST database. The result is a folder with a manifest, `catalogue.json`, whose id,
+   version, class and checksums are copied into every run's manifest.
+
+Catalogue classes are `custom`, `demo`, `thesis_test` and `legacy_table`. A report always names the
+class, because a reader of an empty result needs to know what was searched.
+
+*What would change it.* The curation of the 2020 snapshot being documented by whoever built it, or
+— better — a rebuilt catalogue with a recorded query and a build that anyone can repeat. This
+extends ADR-004 and ADR-013; it reverses neither.
+
+---
+
+## ADR-020 — Co-maintenance is a design requirement, and the build enforces it
+**2026-12-30. Accepted. Directed by the thesis author.**
+
+The tool is maintained jointly: by its author, by whoever inherits it in the laboratory, and by an
+assistant working with either. **Co-maintenance** is treated as a requirement on the design, the
+same way running offline is.
+
+*Why.* The thesis version was one file of 1,640 lines that one person understood, and it stopped
+changing the month that person moved on. The rework fixes nothing if it reproduces that with more
+files. The risk is sharper now, not milder: an assistant can produce a large, plausible change
+faster than anyone can read it, and a change nobody has verified is how the five result-changing
+defects in the audit got there in the first place.
+
+So a change that alters behaviour carries, in the same change, its tests, the three walkthroughs
+when anything a user types or sees has moved, and a decision record when a decision was taken. A
+large edit to one file that arrives without tests is not accepted, whoever wrote it.
+`CONTRIBUTING.md` states the rules.
+
+*How it is held.* Not by review alone. `tests/test_docs_sync.py` parses every command in the three
+walkthroughs against the real command line, checks the result table they show against what the tool
+prints, checks that every option is documented and every documented option exists, that the README
+keeps its required sections and that its pictures are the generated ones, and that these records
+are numbered without gaps. CI then runs the walkthrough commands for real on Windows, Linux and
+macOS and regenerates the bundled test files to compare them byte for byte.
+
+*What would change it.* Nothing foreseeable. If the checks become a burden, the answer is to make
+them cheaper, not to drop them.
+
+---
+
+## ADR-021 — Nothing goes live on the hosted page until both teachers approve
+**2026-12-30. Accepted. Directed by the thesis author.**
+
+No VirusMAPPER function is switched on at `actuallysmart.dev/virusmapper` until Pablo Gutiérrez and
+Mauricio Marín have both approved it. This is a precondition of `HOSTED_SERVICE.md`, not a step
+inside it.
+
+*Why.* ADR-017 left the question of whether sequence data may leave laboratory computers to the two
+supervisors. This record makes the consequence explicit: until they answer, there is nothing to
+deploy, and the proposal may be closed unbuilt. A page under the author's own domain that accepted
+a laboratory's reads would be the group's name attached to a service the group had not agreed to.
+`PROPOSAL.md` puts it to them as a decision they are being asked to make.
+
+Approval of the installed tool is not approval of the hosted page. They are asked separately.
+
+*What would change it.* Their answer.
+
+---
+
+## ADR-022 — A BLAST index is built where it is used, and a tool is trusted only after it has run
+**2026-12-30. Accepted.**
+
+Two rules that came out of the first installation on a real Windows machine and out of reading CI.
+
+**No BLAST index is committed.** The repository carries sequences; the index over them is built on
+the machine that will search it — by the first run that needs it, or by `virusmapper db index`.
+*Why:* the `.ndb` file of a version 5 index is an LMDB file, and one written by one build of BLAST+
+is not reliably readable by another. The index that was committed under `Databases/` could not be
+opened by Homebrew's BLAST+ on macOS, which is why CI had been failing there. A derived file that
+is only valid on the machine that made it does not belong in version control. Rebuild the thesis
+demo index with `makeblastdb -in Databases/viral_refseqs.fasta -dbtype nucl -out
+Databases/viral_refseqs -parse_seqids`.
+
+**Finding a program is not evidence that it works.** `doctor`, `packaging/fetch_blast.py` and the
+release check each start the program and look at the result. *Why:* on Windows `blastn.exe` needs
+the DLLs NCBI ships beside it. The vendoring script kept only the executables, so the file was
+found, was reported as present, and could not start. `doctor` now runs each tool, then indexes a
+short sequence and searches it; the vendoring script keeps the DLLs and finishes by starting what
+it fetched with nothing else on `PATH`; the release check runs the bundle the same way, because the
+build machine had those libraries elsewhere on its own `PATH` and that is what hid the fault.
+
+*What would change it.* Nothing for the second rule. For the first, an index format that is
+portable across BLAST+ builds — and even then there is little to gain, since building one takes
+seconds for a catalogue of this size.

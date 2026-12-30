@@ -12,7 +12,7 @@ the window runs it on a real worker thread.
 import os
 import time
 
-from virusmapper.core import blast, dedup, paths, report, seqio
+from virusmapper.core import blast, constraints, dedup, hostfilter, paths, report, seqio
 from virusmapper.core import sam as sam_module
 from virusmapper.core.aligner import MagicBlast
 from virusmapper.core.catalogue import Catalogue
@@ -60,6 +60,10 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
             raise FileNotFoundError("input file not found: " + path)
     if database is None:
         raise ValueError("a reference database is required (--db)")
+    if host_db is not None:
+        # A host database that cannot be searched is a mistake in the command,
+        # and is refused before anything is read rather than after the collapse.
+        hostfilter.resolve(host_db)
 
     run_id = paths.new_run_id()
     output_root = paths.ensure_writable(output_root or paths.default_output_root())
@@ -73,7 +77,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         manifest.add_input(path, "R%d" % (index + 1))
 
     try:
-        catalogue, blast_db = _load_catalogue(database)
+        catalogue, blast_db = _load_catalogue(database, progress=progress)
         manifest["catalogue"] = dict(catalogue.metadata)
 
         from virusmapper.core import tools
@@ -98,21 +102,45 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
 
         multiplicities, phreds = _query_metadata(collapsed)
 
-        # 2. host subtraction is declared, not silently skipped
+        # 2. host subtraction: done and counted, or declared as not done
+        search_fasta = nr_fasta
+        searched = written
+        host_record = None
         if host_db is None:
             flags.raise_flag("host_filter_skipped")
             manifest["host_database"] = None
         else:
-            manifest["host_database"] = {"path": os.path.abspath(host_db)}
+            started = time.time()
+            search_fasta = os.path.join(workspace, sample + "_nr_nohost.fasta")
+            host_record = hostfilter.subtract(
+                nr_fasta, host_db, search_fasta, multiplicities=multiplicities,
+                threads=threads, progress=progress,
+            )
+            host_record["files"] = _host_files(host_record["path"])
+            manifest["host_database"] = host_record
+            searched = host_record["sequences_kept"]
+            if host_record["reads_removed"]:
+                flags.raise_flag("host_reads_subtracted",
+                                 count=host_record["reads_removed"])
+            manifest.add_stage(
+                "host", time.time() - started, inputs=written, outputs=searched,
+                dropped=host_record["sequences_removed"],
+                flags=["host_reads_subtracted"] if host_record["reads_removed"] else [],
+            )
 
         # 3. search
         started = time.time()
-        hits, hit_records = _search(
-            aligner, blast_db, nr_fasta, workspace, sample, threads,
-            multiplicities, phreds, thresholds, flags, progress,
-        )
+        if searched:
+            hits, hit_records = _search(
+                aligner, blast_db, search_fasta, workspace, sample, threads,
+                multiplicities, phreds, thresholds, flags, progress,
+            )
+        else:
+            # Every read was host. There is nothing to search, and an empty
+            # query file is an error to blastn rather than an empty result.
+            hits, hit_records = [], []
         manifest.add_stage("search", time.time() - started,
-                           inputs=written, outputs=len(hits))
+                           inputs=searched, outputs=len(hits))
 
         # 4. pile up and score
         started = time.time()
@@ -131,12 +159,18 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
                 "total_reads": collapsed.total_reads,
                 "collapsed_reads": written,
                 "aligner": aligner,
+                # None when no host database was given; otherwise what was
+                # removed, against what, and by which thresholds.
+                "host_subtraction": host_record,
             },
             "catalogue": dict(catalogue.metadata),
             "thresholds": dict(thresholds.values),
             "viruses": records,
             "flags": flags.as_records(),
             "confirmation_required": True,
+            # Machine-readable, so a consumer that never reads prose still
+            # receives the limits of what this result may be taken to mean.
+            "constraints": constraints.as_record(),
         }
         outputs = _write_outputs(
             workspace, sample, payload, records, consensus_by_reference,
@@ -146,6 +180,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
 
         if not keep_intermediates:
             _remove(os.path.join(workspace, sample + "_nr.fasta"))
+            _remove(os.path.join(workspace, sample + "_nr_nohost.fasta"))
 
         manifest.finish("completed", flags=flags)
         manifest.write(workspace)
@@ -158,18 +193,57 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         raise
 
 
-def _load_catalogue(database):
-    """Accept a catalogue directory, a catalogue file, or a BLAST database stem."""
+def _host_files(stem):
+    """Name, size and checksum of the host database's sequence volumes.
 
-    if os.path.isdir(database):
-        catalogue = Catalogue.load(database)
-        stem = os.path.join(database, catalogue.metadata.get("blast_db_name", "sequences"))
+    The host database decides which reads never reach the virus search, so a
+    result has to be traceable to it in the same way as to the catalogue.
+    """
+
+    from virusmapper.core.catalogue import file_sha256
+
+    directory, base = os.path.split(stem)
+    files = []
+    for name in sorted(os.listdir(directory or ".")):
+        if name.startswith(base + ".") and name.endswith((".nsq", ".nal")):
+            path = os.path.join(directory, name)
+            files.append({"name": name, "bytes": os.path.getsize(path),
+                          "sha256": file_sha256(path)})
+    return files
+
+
+def _load_catalogue(database, progress=None):
+    """Accept a catalogue directory, a catalogue file, or a BLAST database stem.
+
+    For a catalogue (a directory, or its ``catalogue.json``) a missing BLAST
+    index is built here, so a first run needs no separate step. An index that
+    exists is used as it is.
+    """
+
+    from virusmapper.core import index
+
+    if os.path.isdir(database) or database.endswith(".json"):
+        catalogue, _directory, _sequences, stem = index.locate(database)
+        index.ensure(database, progress=progress)
         return catalogue, stem
-    if database.endswith(".json") or database.endswith(".tsv"):
-        return Catalogue.load(database), os.path.splitext(database)[0]
+
+    directory = os.path.dirname(os.path.abspath(database))
+    if database.endswith(".tsv"):
+        # A legacy table read directly. Its index, if it has one, sits beside
+        # it under whatever name the thesis installation gave it.
+        stems = sorted(
+            os.path.join(directory, name[:-4])
+            for name in os.listdir(directory) if name.endswith(".nin")
+        )
+        if len(stems) != 1:
+            raise FileNotFoundError(
+                "%s is a legacy table with %s BLAST index beside it. Convert it "
+                "to a catalogue first: virusmapper db import %s --out <directory>"
+                % (database, "no" if not stems else "more than one", database)
+            )
+        return Catalogue.load(database), stems[0]
 
     # A BLAST database stem: look for the catalogue beside it.
-    directory = os.path.dirname(os.path.abspath(database))
     for candidate in ("catalogue.json", "database_viral.tsv"):
         path = os.path.join(directory, candidate)
         if os.path.isfile(path):

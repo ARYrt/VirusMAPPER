@@ -40,8 +40,8 @@ class AnalysisWorkflow:
         if self.running:
             return False
         if not self.settings.database:
-            self.events.put(("error", "No reference database was found. Install one, or "
-                                      "use the command line with --db."))
+            self.events.put(("error", "Choose a reference database first, with the "
+                                      "'Choose...' button beside 'Database'."))
             return False
         self.result = None
         self.error = None
@@ -63,7 +63,11 @@ class AnalysisWorkflow:
             )
             self.events.put(("done", result))
         except Exception as error:  # reported, never swallowed
-            self.events.put(("error", "%s\n\n%s" % (error, traceback.format_exc())))
+            # The message is written for the person at the window. The traceback
+            # is for whoever is asked to help, so it goes to the console and
+            # not into a dialog box.
+            traceback.print_exc()
+            self.events.put(("error", "%s: %s" % (type(error).__name__, error)))
 
     def drain(self):
         """Called from the window on a timer. Returns the events to act on."""

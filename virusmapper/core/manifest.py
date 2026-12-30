@@ -6,7 +6,10 @@ import os
 import platform
 import sys
 
-MANIFEST_VERSION = "1.0"
+from virusmapper.core import constraints
+
+# 1.1 adds the `constraints` block. Additive, so a 1.0 reader still works.
+MANIFEST_VERSION = "1.1"
 
 
 def _now():
@@ -47,6 +50,10 @@ class RunManifest:
             "outputs": [],
             "flags": [],
             "error": None,
+            # The manifest is the file that gets kept, so it carries the limits
+            # of what any output listed above may be taken to mean. Written on
+            # a failed run too.
+            "constraints": constraints.as_record(),
         }
 
     def __getitem__(self, key):

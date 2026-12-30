@@ -16,7 +16,11 @@
       "pairs": 2400,
       "read_length": 101,
       "seed": 20261230,
-      "expected_outcome": "PVY and PVX detected; the other three references absent."
+      "expected_outcome": "PVY and PVX detected; the other three references absent.",
+      "expected_calls": {
+        "NC_001616.1": "detected",
+        "NC_011620.1": "detected"
+      }
     },
     {
       "sample": "demo_divergent",
@@ -29,7 +33,10 @@
       "pairs": 1200,
       "read_length": 101,
       "seed": 20261231,
-      "expected_outcome": "a divergent potyvirus below the 90 percent species demarcation."
+      "expected_outcome": "a divergent potyvirus below the 90 percent species demarcation.",
+      "expected_calls": {
+        "NC_001616.1": "weak"
+      }
     },
     {
       "sample": "demo_negative",
@@ -42,7 +49,8 @@
       "pairs": 600,
       "read_length": 101,
       "seed": 20261232,
-      "expected_outcome": "no virus reported."
+      "expected_outcome": "nothing reported: no reference in the catalogue has a retained alignment.",
+      "expected_calls": {}
     }
   ]
 }

@@ -159,7 +159,9 @@ One thing the Drive folder does **not** contain, and this is the one remaining m
     still have the query or the script, it is the single most valuable thing left to recover.
     Without it, VirusMAPPER's `db build` records its own criteria explicitly rather than inheriting
     undocumented ones, which is the right thing to do regardless but means the two databases are not
-    comparable.
+    comparable. Until then VirusMAPPER treats the 2020 snapshot as a **thesis test database**
+    — built for the thesis and, by Ary's account, exercised then against real laboratory sequencing
+    outputs — and never presents it as an audited reference catalogue.
 
 And one observation that is not a question but that you should know, because it affects how the
 work is described:

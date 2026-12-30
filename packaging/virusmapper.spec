@@ -8,10 +8,10 @@
 # the user can see. The folder also lets the reference database sit beside the
 # program, which is what the walkthroughs tell people to do.
 #
-# The bundled BLAST+ binaries come from packaging/vendor/<platform>/, written
-# by packaging/fetch_blast.py. core.tools looks there before PATH, so a user
-# who already has BLAST+ installed is not overridden by surprise -- see
-# virusmapper/core/tools.py.
+# The bundled BLAST+ binaries -- and on Windows the DLLs beside them -- come
+# from packaging/vendor/<platform>/, written by packaging/fetch_blast.py. The
+# entry point appends their folder to PATH, so a user who already has BLAST+
+# installed is not overridden by surprise. See packaging/entrypoint.py.
 
 import os
 import sys
@@ -34,12 +34,10 @@ if os.path.isdir(VENDOR):
         if os.path.isfile(path) and not name.endswith(".txt"):
             binaries.append((path, "blast"))
 
-datas = [
-    (os.path.join(ROOT, "testdata"), "testdata"),
-    (os.path.join(ROOT, "docs"), "docs"),
-    (os.path.join(ROOT, "README.md"), "."),
-    (os.path.join(ROOT, "CHANGELOG.md"), "."),
-]
+# Only what the program itself reads at run time goes inside the bundle. The
+# test files and the documents are copied beside the executable after the
+# build, at the bottom of this file, because they are for the user.
+datas = []
 if os.path.isdir(VENDOR):
     datas.append((os.path.join(VENDOR, "BLAST_VERSION.txt"), "blast"))
 
@@ -49,9 +47,17 @@ analysis = Analysis(  # noqa: F821
     binaries=binaries,
     datas=datas,
     # tkinter is imported lazily by `virusmapper gui` and must be collected, but
-    # matplotlib and seaborn are genuinely optional: the plots are skipped with
-    # a flag when they are absent, and including them triples the bundle.
-    hiddenimports=["tkinter", "tkinter.filedialog", "tkinter.messagebox"],
+    # matplotlib is genuinely optional: the coverage figures are skipped when it
+    # is absent, and including it triples the bundle.
+    hiddenimports=[
+        "tkinter", "tkinter.filedialog", "tkinter.messagebox", "tkinter.ttk",
+        # Imported lazily by `virusmapper gui`, so the analysis does not see them.
+        "virusmapper.app", "virusmapper.ui", "virusmapper.guiconfig",
+        "virusmapper.workflow",
+    ],
+    # The window needs only tkinter. Pillow was imported by the first version
+    # of the window and excluded here, so `virusmapper gui` could not have
+    # started from a bundle.
     excludes=["matplotlib", "seaborn", "numpy", "pandas", "PIL", "pytest"],
     noarchive=False,
 )
@@ -64,15 +70,40 @@ executable = EXE(  # noqa: F821
     exclude_binaries=True,
     name="virusmapper",
     console=True,
+    # The program's own files stay in `_internal/`, PyInstaller's default.
+    # Putting them beside the executable (contents_directory=".") was tried
+    # and breaks on Linux and macOS: the executable is a file called
+    # `virusmapper` and the package is also called `virusmapper`, and the
+    # frozen importer then fails with "No module named 'virusmapper.cli'".
     # No code-signing certificate, by decision. See docs/walkthrough-*.md for
     # what each operating system shows the user as a result.
     codesign_identity=None,
     entitlements_file=None,
 )
 
-COLLECT(  # noqa: F821
+collected = COLLECT(  # noqa: F821
     executable,
     analysis.binaries,
     analysis.datas,
     name="VirusMAPPER",
 )
+
+# The walkthroughs tell the user to type, from the unpacked folder,
+#     virusmapper db index testdata/catalogue
+# so `testdata/` and `docs/` have to sit beside the executable. PyInstaller 6
+# puts bundled data under `_internal/`, one level down, where that command
+# would not find it. They are copied to the top level here instead. A BLAST
+# index built during development is left behind: an index is derived data and
+# is rebuilt on the user's machine by the BLAST+ that will read it.
+import shutil  # noqa: E402
+
+for folder in ("testdata", "docs"):
+    target = os.path.join(collected.name, folder)
+    if os.path.isdir(target):
+        shutil.rmtree(target)
+    shutil.copytree(
+        os.path.join(ROOT, folder), target,
+        ignore=shutil.ignore_patterns("sequences.n??", "__pycache__"),
+    )
+for document in ("README.md", "CHANGELOG.md"):
+    shutil.copy(os.path.join(ROOT, document), os.path.join(collected.name, document))

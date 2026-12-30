@@ -131,6 +131,13 @@ class Catalogue:
             )
         metadata = {key: value for key, value in document.items() if key != "records"}
         metadata["format"] = "json"
+        # Computed from the files as they are now, not read from a field in
+        # them, so the run manifest records the catalogue that was actually
+        # searched. A stored checksum would still say the old thing after an
+        # edit. The documents promised this from the start and only the legacy
+        # table path did it.
+        metadata["catalogue_sha256"] = file_sha256(path)
+        metadata["sequence_sha256"] = file_sha256(fasta) if os.path.isfile(fasta) else None
         return cls(references, metadata)
 
     @classmethod
@@ -173,6 +180,13 @@ class Catalogue:
                 )
         metadata = {
             "format": "legacy-tsv",
+            "catalogue_class": "legacy_table",
+            "catalogue_class_description": (
+                "A table in the thesis version's 13-column format, read directly: "
+                "no version, no build date, no topology, no record of how it was "
+                "curated. Convert it with `virusmapper db import` to give it a "
+                "manifest."
+            ),
             "catalogue_id": os.path.basename(path),
             "version": None,
             "ictv_msl": None,

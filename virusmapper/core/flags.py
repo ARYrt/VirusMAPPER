@@ -21,6 +21,11 @@ VOCABULARY = {
     "input_mate_mismatch": ("input", ERROR, "mates disagree on compression or record count"),
     "dedup_strand_collapsed": ("dedup", INFO, "reads collapsed with their reverse complement"),
     "host_filter_skipped": ("host", INFO, "no host database supplied"),
+    "host_reads_subtracted": (
+        "host",
+        INFO,
+        "reads matching the host database were removed before the virus search",
+    ),
     "ref_low_breadth": ("call", WARN, "breadth of coverage below the reporting floor"),
     "ref_low_depth": ("call", WARN, "median depth below the floor"),
     "ref_single_read": ("call", WARN, "exactly one collapsed read; reported, not dropped"),
