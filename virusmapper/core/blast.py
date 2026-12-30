@@ -157,13 +157,18 @@ def parse_tabular(path, multiplicities=None, phreds=None, max_evalue=None,
             )
 
 
+#: References kept for one read. A read counts for each of them, which is why a
+#: catalogue with many records of one virus reports many of them (core/groups.py).
+MAX_TARGET_SEQS = 50
+
+
 class DiscontiguousMegablast:
     """``blastn -task dc-megablast`` against a local database."""
 
     name = "dc-megablast"
 
     def __init__(self, database, threads=None, template_length=21,
-                 template_type="coding_and_optimal", max_target_seqs=50):
+                 template_type="coding_and_optimal", max_target_seqs=MAX_TARGET_SEQS):
         self.database = database
         self.threads = threads
         self.template_length = template_length

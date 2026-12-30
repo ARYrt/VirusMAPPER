@@ -160,6 +160,10 @@ export" the original brief asked for.
 ### Tier 2 — High value, real work.
 
 **5. Best-hit assignment and genus-level aggregation.** *Three to five days.*
+*Seen for real on 30 December 2026:* the demo sample against a catalogue of
+36,521 references gave a 56-page report, one row for every isolate the reads
+aligned to. The reports now show such a list by name group, which makes it
+readable and changes nothing about the counting. This item is the counting.
 This is a genuine gap, not a feature, and it is demonstrable in one command. A
 read currently contributes to the pileup of every reference it hits, up to 50
 targets. Building a catalogue with the same PVY genome under two accessions and

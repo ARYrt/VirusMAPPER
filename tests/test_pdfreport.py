@@ -72,6 +72,114 @@ class ProcessorLineTests(unittest.TestCase):
             "--threads 8, the search shared by database, the host step shared by query")
 
 
+class StructureGreenTests(unittest.TestCase):
+    """The university green marks the structure of a page and never a result.
+
+    On a result green reads as healthy, so no mark, call, score or word is
+    ever drawn in it. The window keeps the same rule.
+    """
+
+    @staticmethod
+    def luminance(colour):
+        parts = [int(colour[index:index + 2], 16) / 255.0 for index in (1, 3, 5)]
+        parts = [part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4
+                 for part in parts]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+    def contrast(self, one, other):
+        high, low = sorted((self.luminance(one), self.luminance(other)), reverse=True)
+        return (high + 0.05) / (low + 0.05)
+
+    @staticmethod
+    def blocks(page):
+        """The drawing calls of a page, each from its ``q`` to its ``Q``."""
+
+        found, current = [], None
+        for op in page._ops:
+            if op == "q":
+                current = []
+            elif op == "Q" and current is not None:
+                found.append(current)
+                current = None
+            elif current is not None:
+                current.append(op)
+        return found
+
+    def green_blocks(self, page, paper="dark"):
+        operand = pdfcanvas._rgb(pdfreport._PALETTES[paper]["structure"])
+        return [block for block in self.blocks(page)
+                if any(op in (operand + " rg", operand + " RG") for op in block)]
+
+    def a_document(self, paper="dark", records=None):
+        """A whole run report, kept as pages instead of being saved."""
+
+        from tests.test_groups import a_run_folder, many_isolates
+
+        kept = []
+        with tempfile.TemporaryDirectory() as work:
+            directory = a_run_folder(work, many_isolates() if records is None else records)
+            with mock.patch.object(pdfcanvas.Document, "save", autospec=True,
+                                   side_effect=lambda document, path: kept.append(document)):
+                pdfreport.write_run_pdf(directory, paper=paper, created=WHEN)
+        return kept[0]
+
+    def test_it_is_the_university_green_and_is_darkened_for_white_paper(self):
+        dark, light = pdfreport._PALETTES["dark"], pdfreport._PALETTES["light"]
+        self.assertEqual(pdfreport.STRUCTURE_GREEN, "#94b43b")
+        self.assertEqual(dark["structure"], pdfreport.STRUCTURE_GREEN)
+        # A thin line has to stand out from its page: three to one at least.
+        self.assertGreaterEqual(self.contrast(dark["structure"], dark["page"]), 3.0)
+        self.assertGreaterEqual(self.contrast(light["structure"], light["page"]), 3.0)
+        self.assertLess(self.contrast(pdfreport.STRUCTURE_GREEN, light["page"]), 3.0)
+
+    def test_every_page_has_it_in_the_header_the_footer_and_the_section_bars(self):
+        for paper in pdfreport.PAPERS:
+            with self.subTest(paper=paper):
+                document = self.a_document(paper)
+                for page in document.pages:
+                    green = self.green_blocks(page, paper)
+                    strokes = [block for block in green if any(op.endswith(" RG") for op in block)]
+                    fills = [block for block in green if any(op.endswith(" rg") for op in block)]
+                    self.assertGreaterEqual(len(strokes), 2)   # header line and footer line
+                    self.assertGreaterEqual(len(fills), 1)     # at least one section bar
+
+    def test_no_word_is_ever_written_in_it(self):
+        for paper in pdfreport.PAPERS:
+            document = self.a_document(paper)
+            for page in document.pages:
+                for block in self.green_blocks(page, paper):
+                    self.assertFalse(any(op == "BT" or op.startswith("BT ") for op in block),
+                                     "text drawn in the structure green: %r" % (block[:6],))
+
+    def test_no_figure_uses_it(self):
+        from tests.test_groups import many_isolates
+
+        records = many_isolates()[:9]
+        for paper in pdfreport.PAPERS:
+            c = pdfreport._PALETTES[paper]
+            document = pdfcanvas.Document("figures")
+            page = document.new_page(background=c["page"])
+            pdfreport._donut(page, c, 36, 60, 232,
+                             {"total": 4800, "aligned": 4000, "unaligned": 700, "host": 100})
+            pdfreport._scatter(page, c, 280, 60, 280, 186, records, 90.0)
+            pdfreport._scatter(page, c, 280, 300, 280, 186, records, 90.0,
+                               labels={record["reference"]: "A group (3)" for record in records})
+            pdfreport._strip(page, c, 36, 520, 220, 13, records[0]["position_bins"])
+            self.assertEqual(self.green_blocks(page, paper), [])
+
+    def test_a_table_uses_it_for_the_rule_under_its_header_and_for_no_row(self):
+        from tests.test_groups import many_isolates
+
+        c = pdfreport._PALETTES["dark"]
+        document = pdfcanvas.Document("table")
+        flow = pdfreport._Flow(document, c, "Run report", "sample")
+        before = len(self.green_blocks(flow.page))
+        pdfreport._table(flow, pdfreport.REFERENCE_COLUMNS,
+                         pdfreport._reference_rows(many_isolates()[:12]))
+        self.assertEqual(len(document.pages), 1)
+        self.assertEqual(len(self.green_blocks(flow.page)) - before, 1)
+
+
 class NamesTests(unittest.TestCase):
     """What needs no run to check."""
 
@@ -145,6 +253,8 @@ class ReportTests(unittest.TestCase):
                 manifest = self.manifest_of(sample)
                 self.assertEqual(manifest["report_pdf"]["written"], True)
                 self.assertEqual(manifest["report_pdf"]["name"], sample + "_R1_report.pdf")
+                # A handful of references: every one has its own row.
+                self.assertIs(manifest["report_pdf"]["summarised"], False)
                 kinds = [output["kind"] for output in manifest["outputs"]]
                 self.assertIn("report_pdf", kinds)
                 self.assertEqual(self.runs[sample].payload["outputs"]["report_pdf"],

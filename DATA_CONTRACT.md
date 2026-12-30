@@ -40,8 +40,9 @@ an addition: nothing an earlier reader used has moved.
 **Revision 5 (2026-12-30): the PDF report, the consolidated report, and how threads are
 shared.** Every run writes `<sample>_report.pdf` and the manifest gains `report_pdf` and a
 `report` stage (§5, §5.4). `virusmapper consolidate` writes one report and one table over several
-runs (§5.5). `resources` gains `threads_shared` and `threads_shared_host` (§5.3). All of it is
-still manifest version 1.2,
+runs (§5.5). `resources` gains `threads_shared` and `threads_shared_host` (§5.3). A run that
+reports more than 20 references is shown by name group in the reports, and `report_pdf` gains
+`summarised` (§5.4). All of it is still manifest version 1.2,
 which had not left the development branch, and all of it is an addition.
 
 ---
@@ -509,7 +510,8 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
   "outputs": [ { "path": "…_summary.tsv", "kind": "summary_tsv", "sha256": "sha256:…" } ],
                                              // kinds: summary_tsv, results_json, hits_jsonl,
                                              // consensus_fasta, report_pdf
-  "report_pdf": { "written": true, "name": "plot_7_report.pdf", "seconds": 0.012 },   // see 5.4
+  "report_pdf": { "written": true, "name": "plot_7_report.pdf", "seconds": 0.012,
+                  "summarised": false },     // see 5.4
   "flags": [],
   "resources": {                             // what the run asked for and what it took; see 5.3
     "threads_requested": 8,                  // the --threads value; null when none was given
@@ -681,9 +683,13 @@ Every completed run writes `<sample>_report.pdf` into its results folder and lis
 with the kind `report_pdf`. `report_pdf` in the manifest says what happened:
 
 ```jsonc
-{ "written": true,  "name": "plot_7_report.pdf", "seconds": 0.012 }
+{ "written": true,  "name": "plot_7_report.pdf", "seconds": 0.012, "summarised": false }
 { "written": false, "error": "OSError: [Errno 28] No space left on device" }
 ```
+
+`summarised` is `true` when the run reports more than 20 references and the pages therefore show
+one row per name group (below). A manifest written before this key existed has none; read a
+missing key as `false`.
 
 - **The PDF is a view of the run's own files and holds nothing they do not.** It is drawn from
   `<sample>_results.json` and `run_manifest.json` as they are on disk, by the same function that
@@ -706,9 +712,36 @@ with the kind `report_pdf`. `report_pdf` in the manifest says what happened:
   them, labelled as what the submitter stated; the QC flags; the four constraint paragraphs; and
   the run record: thresholds, seconds per stage, processors, peak memory, "Graphics card: not
   used", and the output files with the start of their checksums.
+- **A long list is shown by name group.** A read is counted for every reference it aligns to, up
+  to 50 of them, so a catalogue with many records of one virus reports many of them for the same
+  reads: one virus can come back as several hundred references. When a run reports more than 20
+  references (`groups.SUMMARY_ABOVE`), the figure has one mark and the table one row for each
+  *name group*, and the histograms are drawn for the same rows. A name group is every reported
+  reference whose name starts the same, up to the word that ends in "virus" or "viroid" and the
+  single letter or number after it; where the catalogue has an ICTV species for a record, that
+  is its group. A group is shown by its *leading reference*, the one with the strongest call,
+  then the most reads, breadth and identity, and that row is the reference's own row: accession,
+  call, reads, RPM, breadth, identity, score and flags together. The line under it gives the
+  number of references in the group, how many have each call, and the range of their mean
+  identities. At most 40 groups have a row, and the page says how many there are.
+  **A name group is a way to read a long list. It is made from the names in the catalogue, it is
+  not a species assignment, no call is changed by it, and the tool does not decide which record
+  of a group is the one in the sample.** The pages say all of this in words. Every reference
+  keeps its own row in `<sample>_summary.tsv` and in `<sample>_results.json`, which are not
+  summarised. `virusmapper report RUN --pdf --full` writes `<sample>_report_full.pdf` beside
+  the run's report, with a row for every reference; like the light copy it is not listed in the
+  manifest. The text report printed at the end of a run and by `virusmapper report RUN` is
+  summarised by the same rule, and `--full` prints every row.
 - **Paper.** The run's own report is the dark one. `--paper light` writes a second file,
   `<sample>_report_light.pdf`, with the same text on white, for printing. It is not listed in the
   manifest, which records what the run itself wrote.
+- **The green marks the structure of a page and never a result.** The university green
+  (`#94B43B`) is used for the line under the page header, the line over the footer, the bar
+  before the title and before each section heading, and the rule under a table's header. It is
+  there so that the eye finds the sections. No mark in a figure, no call, identity, score or
+  flag and no word is drawn in it, because on a result green would read as healthy. On white
+  paper the same green is darkened to `#76902F` so that a thin line still shows. The window
+  follows the same rule.
 - **How it is made.** `virusmapper/core/pdfcanvas.py` writes PDF 1.4 with the 14 standard fonts
   and no embedded files, from the Python standard library alone (ADR-027). The same run and the
   same moment give the same bytes.
@@ -724,6 +757,13 @@ searches nothing again.
 | `consolidated_report.pdf` | the runs side by side: a table of the runs, where the reads went in each, a reference-by-run table whose cells give call, identity, score and flag count together, and the companion table |
 | `consolidated_table.tsv` | the companion table, one row per sample and reference; `#` comment lines at the top carry the constraints |
 | `consolidated.json` | every run that went in, the rows, the warnings, and the `constraints` block of §5.1 |
+
+When the runs name more than 20 references between them, the reference-by-run table of the PDF
+becomes a name-group-by-run table: a cell is the group's leading reference in that run (§5.4),
+with its accession and the number of references the group has there. A run that reports more
+than 20 references has one row per name group in the PDF's companion table, and its histograms
+are those of the leading references. `consolidated_table.tsv` and `consolidated.json` are never
+summarised: they hold every reference of every run.
 
 The table's columns, in order: `run_number`, `sample`, `run_id`, `results_folder`, `catalogue`,
 `catalogue_version`, `reference`, `name`, `call`, `confidence_percent`, `reads`, `rpm`,

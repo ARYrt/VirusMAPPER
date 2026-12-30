@@ -16,7 +16,7 @@ breaks any downstream parser on a field containing a tab or a newline.
 import json
 import re
 
-from virusmapper.core import constraints
+from virusmapper.core import blast, constraints, groups
 
 _UNSAFE = re.compile(r"[\s|>]+")
 
@@ -180,13 +180,31 @@ def host_line(run):
         host.get("reads_removed", 0), total, share, host.get("name", "?"))
 
 
-def render_text_report(payload):
+def _text_row(record):
+    identity = record["identity"]["mean_percent"]
+    return "%-14s %-30s %-16s %8s %10s %7.1f%% %6s%% %5.1f" % (
+        record["reference"],
+        str(record["taxonomy"]["name"])[:30],
+        record["call"],
+        record["reads"]["total"],
+        record["reads"]["rpm"],
+        100 * record["coverage"]["breadth_fraction"],
+        "n/a" if identity is None else ("%.1f" % identity),
+        record["confidence_percent"],
+    )
+
+
+def render_text_report(payload, full=False):
     """The plain-text summary the CLI prints. Deliberately unglamorous.
 
     The wording is neutral by design: a row says reads aligned to a reference,
     not that a plant is infected. The call, the mean identity and the flags are
     on the same line, because reading any one of them alone is how a divergent
     hit gets mistaken for the species named beside it.
+
+    A run that reports more than ``groups.SUMMARY_ABOVE`` references is
+    printed by name group, one row for each group's leading reference, and
+    says where every reference is. ``full`` prints a row for each instead.
     """
 
     lines = []
@@ -216,33 +234,55 @@ def render_text_report(payload):
     lines.append("")
 
     records = payload.get("viruses", [])
+    header = "%-14s %-30s %-16s %8s %10s %8s %7s %6s" % (
+        "ACCESSION", "CLOSEST REFERENCE", "CALL", "READS", "RPM", "BREADTH", "IDENT", "CONF")
     if not records:
         lines.append("No reference in this catalogue had a retained alignment.")
         lines.append(
             "A virus absent from the catalogue above cannot be reported, so this "
             "is not evidence that the sample is free of viruses."
         )
+    elif groups.is_long(records) and not full:
+        grouped = groups.groups_of(records)
+        calls = {}
+        for record in records:
+            calls[record.get("call")] = calls.get(record.get("call"), 0) + 1
+        lines.append("Reads aligned to %d references (%s) in %d name group%s." % (
+            len(records), groups.calls_text(calls), len(grouped),
+            "" if len(grouped) == 1 else "s"))
+        lines.append("This is sequence similarity, not a diagnosis.")
+        lines.append("")
+        lines.extend(constraints._wrap(groups.WHY_MANY % blast.MAX_TARGET_SEQS, 79))
+        lines.append("")
+        lines.extend(constraints._wrap(
+            "One row per name group: its leading reference, the one with the strongest "
+            "call, then the most reads. " + groups.RULE, 79))
+        lines.append("")
+        lines.append(header)
+        shown = grouped[:groups.GROUP_LIMIT]
+        for group in shown:
+            lines.append(_text_row(group["leader"]))
+            lines.append("%-14s   -> %s" % ("", groups.line(group)))
+            note = below_demarcation_note(group["leader"])
+            if note:
+                lines.append("%-14s   -> %s" % ("", note))
+        lines.append("")
+        if len(shown) < len(grouped):
+            lines.append("The %d strongest name groups of %d are printed."
+                         % (len(shown), len(grouped)))
+        lines.extend(constraints._wrap(
+            "Every one of the %d references has its own row in %s_summary.tsv, in the "
+            "results folder. `virusmapper report RUN --full` prints them all."
+            % (len(records), run.get("sample", "SAMPLE")), 79))
     else:
         lines.append(
             "Reads aligned to the following references. This is sequence "
             "similarity, not a diagnosis."
         )
         lines.append("")
-        lines.append("%-14s %-30s %-16s %8s %10s %8s %7s %6s" % (
-            "ACCESSION", "CLOSEST REFERENCE", "CALL", "READS", "RPM",
-            "BREADTH", "IDENT", "CONF"))
+        lines.append(header)
         for record in records:
-            identity = record["identity"]["mean_percent"]
-            lines.append("%-14s %-30s %-16s %8s %10s %7.1f%% %6s%% %5.1f" % (
-                record["reference"],
-                str(record["taxonomy"]["name"])[:30],
-                record["call"],
-                record["reads"]["total"],
-                record["reads"]["rpm"],
-                100 * record["coverage"]["breadth_fraction"],
-                "n/a" if identity is None else ("%.1f" % identity),
-                record["confidence_percent"],
-            ))
+            lines.append(_text_row(record))
             note = below_demarcation_note(record)
             if note:
                 lines.append("%-14s   -> %s" % ("", note))

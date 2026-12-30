@@ -270,6 +270,15 @@ catalogue, the first page is marked INCLUDES TEST RUNS.
 To write one run's PDF again, or a copy on white for printing, give its folder
 to `report` with `--pdf`, and add `--paper light` for the printing copy.
 
+With a catalogue of your own the list can get long: a read counts for every
+reference it aligns to, so one virus with many isolates in the catalogue comes
+back as many references. When a run reports more than 20 of them, the report
+and the PDF show one row per *name group* (references whose names start the
+same, such as every "Potato virus Y" record) and say how many references each
+group has. Nothing is dropped: every reference keeps its row in
+`SAMPLE_summary.tsv`, and `report` with `--full` shows them all. A name group
+is a way to read a long list, not a species assignment.
+
 ## 7. The arguments
 
 Every option is written down in **[docs/arguments.md](arguments.md)**, which is

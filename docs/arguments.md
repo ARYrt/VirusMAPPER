@@ -197,6 +197,11 @@ build is read the same way.
 | `--json` | print the results file instead of the text report |
 | `--pdf` | write `SAMPLE_report.pdf` into the results folder: the same file every run already leaves there |
 | `--paper` | `dark`, as on screen (the default), or `light` for printing. The light one is written beside the dark one as `SAMPLE_report_light.pdf`, so the run's own report is kept |
+| `--full` | for a run that reports more than 20 references. Such a run is printed, and drawn in its PDF, by *name group*: one row for the leading reference of each group of references whose names start the same. `--full` gives every reference its own row instead. With `--pdf` it is written beside the run's report as `SAMPLE_report_full.pdf` |
+
+A name group is a way to read a long list. It is made from the names in the
+catalogue and is not a species assignment. Every reference always has its own
+row in `SAMPLE_summary.tsv`, summarised or not.
 
 ### `consolidate`
 
