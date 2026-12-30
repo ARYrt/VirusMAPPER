@@ -173,9 +173,10 @@ in the database.
 
 ![A run on the bundled positive sample, captured from the terminal](docs/images/terminal-run-positive.svg)
 
-*A real run on the bundled `demo_positive` sample, down to the table; the blocks,
-the flags and the closing paragraphs follow it and are shown in full under
-[Interpreting results](#interpreting-results). The terminal pictures are
+*A real run on the bundled `demo_positive` sample: what the program is going to
+work on, one line for each step, and the report down to its table. The QC flags
+and the constraints in full follow the table and are not in the picture. The
+terminal pictures are
 regenerated from actual runs by `scripts/make_readme_images.py`. The pictures of
 the window are photographs of it running on each system, taken by
 `scripts/capture_window.py`. None is a mock-up. In the animation at the top the
@@ -213,21 +214,13 @@ keep their names, so no link and no command changed.
 The thesis version was a single 1,640-line file with a Tkinter window, no tests,
 no CI and no command line, distributed as a Google Drive zip. A
 [Phase 1 audit](docs/project/AUDIT_REPORT.md) found several defects that changed reported
-results. All are fixed, each with a test that names it. The ones that mattered
-most:
+results. All are fixed, each with a test that names it.
 
-- Reads were collapsed against their **plain complement without reversing**, so
-  opposite-strand reads never collapsed together and every multiplicity, depth
-  and read count was wrong in a strand-dependent way.
-- A **tie in the consensus vote appended nothing**, so the call list grew shorter
-  than the genome and every base after the tie was paired with the wrong
-  reference base.
-- **Alignment gaps advanced reference and query together**, so one insertion
-  displaced everything downstream.
-- The **SAM FLAG was compared to the string `"256"`**, so every combined flag —
-  272, 2048, 2304 — entered the pileup.
-- Detection rested on a **bare 10% breadth gate** with no depth, read, identity
-  or E-value floor.
+The thesis version miscounted reads, skipped bases, shifted the alignment out of
+step, let mixed flags slip through, and called findings on evidence that was too
+thin. In short, its author did not know how to program yet. The exact faults,
+one by one, are in the audit and in the
+[change log](docs/project/CHANGELOG.md).
 
 Since then the engine has been checked against a known answer, which it never
 had been: reads simulated from five complete genomes at a known 95% identity
@@ -268,8 +261,8 @@ About fifteen minutes, most of it reading.
 ### From source
 
 Python 3.9 or later, and **BLAST+** (`blastn` and `makeblastdb`; plus
-`dustmasker` and `windowmasker` if you want to build a masked database, and
-`blastdbcmd` to import an existing BLAST database).
+`dustmasker`, `windowmasker` and `convert2blastmask` if you want to build a
+masked database, and `blastdbcmd` to import an existing BLAST database).
 
 ```sh
 git clone https://github.com/ARYrt/VirusMAPPER.git
@@ -349,9 +342,10 @@ same thing explicitly and is how a stale or unreadable index is rebuilt.
 
 ![The stages of a VirusMAPPER run, in order: 1. Read and collapse, 2. Remove host reads (optional), 3. Search, 4. Score, 5. Write the report.](docs/images/pipeline-stages.svg)
 
-The five names are the ones the progress lines, the PDF report and the optional
-window use; they come from one module, `virusmapper/core/stages.py`. No stage
-uses a graphics card: BLAST+ runs on the processor.
+The five names are the ones the PDF report and the optional window use; they
+come from one module, `virusmapper/core/stages.py`. The five step lines in the
+terminal are the same five stages, in the same order. No stage uses a graphics
+card: BLAST+ runs on the processor.
 
 ### The commands
 
@@ -404,25 +398,38 @@ help.
 
 ### What a run prints
 
-The terminal tells a run as a numbered story, in plain text with no colour:
+Plain text with no colour, in three parts:
 
-1. the program's name and, under `Parameters`, every setting it understood,
-   also the ones you did not give;
-2. five numbered steps (collapse repeated reads, host filter, catalogue search,
-   scoring, report files), each ending with its own numbers and its own time. A
-   step that was not chosen is still shown and says so;
-3. `Results`: the notice, the table, one short block for each reference with one
-   fact to a line, the QC flags and the constraints in full;
-4. the time of the whole run, as the last line.
+1. **What it is going to work on.** The program's name, then the reads, the
+   catalogue, the host database and the results folder as you gave them, and
+   every setting you changed. A setting you left alone is not listed.
+2. **One line for each of the five steps**: grouping identical reads, removing
+   host reads, searching the catalogue, scoring each reference, writing the
+   files. The name of a step appears when the step starts, and what it did and
+   how long it took are added when it ends. A step that was left out is still a
+   line and says why. `Finished in` gives the time of the whole run.
+3. **The report**: the notice, the table, the QC flags and the constraints in
+   full, and then where your files are and which one to open first.
 
-The steps go to the error stream and the result to the standard output, so
-`virusmapper run ... > result.txt` holds the result and nothing else, and
-`--json` prints JSON only. **If a step fails, the output ends there** with
-`Stopped in step N.` and the error: no `Results` heading is printed over an
-empty list, which would read as a sample in which nothing was found. The other
-commands that do long work (`db build`, `db import`, `stress`, `benchmark`)
-print in the same form. The form follows the terminal output of PVDP; the words
-are this tool's own.
+The step lines of the bundled `demo_positive` sample:
+
+```
+  [1/5] Grouping identical reads ....... 4,800 reads, 4,097 different    0.05 s
+  [2/5] Removing host reads ............ skipped (no host database)           -
+  [3/5] Searching the catalogue ........ 4,097 alignments kept           0.58 s
+  [4/5] Scoring each reference ......... 2 references                    0.13 s
+  [5/5] Writing the files .............. 7 files                         0.02 s
+
+  Finished in 0.82 s
+```
+
+The first two parts go to the error stream and the report to the standard
+output, so `virusmapper run ... > report.txt` holds the report and nothing else,
+and `--json` prints JSON only. **If a step fails, its line ends with `stopped`
+and only the error follows**: no report is printed over an empty list, which
+would read as a sample in which nothing was found. The other commands that do
+long work (`db build`, `db import`, `stress`, `benchmark`) print in the same
+form.
 
 ### What a run writes
 
@@ -455,6 +462,12 @@ library, so it is written on every system and adds nothing to install. A run
 whose results are complete never fails because the PDF could not be written: the
 manifest says so, and `virusmapper report RUN --pdf` writes it afterwards.
 `--paper light` writes a second copy on white, for printing.
+
+**A long list is shown by name group.** A run that reports more than 20
+references is printed, and drawn in its PDF, with one row for each group of
+references whose names start the same. Every reference stays in the summary
+table and the results file, and `virusmapper report RUN --full` prints them
+all. A name group is a way to read a long list, not a species assignment.
 
 **Several runs, one report.** `virusmapper consolidate RUN [RUN ...]` takes
 results folders, or a folder that holds several, and writes a new folder
@@ -506,9 +519,8 @@ row so that you can, and no interface shows one without the others.
 
 ![The report for the bundled divergent sample](docs/images/report-divergent.svg)
 
-*The whole `Results` part of a run on the bundled `demo_divergent` sample, which
-was simulated at 85% identity to Potato virus Y. The steps before it are the
-same as in the first picture and are not repeated here.*
+*The report for the bundled `demo_divergent` sample, down to its QC flags. The
+sample was simulated at 85% identity to Potato virus Y.*
 
 That sample is the reason for the rule. Its `CONF` is 100.0 and its call is
 still `weak`, because its identity is below the 90% species demarcation. The

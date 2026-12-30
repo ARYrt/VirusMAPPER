@@ -392,6 +392,9 @@ class ReadmeImageTests(DocTestCase):
     def test_the_run_capture_shows_the_current_report(self):
         text = "\n".join(self.lines("terminal-run-positive.svg"))
         self.assertMentions(text, "virusmapper run", "the run capture")
+        # The step lines come before the report, in the form the program writes.
+        self.assertMentions(text, "Grouping identical reads", "the run capture")
+        self.assertMentions(text, "Finished in", "the run capture")
         self.assertMentions(text, "CLOSEST REFERENCE", "the run capture")
         self.assertMentions(text, "screening and triage tool, not a diagnostic", "the run capture")
         self.assertMentions(text, "EPPO PM 7/151", "the run capture")
@@ -423,6 +426,75 @@ class ReadmeImageTests(DocTestCase):
         self.assertMentions(text, "virusmapper doctor", "the doctor capture")
         self.assertMentions(text, "self-test", "the doctor capture")
         self.assertMentions(text, "Everything a run needs is present", "the doctor capture")
+
+
+#: The five step lines of a run and the four of a build, as the command line
+#: writes them.
+RUN_STEPS = ("Grouping identical reads", "Removing host reads", "Searching the catalogue",
+             "Scoring each reference", "Writing the files")
+BUILD_STEPS = ("Reading the sequence files", "Masking", "Writing the catalogue",
+               "Building the search index")
+
+#: Lines and labels of the terminal output of another pipeline. The documents
+#: show this tool's own form and none of these.
+NOT_OURS = ("Execution time", "Stopped in step", "Step 2 of 5", "==========",
+            "under `Parameters`", "Continuing with", "Total sequences",
+            "Non-redundant sequences", "Detected viruses", "numbered story")
+
+
+class TerminalFormTests(DocTestCase):
+    """The documents show what a long command prints now: one line per step."""
+
+    def test_the_step_names_are_the_ones_the_program_writes(self):
+        source = read(os.path.join(REPO, "virusmapper", "cli.py"))
+        for name in RUN_STEPS + BUILD_STEPS:
+            self.assertMentions(source, '"%s"' % name, "virusmapper/cli.py")
+
+    def test_every_walkthrough_shows_the_start_and_the_five_step_lines(self):
+        from virusmapper.core import console
+
+        for system, path in WALKTHROUGHS.items():
+            where = "the %s walkthrough" % system
+            text = read(path)
+            self.assertMentions(text, console.title() + "\n" + constraints.IN_SHORT, where)
+            for number, name in enumerate(RUN_STEPS, 1):
+                self.assertMentions(text, "  [%d/5] %s ..." % (number, name), where)
+            for needle in ("skipped (no host database)", "  Finished in ", "`stopped`",
+                           "Your files are in"):
+                self.assertMentions(text, needle, where)
+
+    def test_the_readme_says_what_a_run_prints(self):
+        part = read(README).split("### What a run prints", 1)[1]
+        part = part.split("### What a run writes", 1)[0]
+        for number, name in enumerate(RUN_STEPS, 1):
+            self.assertMentions(part, "  [%d/5] %s ..." % (number, name), "the README")
+        flat = " ".join(part.split())
+        for needle in ("`Finished in`", "`stopped`", "error stream", "`--json` prints JSON only",
+                       "`db build`", "`db import`", "`stress`", "`benchmark`"):
+            self.assertMentions(flat, needle, "the README, What a run prints")
+
+    def test_the_own_database_page_shows_the_four_step_lines_of_a_build(self):
+        text = read(os.path.join(REPO, "docs", "own-database.md"))
+        for number, name in enumerate(BUILD_STEPS, 1):
+            self.assertMentions(text, "  [%d/4] %s ..." % (number, name), "docs/own-database.md")
+        self.assertMentions(text, "skipped (not chosen)", "docs/own-database.md")
+
+    def test_no_document_shows_the_output_of_another_pipeline(self):
+        pages = ["README.md", "docs/arguments.md", "docs/own-database.md", "docs/benchmark.md",
+                 "docs/stress-test.md", "docs/project/DECISIONS.md", "docs/project/CHANGELOG.md"]
+        pages += [os.path.relpath(path, REPO) for path in WALKTHROUGHS.values()]
+        for name in pages:
+            text = read(os.path.join(REPO, name))
+            for needle in NOT_OURS:
+                self.assertOmits(text, needle, name)
+
+    def test_the_record_of_the_terminal_form_says_what_is_taken_and_what_is_not(self):
+        decisions = " ".join(read(DECISIONS).split())
+        record = decisions.split("## ADR-034", 1)[1].split("## ADR-035", 1)[0]
+        for needle in ("VirusMAPPER's own form", "Only that idea is used",
+                       "No line, label or separator", "`stopped`", "error stream",
+                       "`--json` prints JSON only", "tests/test_console.py"):
+            self.assertMentions(record, needle, "ADR-034")
 
 
 class DecisionRecordTests(DocTestCase):

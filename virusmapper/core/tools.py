@@ -28,7 +28,10 @@ import subprocess
 # database, not to use one.
 REQUIRED = ("blastn", "makeblastdb")
 # blastdbcmd is only needed for `db import` of an existing BLAST database.
-OPTIONAL = ("magicblast", "dustmasker", "windowmasker", "blastdbcmd", "minimap2")
+# convert2blastmask is only needed to index a masked catalogue: it turns the
+# lower case of the catalogue into the mask data the index holds.
+OPTIONAL = ("magicblast", "dustmasker", "windowmasker", "convert2blastmask",
+            "blastdbcmd", "minimap2")
 
 #: Windows NTSTATUS values a process "exits" with when the loader could not
 #: start it at all. subprocess reports them as large positive integers.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Download the official BLAST+ binaries for one platform and verify them.
 
-VirusMAPPER needs ``blastn`` and ``makeblastdb``, the database build needs
-``dustmasker`` and ``windowmasker``, and importing an existing BLAST database
-needs ``blastdbcmd``. BLAST+ is in the public domain -- NCBI
+VirusMAPPER needs ``blastn`` and ``makeblastdb``, a masked database needs
+``dustmasker``, ``windowmasker`` and ``convert2blastmask``, and importing an
+existing BLAST database needs ``blastdbcmd``. BLAST+ is in the public domain -- NCBI
 states this in the BLAST+ release notes and on its software page -- so the
 binaries can be redistributed inside a bundle. That is what makes a one-file
 download possible at all: without it the first step of every walkthrough would
@@ -55,7 +55,8 @@ ARCHIVES = {
 #: Only these executables are shipped, plus on Windows the DLLs beside them.
 #: The full release is over 200 MB and most of it is protein search, which this
 #: tool does not do.
-WANTED = ("blastn", "makeblastdb", "dustmasker", "windowmasker", "blastdbcmd")
+WANTED = ("blastn", "makeblastdb", "dustmasker", "windowmasker",
+          "convert2blastmask", "blastdbcmd")
 
 
 def download(url, destination):

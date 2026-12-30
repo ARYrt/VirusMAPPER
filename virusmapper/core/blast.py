@@ -18,6 +18,7 @@ does without a second alignment pass.
 
 import os
 
+from virusmapper.core import index as index_module
 from virusmapper.core import seqio, tools
 
 #: Column order requested from ``-outfmt 6``; ``qseq``/``sseq`` must stay last
@@ -157,6 +158,14 @@ def parse_tabular(path, multiplicities=None, phreds=None, max_evalue=None,
             )
 
 
+#: Said during a run on a catalogue that was masked before the mask was
+#: carried into the index. The run is not stopped: it finds what it found
+#: before. It is told, because the catalogue says "masked" and the search is not.
+MASK_OWED = (
+    "the mask of this catalogue is not in its search index, so this search does "
+    "not use it. To add it, run: virusmapper db index \"%s\""
+)
+
 #: References kept for one read. A read counts for each of them, which is why a
 #: catalogue with many records of one virus reports many of them (core/groups.py).
 MAX_TARGET_SEQS = 50
@@ -186,12 +195,20 @@ class DiscontiguousMegablast:
             "-template_type", self.template_type,
             "-max_target_seqs", str(self.max_target_seqs),
             "-max_hsps", "1",
-            # Explicit, not left to the task default, because a catalogue
-            # built with `db build --mask` is soft-masked and a silent change
-            # to this default would change what the search finds.
+            # About the reads, not the catalogue: what the low-complexity
+            # filter finds in a read cannot start a match and can still be
+            # part of one. Explicit, so that a change of the task's default
+            # cannot change what the search finds.
             "-soft_masking", "true",
             "-out", out_table,
         ]
+        # The catalogue's own mask is in the index, under a name, and blastn
+        # uses it only when it is asked for by that name. It is asked for only
+        # where it is: blastn warns about a mask it cannot find and searches
+        # without it, which would look like a masked search and not be one.
+        mask = index_module.soft_mask_id(self.database)
+        if mask:
+            argv += ["-db_soft_mask", mask]
         return argv + tools.thread_arguments(self.threads, by_query=self.shares_queries())
 
     def shares_queries(self):
@@ -204,6 +221,8 @@ class DiscontiguousMegablast:
         os.makedirs(os.path.dirname(os.path.abspath(out_table)), exist_ok=True)
         if progress is not None:
             progress("searching with dc-megablast")
+            if index_module.mask_owed(self.database):
+                progress(MASK_OWED % os.path.dirname(os.path.abspath(self.database)))
         try:
             completed = tools.execute(self.argv(query_fasta, out_table), stop=stop)
         except OSError as error:

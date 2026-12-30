@@ -14,9 +14,10 @@ Three things are done to the captured text, all of them cosmetic:
   path under ``/tmp`` means nothing to a reader;
 - lines longer than the picture are wrapped, as a terminal of that width would
   wrap them;
-- a capture given ``until`` stops at that line, and one given ``since`` starts
-  at the heading with that title. Where either is used the README says so
-  beside the picture.
+- a capture given ``since`` starts at the first line that begins with it, and
+  one given ``until`` stops before the line that begins with it. A row
+  ``[...]`` is drawn where lines were left out, so the picture itself says
+  that it is a part, and the README says so beside the picture.
 
 SVG rather than PNG so that the pictures are text: they diff, they need no
 browser to regenerate, and tests/test_docs_sync.py reads them to check that
@@ -94,13 +95,33 @@ def colour_of(line, is_command):
     return PROMPT if is_command else TEXT
 
 
-def from_heading(output, title):
-    """``output`` from the rule above the heading titled ``title``."""
+#: Drawn where lines of the output were left out of a picture.
+LEFT_OUT = "[...]"
 
-    for index, line in enumerate(output):
-        if line.strip() == title and index and set(output[index - 1]) == {"="}:
-            return output[index - 1:]
-    raise SystemExit("no heading %r in the output" % title)
+
+def part_of(output, since=None, until=None):
+    """The lines from ``since`` up to ``until``, and whether either end was cut.
+
+    A line that is asked for and is not in the output stops the script. A
+    picture that quietly showed something else would be worse than none.
+    """
+
+    first, last = 0, len(output)
+    if since is not None:
+        found = [index for index, line in enumerate(output) if line.startswith(since)]
+        if not found:
+            raise SystemExit("no line beginning with %r in the output" % since)
+        first = found[0]
+    if until is not None:
+        found = [index for index, line in enumerate(output)
+                 if index >= first and line.startswith(until)]
+        if not found:
+            raise SystemExit("no line beginning with %r in the output" % until)
+        last = found[0]
+        # The blank line before the cut is not worth a row.
+        while last > first and not output[last - 1].strip():
+            last -= 1
+    return output[first:last], first > 0, last < len(output)
 
 
 def render(title, sessions, until=None, since=None):
@@ -112,13 +133,14 @@ def render(title, sessions, until=None, since=None):
             rows.append(("", TEXT, False))
         for piece in wrap("$ " + shown):
             rows.append((piece, PROMPT, True))
-        if since is not None:
-            output = from_heading(output, since)
+        output, cut_before, cut_after = part_of(output, since, until)
+        if cut_before:
+            rows.append((LEFT_OUT, DIM, False))
         for line in output:
-            if until is not None and line.startswith(until):
-                break
             for piece in wrap(line):
                 rows.append((piece, colour_of(line, False), False))
+        if cut_after:
+            rows.append((LEFT_OUT, DIM, False))
 
     width = int(COLUMNS * CHAR_WIDTH + 2 * PADDING)
     height = TITLE_BAR + 2 * PADDING + LINE_HEIGHT * len(rows)
@@ -284,15 +306,17 @@ def main():
             "terminal-run-positive.svg": render(
                 "virusmapper run on the bundled positive sample",
                 [("virusmapper " + " ".join(run_arguments("positive")), positive)],
-                until="Potato virus Y, NC_001616.1"),
+                # The steps, then the report as far as the rows of its table.
+                until="QC flags:"),
             "report-divergent.svg": render(
                 "The report for the bundled divergent sample: call, identity and flags together",
                 [("virusmapper " + " ".join(run_arguments("divergent")), divergent)],
-                since="Results", until="Total execution time"),
+                # The report alone: it starts with the notice, whose lines begin with "!".
+                since="! ", until="A reported record means"),
             "report-negative.svg": render(
                 "The report for the bundled negative control",
                 [("virusmapper " + " ".join(run_arguments("negative")), negative)],
-                since="Results", until="QC flags:"),
+                since="! ", until="QC flags:"),
         }
         for name, svg in sorted(pictures.items()):
             path = os.path.join(IMAGES, name)

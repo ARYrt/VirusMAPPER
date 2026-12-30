@@ -15,7 +15,18 @@ same information.
 
 import os
 
+from virusmapper.core import index as index_module
 from virusmapper.core import tools
+
+#: Said during a Magic-BLAST run on a masked catalogue. Magic-BLAST has the
+#: option that names a mask in the index, and in the one version it was tried
+#: with here (the 1.6.0 binary of bioconda's package) the option changed
+#: nothing: reads from inside a masked region aligned as before. So the option
+#: is not passed, and the run says that the mask is not in use.
+MASK_NOT_USED = (
+    "this catalogue is masked, and Magic-BLAST does not use the mask; only the "
+    "default search (dc-megablast) does"
+)
 
 
 class AlignerError(RuntimeError):
@@ -50,6 +61,8 @@ class MagicBlast:
         argv = self.argv(query_fasta, out_sam)
         if progress is not None:
             progress("aligning with magicblast")
+            if index_module.soft_mask_id(self.database) or index_module.mask_owed(self.database):
+                progress(MASK_NOT_USED)
         completed = tools.execute(argv, stop=stop)
         if completed.returncode != 0:
             raise AlignerError(

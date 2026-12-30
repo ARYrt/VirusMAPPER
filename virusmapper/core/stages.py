@@ -1,8 +1,10 @@
 """The stages of a run, named once.
 
-The command line's progress lines, the PDF report, the documents and the
-optional window all take the names from here, so a stage is called the same
-thing wherever a person meets it. ``key`` is the name a stage carries in
+The PDF report, the documents and the optional window take the names from
+here, so a stage is called the same thing wherever a person reads about it.
+The command line prints one line for each of these stages, in this order, and
+names it by what is being done at that moment ("Grouping identical reads" for
+"Read and collapse"). ``key`` is the name a stage carries in
 ``run_manifest.json``.
 """
 

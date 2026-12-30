@@ -20,6 +20,34 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - **In a low window every page of the side panel stays in sight.**
 - **New pictures and a new teaser**, photographed on Windows, Linux and macOS.
 
+### A masked catalogue is searched with its mask
+
+- **`db build --mask` now has an effect on the search.** It wrote the masked
+  regions as lower case in the catalogue, and the search took no notice of
+  them, so a catalogue that said "masked" was searched in full. The mask is
+  now stored inside the search index when the index is built, and the default
+  search asks for it. A read cannot start a match inside a masked region.
+  Reads from outside the masked regions find what they found before.
+- **A catalogue masked with an earlier version has to be indexed again**, with
+  `virusmapper db index <catalogue>`. Until then a run on it works as before,
+  searches the masked regions too, and says so in one line. Results from a
+  masked catalogue before and after this change are not comparable.
+- **The regions of both maskers are kept.** The catalogue held WindowMasker's
+  regions and had lost DustMasker's. The two are now joined, and
+  `catalogue.json` records how many bases, records and regions were masked.
+- **`db import` keeps the mask of a BLAST database** that was built with one.
+- **Nothing is built without the mask.** The index of a masked catalogue needs
+  `convert2blastmask`, which is part of BLAST+ and is now among the programs
+  the bundles carry. Where it is missing, the command stops and says so.
+- **`--aligner magicblast` does not use the mask**, and a Magic-BLAST run on a
+  masked catalogue says so.
+- A catalogue that is not masked is indexed and searched exactly as before. A
+  small file, `sequences.nmask.json`, is written beside every index and says
+  whether the index holds a mask, and the run manifest says whether the mask
+  took part in the search (`catalogue_mask`). Decision record: ADR-035.
+- Checked on Linux with BLAST+ 2.12.0 and 2.17.0. Not checked on Windows, on
+  macOS or in a built bundle.
+
 ### PVDP credited for its constants, and an invented run code
 
 - **PVDP is credited for what comes from its scripts.** `core/evidence.py`,
@@ -34,35 +62,34 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - **`.gitignore` covers secrets, PDF files and sequencing reads.** Only the
   simulated test files are tracked.
 
-### The terminal tells a run as a numbered story
+### The terminal says what a command is doing, one line per step
 
-- **One form across the command line**, after the terminal output of PVDP: the
-  program's name in a heading, every setting under `Parameters` before any work
-  starts, numbered steps that each end with their own totals and their own
-  time, `Results`, and the time of the whole command as the last line. Plain
-  text, no colour. `run`, `db build`, `db import`, `stress` and `benchmark`
-  print all of it; `report`, `consolidate`, `doctor` and `storage` the parts
-  that fit them; a command whose answer is a line or two keeps it.
-- **A run is five steps**: collapse repeated reads, host filter, catalogue
-  search, scoring, report files. The host filter is printed also when no host
-  database was given, and says so.
-- **Under the table, one block per reference**, one fact to a line. The call,
-  the mean identity, the score and the flags are its first four lines, and a
-  record below the species demarcation says so directly under its name. The
-  table is unchanged. A list printed by name group has no blocks.
-- **A step that fails ends the output**: `Stopped in step N.` and the error. No
-  `Results` heading is printed over nothing.
-- The steps go to the error stream and the result to the standard output, as
-  the progress lines did before. `--json` prints JSON only.
-- The head of the text report is label rows now: `Sample:`, `Catalogue:`,
-  `Catalogue class:`, `Reads:`, `Host subtraction:`. A QC flag is two short
-  lines. Numbers of reads are grouped (`2,400`). After `Results written to`,
-  a line names the PDF report.
-- The line printed for each scored reference is gone from the terminal: a large
-  catalogue printed one per reference.
-- New: `virusmapper/core/console.py`, `tests/test_console.py` (44 tests),
-  ADR-034. The terminal pictures in the README are redrawn, and are drawn in
-  one colour, as the terminal is.
+- **A long command prints its name, what it is going to work on, and one line
+  for each step.** The reads, the catalogue, the host database and the results
+  folder are repeated as they were given, with every setting that was changed.
+  The name of a step is written when the step starts, and what it did and how
+  long it took when it ends. `Finished in` gives the time of the whole command.
+  Plain text, no colour, and the look and the words are VirusMAPPER's own.
+- **A run is five steps**: grouping identical reads, removing host reads,
+  searching the catalogue, scoring each reference, writing the files. Removing
+  host reads is a line also when no host database was given, and says
+  `skipped (no host database)`.
+- `db build`, `db import`, `stress` and `benchmark` print in the same form.
+  `doctor`, `storage`, `report`, `consolidate` and the commands whose answer is
+  a line or two print as before.
+- **A step that fails ends its line with `stopped`**, and only the error
+  follows. No report is printed over nothing.
+- The name, the settings and the steps go to the error stream and the result to
+  the standard output, as the progress lines did before. `--json` prints JSON
+  only.
+- The text report keeps its form. Its numbers of reads and of references
+  searched are grouped (`4,800`), and a run ends by saying where its files are
+  and which one to open first, in place of `Results written to`.
+- Scoring reports about twenty progress lines (`scored N of M references`) and
+  no longer one line for each reference, which on a large catalogue was
+  thousands of lines.
+- New: `virusmapper/core/console.py`, `tests/test_console.py`, ADR-034. The
+  terminal pictures in the README are redrawn from real runs.
 
 ### The README says where the easy part ends
 

@@ -47,10 +47,10 @@ expect some host reads to get through; the filter reduces the background, it
 does not promise its absence. These thresholds are this tool's own and are not
 arguments.
 
-**It is never silent.** The host filter is step 2 of every run and says what it
-did, or that no host database was given. The report has a `Host subtraction:`
-row that reads `N of M reads (P%) removed against <name>`, or `none (no
---host-db given)`. The run manifest records
+**It is never silent.** Removing host reads is the second step line of every
+run, and says how many reads were removed or `skipped (no host database)`. The
+report prints `host subtraction: N of M reads removed against <name>`, or
+`host subtraction: none`. The run manifest records
 the database, the checksum of its sequence files, the thresholds, and the
 number of sequences and reads removed and kept, as a `host` stage. The flag is
 `host_reads_subtracted` when reads were removed and `host_filter_skipped` when
@@ -67,7 +67,7 @@ builds one.
 | Argument | Meaning |
 | --- | --- |
 | `--threads` | processors for the search and the host step, e.g. `--threads 8`. Without it they run on one processor. With it BLAST+ shares the work in the way that is faster for your database: the reads are shared out on a catalogue under about 4 million bases (BLAST+ `-mt_mode 1`, from BLAST+ 2.12), and the database is shared on a larger one. The host step shares the reads. The results are the same either way, byte for byte, and `run_manifest.json` says which was used. No option uses a graphics card: BLAST+ does not |
-| `--json` | the full result to standard output, for scripting |
+| `--json` | the full result to standard output and nothing else, for scripting. The step lines are not printed |
 | `--keep-intermediates` | keep the collapsed FASTA and the raw BLAST table |
 | `--aligner` | `dc-megablast` (default) or `magicblast`, the old backend, which needs Magic-BLAST installed |
 | `--yes` | skip the confirmation prompt when a threshold is overridden, for scripts |
@@ -188,8 +188,9 @@ virusmapper simulate --help    # make your own test reads at a known identity
 virusmapper gui                # the optional window
 ```
 
-`DIR` for `virusmapper report` is the folder one run wrote, the one named on
-the last line of that run's output. A folder named `run_<id>` by an earlier
+`DIR` for `virusmapper report` is the folder one run wrote, the one named
+under `Your files are in` at the end of that run's output. A folder named
+`run_<id>` by an earlier
 build is read the same way.
 
 ### `report`

@@ -171,6 +171,15 @@ catalogue is loaded**, not read from it, and are what the run manifest records: 
 can be stale, a computed one cannot. The BLAST index is not part of the catalogue: it is derived,
 built on the machine that searches it, and never committed (ADR-022).
 
+A masked catalogue also carries `masking`: the two programs and their parameters, and how much is
+written in lower case in the sequence file (`masked_bases`, `masked_records`, `masked_regions`).
+A catalogue imported from a BLAST database that held a mask carries `kept_from` and the names of
+its `masks` there instead. It is `null` for a catalogue that is not masked, and only a catalogue
+where it is set is given a mask in its index: lower case alone is never taken for one. Beside the
+index, `sequences.nmask.json` records whether the index holds the mask (`applied`), under which
+name (`mask_id`) and over how many bases. The search asks for the mask only where that file says
+the index holds it ([Masking](../own-database.md#masking)).
+
 ---
 
 ## 2. Alignment hits
@@ -494,6 +503,7 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
                  "catalogue_class": "custom",   // custom | demo | thesis_test | legacy_table; see 1.2
                  "catalogue_sha256": "sha256:…", "sequence_sha256": "sha256:…",
                  "ictv_msl": "MSL41" },
+  "catalogue_mask": "none",                  // none | used | not in the index | not used by magicblast
   "host_database": null,                     // null, or: path, name, files[{name,bytes,sha256}], parameters
                                              // {task, min_identity_percent, min_query_coverage_percent, max_evalue},
                                              // sequences_removed/kept, reads_removed/kept
@@ -639,6 +649,11 @@ so those folders still print as they did. `parse_results_folder` returns `None` 
 
 What the run asked for and what it took, filled when the run finishes or fails.
 
+- `catalogue_mask` says whether the catalogue's own mask took part in the search: `none` when the
+  catalogue has no mask; `used` when the index holds the mask and the search asked for it;
+  `not in the index` when the catalogue is masked and its index was built without the mask, so
+  the masked regions were searched too; `not used by magicblast` for a masked catalogue searched
+  with `--aligner magicblast` (ADR-035).
 - `threads_requested` is the value given to `--threads`, or `null` when none was given and the
   search program ran with its own default, which is one processor. It is what was asked for, not
   what was used.

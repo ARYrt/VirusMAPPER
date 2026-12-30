@@ -885,52 +885,121 @@ does not follow the version by itself; a test fails if the first number of the t
 
 ---
 
-## ADR-034 — The command line prints as a numbered story, in the form of PVDP's output
+## ADR-034 — A long command prints one line per step, in VirusMAPPER's own form
 **2026-12-30. Accepted.**
 
-Decided by the thesis author: the terminal output of PVDP is easy to read, and its form is to be
-used across the whole command line. Plain text, no colour. Nothing of it has to stay exactly as
-it is; the aim is a terminal that does not look frightening.
+Decided by the thesis author: the terminal must not look frightening, the output is plain text
+with no colour, and its look and its words are VirusMAPPER's own.
 
-*What is taken over.* One heading shape, 42 `=` above and below a title. The settings repeated
-under `Parameters` before any work starts, also the ones that were not given. Numbered steps, each
-ending with its own totals and its own time, and a step that was not chosen still shown and saying
-so. `Results` with one small block per reference, one fact to a line. The time of the whole
-command as the last line.
+*What a long command prints.* Three things before its result.
 
-*What is not, and why.*
+1. **Its name**: `VirusMAPPER 2.0, v2.0.0`. A run adds one line under it, "Screening and triage.
+   Not a diagnosis.", the same words as the title of the notice in the PDF report.
+2. **A short settings block**: what the command is going to work on, as the person gave it (the
+   reads, the catalogue, the host database, the results folder), and every setting the person
+   changed. A wrong file is seen before the work starts. A default that was left alone is not
+   listed.
+3. **One line for each step**, numbered `[1/5]`. The name of the step is written when the step
+   starts. What the step did and how long it took close the line when the step ends, so a long
+   search shows which step is running and not an empty screen. A step that was left out is still
+   a line and says why: a run without a host database prints `skipped (no host database)`, so
+   that it is seen to have been left out and not forgotten. `Finished in` gives the time of the
+   whole command.
 
-1. **A step that fails ends the output.** `Stopped in step N.`, the error line, nothing else. A
-   `Results` heading printed after an error, over an empty list, reads as a sample in which
-   nothing was found.
-2. **The words are this tool's.** "Reads aligned to the following references", "Confidence score
-   (read distribution, not a probability)". No line says "detected viruses", "probability" or
-   "true positive".
-3. **The table stays, and the blocks come under it.** The table keeps the call, the mean identity
-   and the score on one row. In a block the call, the identity, the score and the flags are the
-   first four lines, and a record below the species demarcation says so directly under its name.
-   A list long enough to be printed by name group (ADR-031) is a table and no blocks.
-4. Columns are padded with spaces, since a tab breaks on a long label. Numbers are grouped, a step
-   says how many steps there are, and a time of two minutes or more is also given in minutes.
+Numbers are grouped (`4,800 reads`), a time under a minute is given in seconds and a longer one
+in minutes and seconds, and a step line is laid out for a terminal 80 characters wide.
 
-*Where it is printed.* The story of a run goes to the error stream and the result to the standard
-output, so `virusmapper run ... > result.txt` holds the result and nothing else, and `--json`
-prints JSON only. The scope notice is printed once, directly under `Results`: with the result it
-is about, and not a second time above the steps.
+*A step that fails.* Its line ends with `stopped`, and only the error follows. No later step is
+printed and no report: a report over an empty list reads as a sample in which nothing was found.
 
-*Which commands.* `run`, `db build`, `db import`, `stress` and `benchmark` print the program
-heading, `Parameters`, their steps and `Results`. `report` prints the `Results` part,
-`consolidate` the heading and `Results`, `doctor` and `storage` the heading and label rows. A
-command whose whole answer is a line or two (`db index`, `db verify`, `db info`, `db links`,
-`db template`, `bug`) keeps it, and `simulate` prints only paths, for scripts to read.
+*Where it is printed.* The name, the settings and the steps go to the error stream and the result
+to the standard output, so `virusmapper run ... > report.txt` holds the report and nothing else.
+`--json` prints JSON only.
 
-*How it is built.* The form is in one module, `virusmapper/core/console.py`, and
-`virusmapper/cli.py` types no rule by hand. The engine already reported its stages; its events now
-also carry the sequences a search starts with, the name of what is searched and the files
-written, so that a step can say what it does. The window reads the same events.
+*What keeps its form.* The text report: the notice in its first lines, the table with the call,
+the mean identity and the score on one row, the QC flags, the constraints in full. A run adds two
+lines after it, where the files are and which one to open first. `doctor`, `storage`, `report`
+and `consolidate` print as before, and so does a command whose whole answer is a line or two
+(`db index`, `db verify`, `db info`, `db links`, `db template`, `bug`). `simulate` prints only
+paths, for scripts to read.
+
+*Which commands.* `run` (five steps), `db build` (four), `db import` (three), `stress` (two or
+three) and `benchmark` (five).
+
+*Where the idea comes from.* That a run is told in steps, each with numbers a person can read, is
+how the PVDP pipeline reports its work. Only that idea is used. No line, label or separator of
+its output is.
+
+*How it is built.* The form is in one module, `virusmapper/core/console.py`. The engine already
+reported its stages; its events also carry the counts a step line needs. Nothing is invented to
+fill a wait: the search programs report nothing until they end, so there is no percentage.
+Scoring reports about twenty progress lines on a large catalogue and not one for each reference.
 
 *What guards it.* `tests/test_console.py`.
 
-*What would change it.* A wish for progress inside the longest step. The search reports nothing
-until it ends, so a percentage would be invented; an elapsed-time line on a real terminal is the
-most that could be added.
+*What would change it.* A wish for progress inside the longest step. An elapsed-time line on a
+real terminal is the most that could be added without inventing a figure.
+
+---
+
+## ADR-035 — The mask of a catalogue is carried in its search index, and asked for by name
+**2026-12-30. Accepted.**
+
+`db build --mask` runs DustMasker and WindowMasker and writes what they find as lower case in
+`sequences.fasta`. Until this record that was all it did. `makeblastdb` does not read the case of
+its input, and `blastn -soft_masking true` is about the reads, so a catalogue that said "masked"
+was searched in full. The guide said that a masked region "cannot seed a hit", and it could.
+
+*The decision.* Lower case in the catalogue stays the record of the mask, and the mask takes
+effect through the index. For a catalogue whose `catalogue.json` says it is masked, `core/index.py`
+builds the index in three steps: the sequences are written again with `lcl|` before every name,
+`convert2blastmask` turns their lower case into mask data, and `makeblastdb -mask_data` stores it
+under the name `vm_mask`. `blastn` is then run with `-db_soft_mask vm_mask`. What was done is
+written beside the index in `sequences.nmask.json`, and the search passes the option only where
+that file and the mask files say the index holds the mask.
+
+*Why `lcl|`.* With bare names the two programs disagree. `makeblastdb -parse_seqids` reads
+`NC_001616.1` as a RefSeq accession, `convert2blastmask -parse_seqids` reads it as a local name,
+no interval finds its sequence, and `makeblastdb` says so in one line and exits with status 0. A
+name that is local for both cannot be read two ways. `blast.normalize_accession` already turns
+either form into the accession, so reports are unchanged. The index is also read back with
+`blastdbcmd`, when it is installed: the number of masked bases in it must be the number of lower
+case bases in the catalogue, or the build is an error.
+
+*Lower case alone is never a mask.* A catalogue built from GenBank files is lower case from end
+to end. Only a catalogue that says it is masked is given a mask, and one that says so and is
+lower case throughout is refused, because the mask would hide every reference.
+
+*Nothing is built without the mask.* If `convert2blastmask` is missing, a masked catalogue is not
+indexed and the message says why. `db build --mask` asks for it before the masking starts.
+
+*What stays as it was.* A catalogue that is not masked is indexed and searched exactly as before.
+An index from an earlier version has no `sequences.nmask.json`; it is searched without the option
+and finds what it found. If its catalogue is masked, the run says in one line that the mask is
+not in use, the index counts as not current, and `virusmapper db index` builds it again with the
+mask. A run does not rebuild it by itself: an index is never changed in the middle of a run.
+
+*Two faults corrected on the way.* The regions of the two maskers are now joined by the tool.
+WindowMasker reads a sequence whatever its case and writes its own regions only, so the catalogue
+held WindowMasker's regions and had lost DustMasker's. And `db import` now keeps the mask of a
+BLAST database: `blastdbcmd` writes upper case unless it is asked for a mask by its number, so the
+regions are read from the database and written back as lower case.
+
+*Consequences.* A masked catalogue finds less than it did: reads that lie wholly inside a masked
+region no longer align, which is the purpose of a mask and a change in results all the same. Runs
+on a masked catalogue from before and after this record are not comparable. The mask is used by
+the default search only. Magic-BLAST accepts the option, and in the one version it was tried with
+(the 1.6.0 binary) the option changed nothing, so it is not passed and a Magic-BLAST run on a
+masked catalogue says that the mask is not in use. `convert2blastmask` joins the programs the
+bundles carry. Masking stays off by default.
+
+*What was checked, and what was not.* On Linux with BLAST+ 2.12.0 and again with 2.17.0: reads
+from inside a masked region find nothing, reads from outside find the same matches as without the
+mask, and the same holds after `db import`. Not checked: Windows, macOS, a built bundle, and a
+catalogue of more than a few thousand bases per record or more than one index volume.
+
+The run manifest says whether the mask took part in a search (`catalogue_mask`).
+
+*What guards it.* `tests/test_mask.py`.
+
+---

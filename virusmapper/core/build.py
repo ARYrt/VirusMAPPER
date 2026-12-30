@@ -20,6 +20,9 @@ does to its virus database (Gutierrez et al. 2021, section 2.2: DUST at window
 64, level 20, linker 1, plus WindowMasker at defaults). Masking is off by
 default here because it changes what the search can find, and turning it on
 should be a decision the user makes and the manifest records.
+
+The mask is written as lower case in ``sequences.fasta``, and that is only its
+record. It reaches a search through the index: see ``core/index.py``.
 """
 
 import csv
@@ -301,43 +304,129 @@ def _write_fasta(records, path):
                 handle.write(sequence[start:start + 70] + "\n")
 
 
-def _mask(fasta_path, out_path, progress=None):
-    """DustMasker then WindowMasker, with PVDP's parameters.
+def _read_intervals(path, records):
+    """The regions a masker found, one list for each sequence, in the file's order.
 
-    Two passes, because they find different things: DUST finds low-complexity
-    runs, WindowMasker finds repeats that are over-represented in this
-    particular set. Both write soft-masked (lowercase) output, which BLAST
-    honours with -soft_masking true.
+    The interval output is ``>name`` and then lines of ``start - end``, counted
+    from 0 with both ends included. A sequence with nothing to mask is still
+    named. Returned as ``(start, end)`` with the end left out.
     """
 
-    tools.require("dustmasker", "windowmasker")
+    found = []
+    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            line = line.strip()
+            if line.startswith(">"):
+                found.append([])
+            elif line and found:
+                start, _dash, end = line.partition("-")
+                found[-1].append((int(start), int(end) + 1))
+    if len(found) != records:
+        raise BuildError(
+            "%s names %d sequences and the catalogue has %d; the mask cannot be "
+            "placed" % (os.path.basename(path), len(found), records)
+        )
+    return found
+
+
+def _union(*lists):
+    """Regions from several lists as one list, sorted, with overlaps joined."""
+
+    joined = []
+    for start, end in sorted(region for regions in lists for region in regions):
+        if joined and start <= joined[-1][1]:
+            joined[-1] = (joined[-1][0], max(joined[-1][1], end))
+        else:
+            joined.append((start, end))
+    return joined
+
+
+def _lower_regions(sequence, regions):
+    """The sequence in upper case, and in lower case inside the regions."""
+
+    sequence = sequence.upper()
+    if not regions:
+        return sequence
+    pieces = []
+    position = 0
+    for start, end in regions:
+        pieces.append(sequence[position:start])
+        pieces.append(sequence[start:end].lower())
+        position = end
+    pieces.append(sequence[position:])
+    return "".join(pieces)
+
+
+def _mask(fasta_path, out_path, progress=None):
+    """DustMasker and WindowMasker, with PVDP's parameters. Returns the record.
+
+    Two programs, because they find different things: DUST finds low-complexity
+    runs, WindowMasker finds what is over-represented in this particular set.
+    Each one is asked for the regions it found, and the catalogue is written
+    in upper case with the regions of both in lower case.
+
+    The regions are joined here and not by the programs. WindowMasker reads a
+    sequence whatever its case and writes its own regions only, so the FASTA
+    that came out of running one program on the output of the other held
+    WindowMasker's regions and had lost DustMasker's.
+
+    Lower case in the file is the record of the mask. ``core/index.py`` carries
+    it into the search index, which is where it takes effect.
+    """
+
+    from virusmapper.core import seqio
+
+    # convert2blastmask is asked for here and used later, when the index is
+    # built. Without it the catalogue could be masked and then not indexed, so
+    # it is better known before the work than after it.
+    tools.require("dustmasker", "windowmasker", "convert2blastmask")
     dust = tools.find("dustmasker")
     window = tools.find("windowmasker")
 
     dusted = out_path + ".dust.tmp"
     counts = out_path + ".counts.tmp"
+    repeats = out_path + ".window.tmp"
     try:
         if progress:
             progress("masking low-complexity regions (DustMasker)")
         _run([
             dust.path, "-in", fasta_path, "-out", dusted,
-            "-outfmt", "fasta", "-window", "64", "-level", "20", "-linker", "1",
+            "-outfmt", "interval", "-window", "64", "-level", "20", "-linker", "1",
         ])
         if progress:
             progress("counting repeats (WindowMasker, pass 1 of 2)")
         _run([
-            window.path, "-in", dusted, "-infmt", "fasta",
+            window.path, "-in", fasta_path, "-infmt", "fasta",
             "-mk_counts", "-out", counts,
         ])
         if progress:
             progress("masking repeats (WindowMasker, pass 2 of 2)")
         _run([
-            window.path, "-in", dusted, "-infmt", "fasta",
-            "-ustat", counts, "-outfmt", "fasta", "-dust", "false",
-            "-out", out_path,
+            window.path, "-in", fasta_path, "-infmt", "fasta",
+            "-ustat", counts, "-outfmt", "interval", "-dust", "false",
+            "-out", repeats,
         ])
+
+        records = sum(1 for _record in seqio.read_fasta(fasta_path))
+        low_complexity = _read_intervals(dusted, records)
+        repeated = _read_intervals(repeats, records)
+        masked_bases = masked_records = regions_written = 0
+        with open(out_path, "w", encoding="utf-8", newline="\n") as handle:
+            for number, (header, sequence) in enumerate(seqio.read_fasta(fasta_path)):
+                regions = [
+                    (start, min(end, len(sequence)))
+                    for start, end in _union(low_complexity[number], repeated[number])
+                    if start < len(sequence)
+                ]
+                masked_bases += sum(end - start for start, end in regions)
+                masked_records += bool(regions)
+                regions_written += len(regions)
+                sequence = _lower_regions(sequence, regions)
+                handle.write(">%s\n" % header)
+                for start in range(0, len(sequence), 70):
+                    handle.write(sequence[start:start + 70] + "\n")
     finally:
-        for temporary in (dusted, counts):
+        for temporary in (dusted, counts, repeats):
             if os.path.isfile(temporary):
                 os.remove(temporary)
     return {
@@ -346,6 +435,10 @@ def _mask(fasta_path, out_path, progress=None):
         "dust_parameters": {"window": 64, "level": 20, "linker": 1},
         "windowmasker_parameters": "defaults",
         "basis": "Gutierrez et al. 2021 section 2.2",
+        "written_as": "lower case in sequences.fasta: the regions of both programs, joined",
+        "masked_bases": masked_bases,
+        "masked_records": masked_records,
+        "masked_regions": regions_written,
     }
 
 
@@ -625,19 +718,81 @@ def _clean_legacy(value):
     return None if cleaned in ("", "nd", "None") else cleaned
 
 
-def _blast_database_records(stem, progress=None):
+def _database_masks(stem):
+    """The masks an existing BLAST database holds, as ``blastdbcmd -info`` lists them.
+
+    A database built with ``makeblastdb -mask_data`` keeps each mask under a
+    number, with the name of the program that made it. An empty list for a
+    database without one, which is most of them.
+    """
+
+    tools.require("blastdbcmd")
+    blastdbcmd = tools.find("blastdbcmd")
+    completed = _run([blastdbcmd.path, "-db", stem, "-info"])
+    masks = []
+    listing = False
+    for line in completed.stdout.splitlines():
+        if line.startswith("Algorithm ID"):
+            listing = True
+            continue
+        if not listing:
+            continue
+        fields = line.split(None, 2)
+        if not fields:
+            if masks:
+                break
+            continue
+        if not fields[0].isdigit():
+            break
+        masks.append({
+            "id": int(fields[0]),
+            "name": fields[1] if len(fields) > 1 else None,
+            "options": fields[2].strip() if len(fields) > 2 else None,
+        })
+    return masks
+
+
+def _masked_regions(stem, masks):
+    """``{accession: regions}`` over every mask of the database, joined."""
+
+    blastdbcmd = tools.find("blastdbcmd")
+    regions = {}
+    for mask in masks:
+        completed = _run([
+            blastdbcmd.path, "-db", stem, "-entry", "all",
+            "-outfmt", "%%a\t%%m%d" % mask["id"],
+        ])
+        for line in completed.stdout.splitlines():
+            accession, _tab, listed = line.partition("\t")
+            found = [
+                (int(start), int(end))
+                for start, _dash, end in (
+                    item.partition("-") for item in listed.split(";") if "-" in item)
+            ]
+            if found:
+                regions[accession] = _union(regions.get(accession, []), found)
+    return regions
+
+
+def _blast_database_records(stem, progress=None, masks=()):
     """Dump an existing BLAST nucleotide database with blastdbcmd.
 
     This is how a database that only exists as BLAST index files -- which is
     how the 2020 snapshot is distributed -- becomes a catalogue with a manifest.
     A BLAST database stores an identifier and a title per sequence and nothing
     else, so everything beyond those two is None.
+
+    ``masks`` is what :func:`_database_masks` found. blastdbcmd writes every
+    sequence in upper case unless it is asked for a mask by its number, so a
+    masked database lost its mask on import. The regions are read from the
+    database and written back as lower case here.
     """
 
     tools.require("blastdbcmd")
     blastdbcmd = tools.find("blastdbcmd")
     if progress:
         progress("dumping the BLAST database with blastdbcmd")
+    masked = _masked_regions(stem, masks) if masks else {}
     completed = _run([
         blastdbcmd.path, "-db", stem, "-entry", "all",
         "-outfmt", "%a\t%t\t%s",
@@ -649,6 +804,10 @@ def _blast_database_records(stem, progress=None):
         if len(fields) != 3:
             raise BuildError("unexpected blastdbcmd output line: %r" % line[:80])
         accession, title, sequence = fields
+        if masked:
+            sequence = _lower_regions(sequence, [
+                (start, min(end, len(sequence)))
+                for start, end in masked.get(accession, []) if start < len(sequence)])
         yield {
             "accession": genbank_safe_accession(accession),
             "definition": title.strip() or None,
@@ -660,8 +819,6 @@ def _blast_database_records(stem, progress=None):
             "host": None, "isolate": None, "country": None, "segment": None,
             "pubmed": None,
             "is_refseq": False, "is_unverified": False,
-            # blastdbcmd returns soft-masked regions in lower case, which is
-            # how an already-masked database keeps its masking through import.
             "sequence": sequence,
             "gc_percent": genbank.gc_percent(sequence),
             "_source": "BLAST database, via blastdbcmd",
@@ -678,11 +835,13 @@ def import_database(source, out_dir, catalogue_id=None, thesis_test=False,
     27 April 2020 snapshot is recorded rather than assumed.
     """
 
+    source_masks = []
     if os.path.isfile(source):
         reader = _legacy_records(source)
         source_kind = "legacy 13-column table"
     elif any(os.path.isfile(source + suffix) for suffix in (".nin", ".nal", ".nsq")):
-        reader = _blast_database_records(source, progress=progress)
+        source_masks = _database_masks(source)
+        reader = _blast_database_records(source, progress=progress, masks=source_masks)
         source_kind = "BLAST database"
     else:
         raise BuildError(
@@ -698,12 +857,17 @@ def import_database(source, out_dir, catalogue_id=None, thesis_test=False,
         staged_fasta = os.path.join(work, "import.fasta")
         staged_meta = os.path.join(work, "import.tsv")
         count = 0
+        masked_bases = masked_records = 0
         with open(staged_fasta, "w", encoding="utf-8", newline="\n") as fasta, \
                 open(staged_meta, "w", encoding="utf-8", newline="\n") as meta:
             meta.write("\t".join(("accession", "name", "family", "genus", "host",
                                   "country", "segment")) + "\n")
             for record in reader:
                 count += 1
+                if source_masks:
+                    lower = sum(1 for base in record["sequence"] if base.islower())
+                    masked_bases += lower
+                    masked_records += bool(lower)
                 fasta.write(">%s\n%s\n" % (record["accession"], record["sequence"]))
                 meta.write("\t".join(
                     (_sanitize(record[key]) or "") if key != "accession" else record[key]
@@ -755,6 +919,16 @@ def import_database(source, out_dir, catalogue_id=None, thesis_test=False,
         "name": os.path.basename(source),
     }
     document["sources"] = [os.path.basename(source)]
+    if masked_bases:
+        # The database was masked when it was made, by whoever made it. What is
+        # known is what the database says: the name it gives each mask.
+        document["masking"] = {
+            "kept_from": "the imported BLAST database",
+            "masks": source_masks,
+            "written_as": "lower case in sequences.fasta: the regions of every mask, joined",
+            "masked_bases": masked_bases,
+            "masked_records": masked_records,
+        }
     # The staging table is an implementation detail; name the user's, or none.
     document["metadata_table"] = (
         os.path.basename(metadata_path) if metadata_path else None)
