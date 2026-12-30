@@ -35,6 +35,8 @@ mock-up.*
 
 ## Status — read this first
 
+![Caution. Licence: intended MIT, not yet granted. Until the file lands: read the code, try it, and do not redistribute it.](images/licence-caution.svg)
+
 **Version `2.0.0.dev0`: a development version. No release has been published.**
 `master` has held this rework since 30 December 2026, and work continues on `dev`.
 

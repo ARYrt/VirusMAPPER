@@ -224,6 +224,13 @@ from a bundle because it imported a library the bundle excluded.
 
 ### README
 
+- **A caution picture by the licence status**, `images/licence-caution.svg`:
+  "Licence: intended MIT, not yet granted. Until the file lands: read the code,
+  try it, and do not redistribute it." It carries its own dark background, so it
+  reads on a light page and on a dark one, and its alt text says the same words.
+  The words are `virusmapper.LICENCE_STATUS` and `virusmapper.LICENCE_NOTICE`,
+  and a test holds the constant, the picture and the alt text together. It goes
+  when the `LICENSE` file arrives.
 - Rewritten for the above: a scope and disclaimer banner at the top, and
   sections for interpreting results, the thesis test database, custom
   databases, and maintenance and contributions.
