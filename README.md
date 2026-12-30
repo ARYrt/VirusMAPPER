@@ -261,8 +261,8 @@ About fifteen minutes, most of it reading.
 ### From source
 
 Python 3.9 or later, and **BLAST+** (`blastn` and `makeblastdb`; plus
-`dustmasker` and `windowmasker` if you want to build a masked database, and
-`blastdbcmd` to import an existing BLAST database).
+`dustmasker`, `windowmasker` and `convert2blastmask` if you want to build a
+masked database, and `blastdbcmd` to import an existing BLAST database).
 
 ```sh
 git clone https://github.com/ARYrt/VirusMAPPER.git

@@ -18,15 +18,15 @@
 <text x="18" y="237" fill="#edf2fc" textLength="176.4" lengthAdjust="spacing">  results     results</text>
 <text x="18" y="275" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [1/5] Grouping identical reads ....... 4,800 reads, 4,097 different    0.05 s</text>
 <text x="18" y="294" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [2/5] Removing host reads ............ skipped (no host database)           -</text>
-<text x="18" y="313" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [3/5] Searching the catalogue ........ 4,097 alignments kept           0.58 s</text>
-<text x="18" y="332" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [4/5] Scoring each reference ......... 2 references                    0.14 s</text>
+<text x="18" y="313" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [3/5] Searching the catalogue ........ 4,097 alignments kept           0.57 s</text>
+<text x="18" y="332" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [4/5] Scoring each reference ......... 2 references                    0.12 s</text>
 <text x="18" y="351" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [5/5] Writing the files .............. 7 files                         0.02 s</text>
-<text x="18" y="389" fill="#edf2fc" textLength="168.0" lengthAdjust="spacing">  Finished in 0.84 s</text>
+<text x="18" y="389" fill="#edf2fc" textLength="168.0" lengthAdjust="spacing">  Finished in 0.81 s</text>
 <text x="18" y="427" fill="#edf2fc" textLength="621.6" lengthAdjust="spacing">! VirusMAPPER is a screening and triage tool, not a diagnostic. It reports</text>
 <text x="18" y="446" fill="#edf2fc" textLength="655.2" lengthAdjust="spacing">! sequence similarity between reads and a reference catalogue. High-throughput</text>
 <text x="18" y="465" fill="#edf2fc" textLength="672.0" lengthAdjust="spacing">! sequencing does not establish causality. Confirm every reported record with an</text>
 <text x="18" y="484" fill="#edf2fc" textLength="378.0" lengthAdjust="spacing">! independent targeted assay (EPPO PM 7/151).</text>
-<text x="18" y="522" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">VirusMAPPER 2.0, run be0d629fbd07</text>
+<text x="18" y="522" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">VirusMAPPER 2.0, run eeea78c2534b</text>
 <text x="18" y="541" fill="#edf2fc" textLength="201.6" lengthAdjust="spacing">sample: demo_positive_R1</text>
 <text x="18" y="560" fill="#edf2fc" textLength="445.2" lengthAdjust="spacing">catalogue: virusmapper-demo 1 (5 references searched)</text>
 <text x="18" y="579" fill="#edf2fc" textLength="176.4" lengthAdjust="spacing">catalogue class: demo</text>

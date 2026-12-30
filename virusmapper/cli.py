@@ -556,8 +556,8 @@ def command_doctor(args):
                 # An optional tool that is absent is not a problem, and showing
                 # it as MISS made a working installation look broken.
                 mark, note = "none", "not installed (optional)"
-            sys.stdout.write("[%s] %-12s %s\n" % (mark, name, note))
-        sys.stdout.write("[%s] %-12s %s\n" % (
+            sys.stdout.write("[%s] %-17s %s\n" % (mark, name, note))
+        sys.stdout.write("[%s] %-17s %s\n" % (
             "ok  " if self_test_ok else "FAIL", "self-test", self_test_detail))
         sys.stdout.write("\ninstall root : %s\n" % payload["install_root"])
         sys.stdout.write("data home    : %s\n" % payload["data_home"])

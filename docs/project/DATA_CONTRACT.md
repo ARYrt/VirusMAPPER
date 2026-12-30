@@ -503,6 +503,7 @@ One per run. Written even when the run fails, so a failure is as auditable as a 
                  "catalogue_class": "custom",   // custom | demo | thesis_test | legacy_table; see 1.2
                  "catalogue_sha256": "sha256:…", "sequence_sha256": "sha256:…",
                  "ictv_msl": "MSL41" },
+  "catalogue_mask": "none",                  // none | used | not in the index | not used by magicblast
   "host_database": null,                     // null, or: path, name, files[{name,bytes,sha256}], parameters
                                              // {task, min_identity_percent, min_query_coverage_percent, max_evalue},
                                              // sequences_removed/kept, reads_removed/kept
@@ -648,6 +649,11 @@ so those folders still print as they did. `parse_results_folder` returns `None` 
 
 What the run asked for and what it took, filled when the run finishes or fails.
 
+- `catalogue_mask` says whether the catalogue's own mask took part in the search: `none` when the
+  catalogue has no mask; `used` when the index holds the mask and the search asked for it;
+  `not in the index` when the catalogue is masked and its index was built without the mask, so
+  the masked regions were searched too; `not used by magicblast` for a masked catalogue searched
+  with `--aligner magicblast` (ADR-035).
 - `threads_requested` is the value given to `--threads`, or `null` when none was given and the
   search program ran with its own default, which is one processor. It is what was asked for, not
   what was used.

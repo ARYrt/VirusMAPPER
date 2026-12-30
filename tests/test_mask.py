@@ -160,6 +160,7 @@ class TheSearchUsesTheMask(Work):
                               output_root=os.path.join(self.work, "out"))
         self.assertEqual(result.payload["run"]["total_reads"], 28)
         self.assertEqual(result.payload["run"]["reads_aligned"], 14)
+        self.assertEqual(result.manifest["catalogue_mask"], "used")
 
     def test_the_option_names_the_mask_of_the_index(self):
         _catalogue, stem = self.indexed("masked")
@@ -265,6 +266,49 @@ class WithoutAMaskNothingChanges(Work):
         blast.DiscontiguousMegablast(stem).run(
             query, os.path.join(self.work, "o.tsv"), progress=said.append)
         self.assertEqual([line for line in said if "mask" in line], [])
+
+
+@unittest.skipUnless(HAS_BLAST, "BLAST+ is not installed")
+class TheManifestSaysWhetherTheMaskWasUsed(Work):
+    """A reader of ``run_manifest.json`` can tell a masked search from a full one."""
+
+    def run_on(self, catalogue):
+        fastq = os.path.join(self.work, "reads.fastq")
+        with open(fastq, "w", encoding="utf-8", newline="\n") as handle:
+            for name, sequence in reads(False):
+                handle.write("@%s\n%s\n+\n%s\n" % (name, sequence, "I" * len(sequence)))
+        result = pipeline.run(r1=fastq, database=catalogue,
+                              output_root=os.path.join(self.work, "out"))
+        with open(os.path.join(result.directory, "run_manifest.json"), encoding="utf-8") as handle:
+            return json.load(handle)["catalogue_mask"]
+
+    def test_a_catalogue_without_a_mask(self):
+        catalogue, _stem = self.indexed("plain", masked=False, declared=False)
+        self.assertEqual(self.run_on(catalogue), "none")
+
+    def test_a_masked_catalogue_whose_index_was_built_without_the_mask(self):
+        catalogue = make_catalogue(self.work, "older")
+        subprocess.run(
+            [tools.find("makeblastdb").path, "-in", os.path.join(catalogue, "sequences.fasta"),
+             "-dbtype", "nucl", "-out", os.path.join(catalogue, "sequences"), "-parse_seqids"],
+            check=True, capture_output=True)
+        self.assertEqual(self.run_on(catalogue), "not in the index")
+
+    def test_the_words_for_each_case(self):
+        with mock.patch.object(index, "soft_mask_id", return_value="vm_mask"), \
+                mock.patch.object(index, "mask_owed", return_value=False):
+            self.assertEqual(pipeline._mask_in_search("stem", "dc-megablast"), "used")
+            self.assertEqual(pipeline._mask_in_search("stem", "magicblast"),
+                             "not used by magicblast")
+        with mock.patch.object(index, "soft_mask_id", return_value=None), \
+                mock.patch.object(index, "mask_owed", return_value=True):
+            self.assertEqual(pipeline._mask_in_search("stem", "dc-megablast"),
+                             "not in the index")
+            self.assertEqual(pipeline._mask_in_search("stem", "magicblast"),
+                             "not used by magicblast")
+        with mock.patch.object(index, "soft_mask_id", return_value=None), \
+                mock.patch.object(index, "mask_owed", return_value=False):
+            self.assertEqual(pipeline._mask_in_search("stem", "magicblast"), "none")
 
 
 @unittest.skipUnless(HAS_MASK, "BLAST+ with convert2blastmask is not installed")

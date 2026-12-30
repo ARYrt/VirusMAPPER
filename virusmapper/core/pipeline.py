@@ -136,6 +136,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         manifest["catalogue"] = dict(catalogue.metadata)
         if index_if_missing:
             index_module.ensure(database, progress=progress)
+        manifest["catalogue_mask"] = _mask_in_search(blast_db, aligner)
         if aligner == "dc-megablast":
             # How BLAST+ shares the search between the threads: "one
             # processor", "by query" or "by database". Chosen by the size of
@@ -440,6 +441,25 @@ def _query_metadata(collapsed):
         multiplicities[name] = collapsed.multiplicity[key]
         phreds[name] = collapsed.mean_phred(key)
     return multiplicities, phreds
+
+
+def _mask_in_search(blast_db, aligner):
+    """Say in one word pair whether the catalogue's own mask takes part in this search.
+
+    ``used``: the index holds the mask and the search asks for it.
+    ``not in the index``: the catalogue is masked and its index was built
+    without the mask, so the masked regions are searched too.
+    ``not used by magicblast``: the catalogue is masked and this search
+    program takes no notice of it. ``none``: the catalogue has no mask.
+    """
+
+    held = bool(index_module.soft_mask_id(blast_db))
+    owed = index_module.mask_owed(blast_db)
+    if not held and not owed:
+        return "none"
+    if aligner != "dc-megablast":
+        return "not used by %s" % aligner
+    return "used" if held else "not in the index"
 
 
 def _search(aligner, blast_db, nr_fasta, workspace, sample, threads,

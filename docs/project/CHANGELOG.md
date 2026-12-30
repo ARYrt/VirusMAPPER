@@ -5,6 +5,34 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### A masked catalogue is searched with its mask
+
+- **`db build --mask` now has an effect on the search.** It wrote the masked
+  regions as lower case in the catalogue, and the search took no notice of
+  them, so a catalogue that said "masked" was searched in full. The mask is
+  now stored inside the search index when the index is built, and the default
+  search asks for it. A read cannot start a match inside a masked region.
+  Reads from outside the masked regions find what they found before.
+- **A catalogue masked with an earlier version has to be indexed again**, with
+  `virusmapper db index <catalogue>`. Until then a run on it works as before,
+  searches the masked regions too, and says so in one line. Results from a
+  masked catalogue before and after this change are not comparable.
+- **The regions of both maskers are kept.** The catalogue held WindowMasker's
+  regions and had lost DustMasker's. The two are now joined, and
+  `catalogue.json` records how many bases, records and regions were masked.
+- **`db import` keeps the mask of a BLAST database** that was built with one.
+- **Nothing is built without the mask.** The index of a masked catalogue needs
+  `convert2blastmask`, which is part of BLAST+ and is now among the programs
+  the bundles carry. Where it is missing, the command stops and says so.
+- **`--aligner magicblast` does not use the mask**, and a Magic-BLAST run on a
+  masked catalogue says so.
+- A catalogue that is not masked is indexed and searched exactly as before. A
+  small file, `sequences.nmask.json`, is written beside every index and says
+  whether the index holds a mask, and the run manifest says whether the mask
+  took part in the search (`catalogue_mask`). Decision record: ADR-035.
+- Checked on Linux with BLAST+ 2.12.0 and 2.17.0. Not checked on Windows, on
+  macOS or in a built bundle.
+
 ### PVDP credited for its constants, and an invented run code
 
 - **PVDP is credited for what comes from its scripts.** `core/evidence.py`,

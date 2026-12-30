@@ -939,3 +939,67 @@ Scoring reports about twenty progress lines on a large catalogue and not one for
 
 *What would change it.* A wish for progress inside the longest step. An elapsed-time line on a
 real terminal is the most that could be added without inventing a figure.
+
+---
+
+## ADR-035 — The mask of a catalogue is carried in its search index, and asked for by name
+**2026-12-30. Accepted.**
+
+`db build --mask` runs DustMasker and WindowMasker and writes what they find as lower case in
+`sequences.fasta`. Until this record that was all it did. `makeblastdb` does not read the case of
+its input, and `blastn -soft_masking true` is about the reads, so a catalogue that said "masked"
+was searched in full. The guide said that a masked region "cannot seed a hit", and it could.
+
+*The decision.* Lower case in the catalogue stays the record of the mask, and the mask takes
+effect through the index. For a catalogue whose `catalogue.json` says it is masked, `core/index.py`
+builds the index in three steps: the sequences are written again with `lcl|` before every name,
+`convert2blastmask` turns their lower case into mask data, and `makeblastdb -mask_data` stores it
+under the name `vm_mask`. `blastn` is then run with `-db_soft_mask vm_mask`. What was done is
+written beside the index in `sequences.nmask.json`, and the search passes the option only where
+that file and the mask files say the index holds the mask.
+
+*Why `lcl|`.* With bare names the two programs disagree. `makeblastdb -parse_seqids` reads
+`NC_001616.1` as a RefSeq accession, `convert2blastmask -parse_seqids` reads it as a local name,
+no interval finds its sequence, and `makeblastdb` says so in one line and exits with status 0. A
+name that is local for both cannot be read two ways. `blast.normalize_accession` already turns
+either form into the accession, so reports are unchanged. The index is also read back with
+`blastdbcmd`, when it is installed: the number of masked bases in it must be the number of lower
+case bases in the catalogue, or the build is an error.
+
+*Lower case alone is never a mask.* A catalogue built from GenBank files is lower case from end
+to end. Only a catalogue that says it is masked is given a mask, and one that says so and is
+lower case throughout is refused, because the mask would hide every reference.
+
+*Nothing is built without the mask.* If `convert2blastmask` is missing, a masked catalogue is not
+indexed and the message says why. `db build --mask` asks for it before the masking starts.
+
+*What stays as it was.* A catalogue that is not masked is indexed and searched exactly as before.
+An index from an earlier version has no `sequences.nmask.json`; it is searched without the option
+and finds what it found. If its catalogue is masked, the run says in one line that the mask is
+not in use, the index counts as not current, and `virusmapper db index` builds it again with the
+mask. A run does not rebuild it by itself: an index is never changed in the middle of a run.
+
+*Two faults corrected on the way.* The regions of the two maskers are now joined by the tool.
+WindowMasker reads a sequence whatever its case and writes its own regions only, so the catalogue
+held WindowMasker's regions and had lost DustMasker's. And `db import` now keeps the mask of a
+BLAST database: `blastdbcmd` writes upper case unless it is asked for a mask by its number, so the
+regions are read from the database and written back as lower case.
+
+*Consequences.* A masked catalogue finds less than it did: reads that lie wholly inside a masked
+region no longer align, which is the purpose of a mask and a change in results all the same. Runs
+on a masked catalogue from before and after this record are not comparable. The mask is used by
+the default search only. Magic-BLAST accepts the option, and in the one version it was tried with
+(the 1.6.0 binary) the option changed nothing, so it is not passed and a Magic-BLAST run on a
+masked catalogue says that the mask is not in use. `convert2blastmask` joins the programs the
+bundles carry. Masking stays off by default.
+
+*What was checked, and what was not.* On Linux with BLAST+ 2.12.0 and again with 2.17.0: reads
+from inside a masked region find nothing, reads from outside find the same matches as without the
+mask, and the same holds after `db import`. Not checked: Windows, macOS, a built bundle, and a
+catalogue of more than a few thousand bases per record or more than one index volume.
+
+The run manifest says whether the mask took part in a search (`catalogue_mask`).
+
+*What guards it.* `tests/test_mask.py`.
+
+---
