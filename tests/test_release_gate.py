@@ -97,7 +97,8 @@ class RulesetFileTests(unittest.TestCase):
 
     def test_master_requires_exactly_the_ci_jobs(self):
         rule = [r for r in self.checks["rules"] if r["type"] == "required_status_checks"][0]
-        required = sorted(check["context"] for check in rule["parameters"]["required_status_checks"])
+        checks = rule["parameters"]["required_status_checks"]
+        required = sorted(check["context"] for check in checks)
         self.assertEqual(
             required, ci_job_names(),
             "the checks master requires and the jobs CI runs differ. Update "
