@@ -49,7 +49,7 @@ def without_names(text):
 def facts(error=None, detail=None, interface="command line"):
     blast = tools.inspect(tools.REQUIRED).get("blastn")
     lines = [
-        "%s, version %s, %s" % (DISPLAY_NAME, __version__, interface),
+        "%s, v%s, %s" % (DISPLAY_NAME, __version__, interface),
         platform.platform(),
         "Python %s" % platform.python_version(),
         "BLAST+ %s" % (blast.version if blast and blast.available else "not found"),

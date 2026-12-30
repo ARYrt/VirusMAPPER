@@ -14,10 +14,10 @@ abstract: >-
   screening and triage tool, not a diagnostic: every reported record needs
   confirmation by an independent targeted assay.
 authors:
-  - family-names: "Rivillas"
+  - family-names: "Rivillas-Torres"
     given-names: "Ary"
     affiliation: "Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín"
-version: "2.0.0.dev0"
+version: "2.0.0"
 license: MIT
 repository-code: "https://github.com/ARYrt/VirusMAPPER"
 keywords:

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] — 2.0.0.dev0
+## [Unreleased] — 2.0.0
 
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
@@ -31,8 +31,13 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   data are as they were. Inside a sentence the plain name is still used, so
   the scope statement and the confirmation notice read as before.
   `tests/test_name.py` holds both halves.
-- A report now says the version in words: "VirusMAPPER 2.0, version
-  2.0.0.dev0". The README's terminal pictures were drawn again from real runs.
+- **The version is 2.0.0**, on the author's word, and a report writes the name
+  and the version as "VirusMAPPER 2.0, v2.0.0". No release is published: the
+  number says which version this is, not that an installer exists. The
+  README's terminal pictures were drawn again from real runs.
+- **The author's name is written "Ary Rivillas-Torres"** in `LICENSE`,
+  `NOTICE`, `CITATION.cff`, the README, the project page and the package. The
+  2021 article is cited with the name as it was published.
 - Decision record ADR-033.
 
 ### A folder that is short to look at
@@ -68,7 +73,7 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   carries two copyright lines. The first is the one the thesis source has
   declared since 2020, word for word: "Biotecnologia Microbiana Research
   Group, Universidad Nacional de Colombia - Sede Medellín". The second is
-  "Ary Rivillas", 2026, for this version.
+  "Ary Rivillas-Torres", 2026, for this version.
 - **`NOTICE`** says where each part of the code comes from: the thesis and its
   rework, two earlier tools by the same author, and the method reimplemented
   from the published PVDP article. It repeats the copyright notice of the

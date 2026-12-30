@@ -1008,8 +1008,9 @@ start files, every folder and file, the names of result folders and the program'
 (`paths.APP_NAME`). A rename of any of these would break a link, a command that somebody has
 written down, or the place where a computer already keeps its results.
 
-*The name and the version are two things.* "2.0" in the name is the name. The version is still
-`2.0.0.dev0`, and a report writes both: "VirusMAPPER 2.0, version 2.0.0.dev0". The name does not
-follow the version by itself; a test fails if the first number of the two ever differs.
+*The name and the version are two things.* "2.0" in the name is the name. The version is
+`2.0.0`, on the author's word the same day, and a report writes both: "VirusMAPPER 2.0, v2.0.0".
+The number says which version this is; it does not say that a release is published. The name
+does not follow the version by itself; a test fails if the first number of the two ever differs.
 
 *What guards it.* `tests/test_name.py`.

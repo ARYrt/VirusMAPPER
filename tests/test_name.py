@@ -49,7 +49,7 @@ class TitleTests(unittest.TestCase):
     def test_a_bug_report_carries_it_with_the_version(self):
         self.assertEqual(bugreport.SUBJECT, "%s bug report" % NAME)
         first = bugreport.facts().split("\n", 1)[0]
-        self.assertTrue(first.startswith("%s, version %s, " % (NAME, virusmapper.__version__)),
+        self.assertTrue(first.startswith("%s, v%s, " % (NAME, virusmapper.__version__)),
                         first)
 
     def test_the_readme_says_which_version_has_which_name(self):

@@ -2,7 +2,7 @@ VirusMAPPER 2.0
 Screening of sequencing reads for similarity to plant virus reference sequences.
 
 Copyright (c) 2020 Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín
-Copyright (c) 2026 Ary Rivillas
+Copyright (c) 2026 Ary Rivillas-Torres
 
 The source code in this repository is released under the MIT licence. The full
 text of the licence is in the file LICENSE. This file says where each part of
@@ -11,7 +11,7 @@ the code comes from and what the licence does not cover.
 
 1. Where the code comes from
 
-VirusMAPPER began as the degree work of Ary Rivillas in the Biotecnologia
+VirusMAPPER began as the degree work of Ary Rivillas-Torres in the Biotecnologia
 Microbiana research group of the Universidad Nacional de Colombia, Sede
 Medellín. That is version 1.0, of 2020, and it is kept unchanged on the branch
 "thesis-v1.0". Version 2 is a rework of that code by the same author.

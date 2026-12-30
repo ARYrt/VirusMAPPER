@@ -1132,7 +1132,7 @@ def _title(flow, title, subtitle, badge=None):
 
 def _document(title, subject, created, version):
     return pdfcanvas.Document(title, subject=subject, author=DISPLAY_NAME,
-                              creator="%s, version %s" % (DISPLAY_NAME, version),
+                              creator="%s, v%s" % (DISPLAY_NAME, version),
                               created=created)
 
 
@@ -1248,7 +1248,7 @@ def render_run(run, path, paper="dark", created=None, full=False):
     _qc_flags(flow, payload)
     _how_to_read(flow)
     _run_record(flow, run)
-    flow.finish("%s, version %s. Run %s, sample %s. Written from %s." % (
+    flow.finish("%s, v%s. Run %s, sample %s. Written from %s." % (
         DISPLAY_NAME, version, details.get("run_id", "?"), sample,
         os.path.basename(run["results_path"])))
     document.save(path)
@@ -1696,7 +1696,7 @@ def write_consolidated(run_directories, out_directory=None, title=None, paper="d
                       "notes": [(run["folder"], "muted")]})
     _table(flow, (("#", 20, "left"), ("Results file", 280, "left"), ("Run id", 110, "left"),
                   ("SHA-256, first 16", 113, "right")), table)
-    flow.finish("%s, version %s. Consolidated report over %s, written %s." % (
+    flow.finish("%s, v%s. Consolidated report over %s, written %s." % (
         DISPLAY_NAME, version, label, created.isoformat(timespec="seconds")))
     _check(stop)
 
