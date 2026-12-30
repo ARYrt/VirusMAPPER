@@ -369,6 +369,16 @@ class ReadmeImageTests(DocTestCase):
         # It carries its own dark background, so it reads on a light page too.
         self.assertMentions(committed, 'fill="#1e2533"', "the caution picture")
         self.assertOmits(committed.lower(), "#ffffff", "the caution picture")
+        # The narrow one, for a phone, says the same words and loads nothing.
+        narrow = read(os.path.join(REPO, "images", self.maker.CAUTION_NARROW_NAME))
+        self.assertEqual(narrow, self.maker.licence_caution(narrow=True))
+        words = " ".join(self.maker.caution_text_of(narrow))
+        self.assertMentions(words, virusmapper.LICENCE_STATUS, "the narrow caution")
+        self.assertMentions(words, virusmapper.LICENCE_NOTICE, "the narrow caution")
+        for picture in (committed, narrow):
+            self.assertOmits(picture, "href", "a caution picture")
+            self.assertOmits(picture, "@import", "a caution picture")
+            self.assertOmits(picture, "url(", "a caution picture")
 
     def test_the_run_capture_shows_the_current_report(self):
         text = "\n".join(self.lines("terminal-run-positive.svg"))
