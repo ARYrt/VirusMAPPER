@@ -29,6 +29,7 @@ sys.path.insert(0, REPO)
 from virusmapper.core import constraints, ncbi_links, pipeline, report, tools  # noqa: E402
 from virusmapper.core.tools import RunStopped  # noqa: E402
 from virusmapper.gui import desktop, jobs, library, runs, server, window  # noqa: E402
+from virusmapper.gui.credits import CREDITS  # noqa: E402
 
 DEMO = os.path.join(REPO, "testdata", "catalogue")
 READS = os.path.join(REPO, "testdata", "reads")
@@ -208,6 +209,23 @@ class ServerTests(GuiTestCase):
 
 
 class WordingTests(unittest.TestCase):
+    def test_the_window_has_one_name(self):
+        """VirusMAPPER 2.0 as a title or label. In a sentence it stays VirusMAPPER."""
+
+        self.assertEqual(window.TITLE, "VirusMAPPER 2.0")
+        self.assertIn("<title>%s</title>" % window.TITLE, web("index.html"))
+        self.assertIn("<b>%s</b>" % window.TITLE, web("index.html"))
+        self.assertIn('"Welcome to %s"' % window.TITLE, web("welcome.js"))
+        self.assertIn('el("h2", {}, "%s")' % window.TITLE, web("app.js"))
+
+    def test_the_holders_in_about_are_the_ones_in_the_licence(self):
+        with open(os.path.join(REPO, "LICENSE"), encoding="utf-8") as handle:
+            licence = handle.read()
+        held = [line.split(") ", 1)[1].split(" ", 1) for line in licence.splitlines()
+                if line.startswith("Copyright (c)")]
+        self.assertEqual(CREDITS["copyright"],
+                         ["Copyright %s, %s" % (year, holder) for year, holder in held])
+
     def test_the_notice_on_every_screen_is_the_shared_wording(self):
         page = " ".join(re.sub(r"<[^>]+>", "", web("index.html")).split())
         self.assertIn(constraints.SCOPE, page)

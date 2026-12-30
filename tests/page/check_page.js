@@ -262,6 +262,7 @@ const [address, shots] = process.argv.slice(2);
   const [rain, foot] = await Promise.all([".signature-rain", "#notice"].map((one) => page.locator(one).boundingBox()));
   assert(rain.y + rain.height <= foot.y + 1, "the rain falls over the notice");
   await page.waitForSelector(".signature-rain", { state: "detached" });
+  if (shots) { await page.locator(".about .callout").scrollIntoViewIfNeeded(); await page.evaluate(() => { $("content").scrollTop = 1e6; }); await shot("window-about-end"); }
   if (shots) { await page.locator("img.workflow").scrollIntoViewIfNeeded(); await shot("window-workflow"); }
 
   for (const text of [divergent, positive, negative, history]) assert(!/infected|diagnosed|virus-free|healthy/i.test(text), "wording: " + text);

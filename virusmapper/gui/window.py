@@ -18,7 +18,7 @@ from virusmapper.core import paths
 from virusmapper.gui import desktop
 from virusmapper.gui.server import Application, Server
 
-TITLE = "VirusMAPPER"
+TITLE = "VirusMAPPER 2.0"
 SIZE = (1200, 820)
 MINIMUM = (900, 640)
 #: A reload says goodbye too, then comes straight back.

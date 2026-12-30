@@ -720,14 +720,14 @@ function viewAbout() {
   const c = app.state.credits; const signature = window.VMSignature.mark();
   const text = (heading, ...body) => el("div", { class: "card text selectable" }, el("h3", {}, heading), ...body);
   frame("About", "", [], el("div", { class: "about" },
-    el("div", { class: "card about-head" }, el("img", { src: "icon.svg", width: "84", height: "84", alt: "" }), el("div", { class: "who" }, el("h2", {}, "VirusMAPPER"), el("p", { class: "quiet" }, "Version " + app.state.version + ". Reference-guided detection of plant viruses in sequencing reads."), el("p", {}, "Written by ", el("b", {}, c.author)), el("p", { class: "quiet small" }, c.contact.join(", "))), signature.button, signature.words),
+    el("div", { class: "card about-head" }, el("img", { src: "icon.svg", width: "84", height: "84", alt: "" }), el("div", { class: "who" }, el("h2", {}, "VirusMAPPER 2.0"), el("p", { class: "quiet" }, "Version " + app.state.version + ". Reference-guided detection of plant viruses in sequencing reads."), el("p", {}, "Written by ", el("b", {}, c.author)), el("p", { class: "quiet small" }, c.contact.join(", "))), signature.button, signature.words),
     text("How it works", el("img", { class: "workflow", src: "workflow.svg", alt: "Sequencing reads are read and collapsed. If a host database is chosen, host reads are removed. The rest are searched with BLAST+ against a virus database. The aligned reads are scored for consensus, coverage, identity and flags, and a report, tables and consensus sequences are written. Every record then needs an independent targeted assay." })),
     text("Credits", el("div", { class: "people" }, c.credits.map((n) => el("span", {}, n)))),
     text("Research group", el("p", {}, c.group), el("p", { class: "quiet" }, c.institution)),
     text("Financed by", el("p", {}, c.funding.slice(0, -1).join(", ") + " and " + c.funding[c.funding.length - 1] + ". " + c.agreement + "."), el("p", {}, "Project: “" + c.project + "” (" + c.project_code + ").")),
     text("Method", el("p", {}, c.method), el("p", { class: "quiet" }, "doi:" + c.method_doi)),
     text("What this tool does not tell you", ["scope", "detection_meaning", "confidence_is", "confirmation_notice", "no_performance_claim"].map((key) => el("p", {}, app.state.constraints[key]))),
-    text("Software", c.software.map((n) => el("p", { class: "quiet" }, n))), el("div", { class: "callout" }, app.state.licence.join(" ")), el("p", { class: "quiet small", style: "text-align:center" }, c.copyright)));
+    text("Software", c.software.map((n) => el("p", { class: "quiet" }, n))), el("div", { class: "callout info" }, app.state.licence.join(" ")), el("div", { class: "quiet small", style: "text-align:center" }, c.copyright.map((line) => el("p", {}, line)))));
 }
 
 /* ---------- disk space ---------- */

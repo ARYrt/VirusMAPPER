@@ -78,10 +78,10 @@ const HTML = `<!doctype html><meta charset="utf-8"><style>
 </style><div id="hook" class="abs"></div>
 <div id="term" class="abs"><div id="bar">Terminal</div><div id="screen"><div id="text"></div></div></div>
 <div id="wins"></div>
-<div id="say" class="abs"><h1>VirusMAPPER</h1><p>At home in the terminal.<br>Same engine in a window on Windows, Linux and macOS.</p><small>Screening, not a diagnosis. Confirm every reported record with an independent targeted assay (EPPO PM 7/151).</small></div>
+<div id="say" class="abs"><h1>VirusMAPPER 2.0</h1><p>At home in the terminal.<br>Same engine in a window on Windows, Linux and macOS.</p><small>Screening, not a diagnosis. Confirm every reported record with an independent targeted assay (EPPO PM 7/151).</small></div>
 <div id="big" class="abs"></div><div id="side" class="abs"><h2></h2><p></p></div>
 <div id="foot" class="abs">Screening, not a diagnosis. Confirm every reported record with an independent targeted assay (EPPO PM 7/151).</div>
-<div id="close" class="abs"><h1>VirusMAPPER</h1><p>The command line first. A window when you want one.</p><small>Screening, not a diagnosis. Confirm every reported record with an independent targeted assay (EPPO PM 7/151).</small></div>`;
+<div id="close" class="abs"><h1>VirusMAPPER 2.0</h1><p>The command line first. A window when you want one.</p><small>Screening, not a diagnosis. Confirm every reported record with an independent targeted assay (EPPO PM 7/151).</small></div>`;
 
 function setup({ systems, tour, terminal, times }) {
   const clamp = (x) => Math.max(0, Math.min(1, x));
