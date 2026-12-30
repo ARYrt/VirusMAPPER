@@ -270,8 +270,8 @@ class ReadmeTests(DocTestCase):
         """master is the default branch, so its own pages must be true on it.
 
         Until 30 December 2026 these documents said master held the thesis
-        version and waited for the supervisors. ADR-025 changed the fact; a
-        sentence left behind would be false on the page that carries it.
+        version. ADR-025 changed the fact; a sentence left behind would be
+        false on the page that carries it.
         """
 
         stale = (
@@ -289,8 +289,9 @@ class ReadmeTests(DocTestCase):
                 self.assertOmits(flat, needle, name)
         decisions = " ".join(read(DECISIONS).split())
         record = decisions.split("## ADR-025", 1)[1]
-        for needle in ("Amends ADR-015", "fast-forwarded", "is not a review and not a release",
-                       "thesis-v1.0", "a `LICENSE` file (ADR-024)"):
+        for needle in ("Amends ADR-015", "fast-forwarded",
+                       "is not a release and not an endorsement", "thesis-v1.0",
+                       "no laboratory has reviewed or endorsed this version"):
             self.assertMentions(record, needle, "ADR-025")
 
     def test_the_licence_status_says_mit(self):
@@ -418,15 +419,13 @@ class DecisionRecordTests(DocTestCase):
                      "site/index.html"):
             flat = " ".join(read(os.path.join(REPO, name)).split())
             self.assertMentions(flat, "uploads nothing", name)
-        # The record of the rule keeps the words it was decided in.
         decisions = " ".join(read(DECISIONS).split())
-        self.assertMentions(
-            decisions, "aboratory's sequence data does not leave the laboratory's computers",
-            "docs/project/DECISIONS.md")
+        record = decisions.split("## ADR-024", 1)[1].split("## ADR-025", 1)[0]
+        for needle in ("**The installed tool uploads nothing.**", "needs no service to work",
+                       "stays on the computer where the tool runs"):
+            self.assertMentions(record, needle, "ADR-024")
 
-    def test_the_hosted_service_is_withdrawn_and_not_left_as_an_option(self):
-        # The address and the trial on a personal account are named only where
-        # the record says they were dropped.
+    def test_no_online_version_is_offered_or_left_as_an_option(self):
         for name in ("README.md", "docs/project/ROADMAP.md", "docs/project/CONTRIBUTING.md",
                      "site/index.html"):
             text = read(os.path.join(REPO, name))
@@ -434,13 +433,17 @@ class DecisionRecordTests(DocTestCase):
             self.assertOmits(text, "200 dollar", name)
             self.assertOmits(text, "$200", name)
         decisions = " ".join(read(DECISIONS).split())
-        record = decisions.split("## ADR-024", 1)[1]
-        for needle in ("Supersedes ADR-017 and ADR-021", "withdrawn, not gated",
-                       "actuallysmart.dev/virusmapper", "LAB_CLOUD.md"):
+        record = decisions.split("## ADR-024", 1)[1].split("## ADR-025", 1)[0]
+        for needle in ("Supersedes ADR-017 and ADR-021",
+                       "**No online version of the tool is offered.**"):
             self.assertMentions(record, needle, "ADR-024")
+        # The two records it supersedes keep their numbers and nothing else.
+        for number in ("017", "021"):
+            old = decisions.split("## ADR-%s" % number, 1)[1].split("## ADR-", 1)[0]
+            self.assertMentions(old, "Superseded by ADR-024", "ADR-%s" % number)
+            self.assertLess(len(old), 260, "ADR-%s is a line that keeps the number" % number)
 
-    def test_laboratory_computing_is_set_aside_and_named_on_no_page(self):
-        """Decided by the author on 30 December 2026. The record of it is ADR-024."""
+    def test_computing_outside_the_users_computer_is_named_on_no_page(self):
 
         for name in ("README.md",
                      "docs/project/ROADMAP.md", "docs/project/CONTRIBUTING.md",
@@ -452,10 +455,8 @@ class DecisionRecordTests(DocTestCase):
             text = read(path)
             for needle in ("LAB_CLOUD", "HOSTED_SERVICE", "aboratory-owned computing"):
                 self.assertOmits(text, needle, name)
-        decisions = " ".join(read(DECISIONS).split())
-        record = decisions.split("## ADR-024", 1)[1].split("## ADR-025", 1)[0]
-        for needle in ("Laboratory-owned computing is set aside", "Rule 1 is still said plainly"):
-            self.assertMentions(record, needle, "the amendment to ADR-024")
+        for needle in ("LAB_CLOUD", "HOSTED_SERVICE", "aboratory-owned computing"):
+            self.assertOmits(read(DECISIONS), needle, "docs/project/DECISIONS.md")
 
     def test_contributing_states_the_co_maintenance_rule(self):
         text = read(os.path.join(REPO, "docs/project/CONTRIBUTING.md"))

@@ -146,20 +146,17 @@ material, that validation is reported alongside this, not in place of it.
 
 ---
 
-## ADR-009 — No LICENSE file is added, and no PVDP code is reused, pending author approval
-**2026-12-30. Accepted. Amended by ADR-024: the intended licence is now stated, and the file waits
-only for the name on its copyright line. Amended again the same day, on the author's decision:
-the `LICENSE` file is added (the amendment at the end of ADR-024). The part about PVDP code is
-unchanged.**
+## ADR-009 — The licence is MIT, and no source file of PVDP is included
+**2026-12-30. Accepted.**
 
-*Why.* The project owner chose to keep the repositories private with no redistribution until legal
-sign-off, and nothing reaches the release branch without the principal author's approval. Neither
-VirusMAPPER nor PVDP carries a `LICENSE` file today; VirusMAPPER declares MIT only as a string in a
-Python module, which grants nothing. PVDP's published scripts are distributed through Google Drive,
-and neither of its GitHub repositories contains source code, so the implementation has not been
-read. The questions for its author are kept outside this repository.
+The source code is released under the MIT licence. The `LICENSE` file is at the top of the
+repository, and `NOTICE` says where each part of the code comes from.
 
-*What would change it.* The principal author's answer, relayed by the project owner.
+The method of the published PVDP article is written again in this code, and the article is cited.
+No source file and no database of that pipeline is included. `NOTICE` names the numeric constants
+of the method and gives the credit for them.
+
+*What would change it.* A part added later under another licence, which `NOTICE` would then name.
 
 ---
 
@@ -289,8 +286,8 @@ which the group may have.
 ## ADR-015 — Promotion to `master` is gated on a human approval in GitHub, not on a convention
 **2026-12-30. Accepted.**
 
-*Why.* `master` is the official release branch and nothing reaches it without the principal author's
-approval, relayed by the maintainer. A convention that people remember is not a gate.
+*Why.* `master` is the official release branch, and what reaches it has to be approved by a
+person. A convention that people remember is not a gate.
 `.github/workflows/promote-to-master.yml` requires a typed confirmation, refuses unless `qa` is
 actually ahead of `master`, refuses unless CI is uniformly green on that exact commit, and then
 waits on a **required reviewer** on a GitHub `release` environment before fast-forwarding. The merge
@@ -344,41 +341,17 @@ floor, which is 10 rather than 1 because one collapsed read is not evidence and 
 single reads being reported as detections.
 
 The consequence for how this is described: a VirusMAPPER result **does not reproduce** a PVDP
-result, and the two tools can call the same sample differently. That is stated in `docs/project/DATA_CONTRACT.md`
-§4.2.1, so that nobody reads the two as interchangeable.
+result, and the two tools can call the same sample differently. That is stated in
+`docs/project/DATA_CONTRACT.md` §4.2.1, so that nobody reads the two as interchangeable.
 
-*What would change it.* The principal author preferring a different description, or preferring that
-the floors are left out for comparability.
+*What would change it.* A reason to leave these floors out, so that results can be compared with
+PVDP's.
 
 ---
 
-## ADR-017 — A hosted service is proposed, not built, and stays secondary
-**2026-12-30. Proposed. Withdrawn the same day; superseded by ADR-024.** Kept as written, because
-the reasoning it records is what was reversed.
-
-*Why.* Running the tool from a page on actuallysmart.dev would let somebody try it without
-installing anything, on infrastructure — the site, the AWS account, Cloudflare — that already
-exists. The incremental cost is one instance and the storage for one reference database. The design
-in `HOSTED_SERVICE.md` keeps that near three dollars a month by giving the instance no inbound
-address at all, starting it on demand from an S3 upload and having it stop itself, and expiring
-every upload and result after 24 hours through an S3 lifecycle rule rather than through anyone
-remembering.
-
-Two things are deliberate and are not negotiable parts of the proposal. **The installed offline tool
-stays the primary product** — a bench tool has to work on a lab machine with no internet, and
-the hosted version is not allowed to become the thing that gets maintained while the installed one
-rots. And **whether sequence data may leave lab computers at all is a decision for the two
-supervisors**, not a detail of the design; the annex is written so that it can be closed unbuilt if
-the answer is no.
-
-*What would change it.* The data-governance answer, either way.
-
-*Amended 2026-12-30.* `HOSTED_SERVICE.md` section 5b compares the stop-and-start instance with
-running each sample as a Batch job on Fargate and with a Lambda function alone, and recommends the
-Batch job: nothing that can be left running, and an idle cost of about ten cents a month instead of
-the price of a disk. A function alone is cheapest and is not chosen, because its run time is capped
-and the run time of a real sample has not been measured. The decision above is unchanged: proposed,
-not built, secondary to the installed tool, and gated on both supervisors (ADR-021).
+## ADR-017 — Withdrawn
+**2026-12-30. Withdrawn the same day. Superseded by ADR-024.** The number is kept so that the
+records stay numbered without gaps.
 
 ---
 
@@ -412,8 +385,8 @@ same module carries a detector for a performance term standing next to a figure,
 cannot be merged by accident — including by an assistant that was asked to make the README sound
 better.
 
-*What would change it.* A validation study on characterised material, designed with the two
-supervisors, with its data in the repository. Then the measured figures go in, with the study
+*What would change it.* A validation study on characterised material, with a design agreed
+beforehand and its data in the repository. Then the measured figures go in, with the study
 cited beside each one, and the detector learns to allow exactly those.
 
 ---
@@ -428,7 +401,7 @@ outputs. It is not presented as an audited reference catalogue.
 
 *Why.* That is what it is. No build script for it survives, so which records were selected, and
 how unverified records, duplicates and segments were handled, cannot be reconstructed (ROADMAP,
-"where it is weak"; question 13 to PVDP's principal author). A database whose curation nobody can
+"where it is weak"). A database whose curation nobody can
 describe cannot be offered as the reference for anyone else's screening, however well it served the
 work it was built for. Its use on real sequencing runs is recorded as history, in the author's own
 words, and no performance figure is derived from it.
@@ -484,23 +457,9 @@ them cheaper, not to drop them.
 
 ---
 
-## ADR-021 — Nothing goes live on the hosted page until both teachers approve
-**2026-12-30. Accepted. Directed by the thesis author. Superseded by ADR-024:** there is no hosted
-page to gate. Kept as written.
-
-No VirusMAPPER function is switched on at `actuallysmart.dev/virusmapper` until Pablo Gutiérrez and
-Mauricio Marín have both approved it. This is a precondition of `HOSTED_SERVICE.md`, not a step
-inside it.
-
-*Why.* ADR-017 left the question of whether sequence data may leave laboratory computers to the two
-supervisors. This record makes the consequence explicit: until they answer, there is nothing to
-deploy, and the proposal may be closed unbuilt. A page under the author's own domain that accepted
-a laboratory's reads would be the group's name attached to a service the group had not agreed to.
-`docs/project/PROPOSAL.md` puts it to them as a decision they are being asked to make.
-
-Approval of the installed tool is not approval of the hosted page. They are asked separately.
-
-*What would change it.* Their answer.
+## ADR-021 — Withdrawn
+**2026-12-30. Withdrawn the same day. Superseded by ADR-024.** The number is kept so that the
+records stay numbered without gaps.
 
 ---
 
@@ -532,165 +491,76 @@ seconds for a catalogue of this size.
 
 ---
 
-## ADR-023 — The project page is public while the project is in review, and says so first
+## ADR-023 — The project page is public before any release, and says so first
 **2026-12-30. Accepted. Decided by the thesis author.**
 
-The page at `aryrt.github.io/VirusMAPPER` is rebuilt from `site/` on `dev` and published, before
-the supervisors have approved the work.
+The page at `aryrt.github.io/VirusMAPPER` is rebuilt from `site/` on `dev` and published before a
+release exists.
 
-*Why this does not break the gate.* The gate (ADR-015, ADR-021) is on three things: promotion to
-`master`, a release, and any hosted tool. The page is none of them. The repository is public and
-always has been, so the page publishes nothing that was not already readable; what it adds is one
-place where the proposal can be read, and the thesis author asked for it so the work can be
-reviewed there. The earlier page showed the thesis version's README, which described a tool this
+*Why.* The repository is public and always has been, so the page publishes nothing that was not
+already readable. The earlier page showed the thesis version's README, which described a tool this
 branch no longer contains.
 
-*What keeps it honest.* The first words on the page are that the project is in review and not
-released. It names the two reviewers. It offers no download and links no release, because none
-exists. It runs nothing and accepts no data. Its statements about what the tool may claim are not
-typed into the page: the build takes them from `virusmapper/core/constraints.py`. Search engines
-are asked not to index it. `tests/test_site.py` checks each of these, and the workflow that
-deploys the page runs those tests first.
+*What keeps it honest.* The first words on the page are that this is a development version with no
+release. It offers no download and links no release, because none exists. It runs nothing and
+accepts no data. Its statements about what the tool may claim are not typed into the page: the
+build takes them from `virusmapper/core/constraints.py`. Search engines are asked not to index it.
+`tests/test_site.py` checks each of these, and the workflow that deploys the page runs those tests
+first.
 
-*What would change it.* A request from either supervisor to take it down, which is one setting.
-On release: the review notice comes off, the `noindex` line goes, and the download appears — in
-one change, with the tests changed in the same change.
-
----
-
-## ADR-024 — The laboratory's sequence data stays in the laboratory; the hosted service offered to it is withdrawn; the licence intended is MIT
-**2026-12-30. Accepted. Directed by the thesis author. Supersedes ADR-017 and ADR-021, and amends
-ADR-009.**
-
-Three decisions, taken together because they are one change of approach: keep it simple, and keep
-it inside the institution.
-
-**1. The laboratory's sequence data does not leave the laboratory's computers.** This is a fixed
-rule and no longer a question. It concerns the laboratory's data and what is offered to the
-laboratory. ADR-017 had left it to the two supervisors, as "whether sequence data may leave lab
-computers at all", and built a proposal that could be closed if the answer was no. The thesis
-author has given the answer: it is never going to happen.
-
-**2. The hosted service offered to the laboratory is withdrawn, not gated.** The page proposed at
-`actuallysmart.dev/virusmapper` to run the laboratory's samples from the author's own cloud
-account, and the 200 dollar trial for it, are dropped as a plan for the laboratory. ADR-021 made
-them wait on both supervisors; under rule 1 there is nothing left to wait for, because no design
-on a personal account can meet it for the laboratory's data. Leaving
-the proposal in place as an option that might be approved would have kept the supervisors being
-asked to bless something the author no longer wants. `HOSTED_SERVICE.md` is now a short notice
-saying so.
-
-*What is offered instead* is `LAB_CLOUD.md`: computing for heavy jobs that the laboratory itself
-would own, on resources the university controls and under its official accounts, so that hosting
-and data stay inside the institution and nobody's personal account carries the group's work. It
-keeps the one part of the withdrawn design worth keeping, a job that exists only while it runs.
-It is a proposal for the supervisors and nothing in it is built. What the university offers, what
-agreements it has and what its rules for data say are unknown to this project and are the
-university's to state, so the annex asks and does not assume. It also puts three cheaper answers
-first, the last of which is a workstation in the room.
-
-**3. The project's own code is intended to be open source under the MIT licence.** This is what the
-thesis version's source has declared since 2020 (`__license__ = "MIT"`), so it is a statement of an
-existing intention and not a new one. **No `LICENSE` file is added yet**, for one reason: the name
-on its copyright line. The thesis source gives `__author__ = "Ary Rivillas"` and `__copyright__ =
-"Copyright 2020, Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede
-Medellín"`; PVDP's `LICENSE.txt`, in the group's own copies, names the Universidad Nacional de
-Colombia sede Medellín and the Universidad CES. Whether the copyright in the thesis code sits with
-the author, the university, or both is a question the author cannot settle alone, and a wrong name
-on a licence is worse than a short wait. It is put to the supervisors in `docs/project/PROPOSAL.md`. Until the
-file lands no licence is formally granted.
-
-Unchanged: nothing taken from PVDP is included, and none will be without its authors' approval
-(ADR-009). The statistics reimplemented from the published paper are this project's own code, and
-the README now says which parts are which. `master`, releases and anything derived from the
-pipeline still wait on the supervisors.
-
-*What would change it.* For the licence, the supervisors' answer on the copyright line, after
-which the file is added and this record is amended. For the laboratory's own computing, their
-answers in `LAB_CLOUD.md` section 8. Rule 1 is not expected to change.
-
-**Amended 30 December 2026, later the same day. Directed by the thesis author.** Two parts of
-this record changed on the author's word. Rule 1 did not.
-
-*The licence file is added now.* The author decided not to wait for the answer on the copyright
-line: the code is to be open source at once, and if the supervisors ask for a different line the
-author will talk to them and the file will be corrected. `LICENSE` is the MIT text with two
-copyright lines. The first is the one the thesis source has declared since 2020, kept word for word:
-"Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín". The
-second is "Ary Rivillas", 2026, for this version. Whether the first line should read differently is
-still asked in `docs/project/PROPOSAL.md`; what changed is that the file no longer waits for the answer. `NOTICE`
-says where each part of the code comes from, repeats the copyright notice of the group's copies of
-PVDP, whose scripts were read only to settle numeric constants, and says that the licence covers
-this source code and not the published article. `CITATION.cff` gives the citation and names the
-article and the pipeline's repository as references. The words "not yet granted", the caution
-picture and the test that failed when a `LICENSE` file appeared are removed. *The risk taken, stated
-plainly:* a copyright line names a holder, and the holder named first has not confirmed it. The line
-repeats the thesis source's own declaration and claims nothing new for it, which is why publishing
-it was judged acceptable.
-
-*Laboratory-owned computing is set aside.* It is no longer part of what is asked of the
-supervisors. The tool is looked at, and used, on a local computer, and a proposal that nobody is
-being asked to decide does not belong in what they are asked to read. `LAB_CLOUD.md` and
-`HOSTED_SERVICE.md` are kept as records in `docs/archive/`, each saying at its top that it is not
-part of the proposal, and the proposal, the README, the roadmap and the project page no longer
-point to them. Rule 1 is still said plainly wherever a reader meets the tool.
-
-Unchanged: nothing taken from PVDP is included, and none will be without its authors' approval.
+*What would change it.* A release: the notice comes off, the `noindex` line goes, and the download
+appears, in one change, with the tests changed in the same change.
 
 ---
 
-## ADR-025 — The rework goes to `master` on its author's decision; a release, the licence and anything from PVDP still wait
-**2026-12-30. Accepted. Directed by the thesis author. Amends ADR-015, and the gate stated in
-`docs/project/PROPOSAL.md` and in every status line until today.**
+## ADR-024 — The tool uploads nothing: sequence data stays on the computer where the tool runs
+**2026-12-30. Accepted. Decided by the thesis author. Supersedes ADR-017 and ADR-021.**
 
-Until today every document said that nothing reaches `master` without the approval of Pablo
-Gutiérrez and Mauricio Marín. The thesis author has changed that for one part of the work: the
-part the author called safe, needing no approval from the professors. Asked how much that was, between
-all of `dev`, `dev` without the scoring reimplemented from the PVDP paper, and holding `master`,
-the answer was all of `dev`.
+1. **The installed tool uploads nothing.** It contacts nothing during a run and needs no service
+   to work. A person's sequence data stays on the computer where the tool runs.
+2. **No online version of the tool is offered.** The project page runs nothing and accepts no
+   data.
+3. **The licence is MIT** (ADR-009).
 
-**Decided.**
+*Why.* Reads from a field sample can concern a regulated organism on a named grower's land. A tool
+that leaves them where they were produced needs no agreement about where they go, and it still
+works on the day the internet is down, which is usually the day it matters. It is the difference
+between this tool and the hosted services it is compared with in `docs/project/ROADMAP.md`.
 
-1. **`master` is fast-forwarded to a commit of `dev` that passed all six CI jobs on `qa`.** No
-   forced push and no merge commit. The thesis commit `206cb4d` stays in `master`'s history and
-   is kept by name on the branch `thesis-v1.0`.
-2. **Being on `master` is not a review and not a release.** Every status line says that it was
-   put there by its author, that this does not mean the laboratory has reviewed or endorsed this
-   version, that no installer has been published and that no version has been tagged.
-3. **Three things stay with the two supervisors and are on `master` in no form:** a `LICENSE`
-   file (ADR-024), anything taken from PVDP, and laboratory-owned computing (`LAB_CLOUD.md`). A
-   release waits with the licence, because an installer is redistribution. *Amended later the
-   same day: the licence file was added and laboratory-owned computing was set aside (the
-   amendment at the end of ADR-024). Of the three, only anything taken from PVDP still waits.*
-4. **The interface redesign is not part of this.** It follows from its own pull request.
+*What guards it.* The window's own server answers on 127.0.0.1 only (ADR-030). A bug report is
+written for the person to send and is not sent by the program. `docs/project/CONTRIBUTING.md`
+states the rule for every change: no change that would alter it is accepted, whatever it would add.
 
-*How it was done, and why not through the workflow of ADR-015.* That workflow could not run. Its
-`release` environment, its reviewer and its deploy key had not been set up, and no ruleset had
-been entered; the author had put that work off to later the same day, and the promotion was not
-held for it. So the same path was walked by hand: `dev` to `qa` to `master`, fast-forward only, with all six CI jobs green on
-the exact commit before `master` moved. What the hand-made promotion lacks is the workflow's own
-record of who approved; this record and `docs/project/release-gate.md` stand in for it. The workflow
-remains the route for every later promotion.
+*What would change it.* Nothing that keeps this tool's purpose.
 
-*Earlier the same day.* A pull request had merged `dev` into `master` before any of this was
-decided (merge commit `cd4b4d9`). At the author's choice `master` was put back to `206cb4d` by
-a forced push. This promotion does not reuse that merge: it is a fast-forward, so `master`'s
-history is the history of `dev` and nothing else.
+---
 
-*Why the status lines had to change before the code moved.* `master` is the repository's default
-branch, so its README is what any visitor reads first, knowing nothing else. A README there
-saying "this is branch `dev`", "a proposal awaiting review" or "`master` still holds the thesis
-version" would have been false on the page that says it. `tests/test_docs_sync.py` and
-`tests/test_site.py` now pin the new wording and fail on the old.
+## ADR-025 — `master` holds the rework since 30 December 2026, and that is not a release
+**2026-12-30. Accepted. Decided by the thesis author. Amends ADR-015.**
 
-*Rejected.* Promoting `dev` without the scoring: the scoring is reimplemented from a published
-paper and is not PVDP's source, and without it the tool has no floor on the shape of the read
-distribution; it was offered and not chosen. Rewriting `docs/project/AUDIT_REPORT.md`: it is a dated audit of
-the thesis version and carries a note instead.
+1. **`master` was fast-forwarded to a commit of `dev` that had passed all six CI jobs on `qa`.**
+   No forced push and no merge commit. The thesis commit `206cb4d` stays in `master`'s history
+   and is kept by name on the branch `thesis-v1.0`.
+2. **Being on `master` is not a release and not an endorsement.** No installer has been published
+   and no version has been tagged, and no laboratory has reviewed or endorsed this version. Every
+   status line says so.
 
-*What would change it.* The supervisors' answers. A licence makes a release possible; an
-objection to the rework being on `master` at all would be met by moving `master` back to
-`thesis-v1.0`, which stays possible because that branch and this history are kept.
+*How it was done.* By hand, along the path the workflow of ADR-015 takes: `dev` to `qa` to
+`master`, fast-forward only, with all six CI jobs green on the exact commit before `master` moved.
+The workflow's `release` environment and its deploy key had not been set up yet. The workflow
+remains the route for every later promotion, and `docs/project/release-gate.md` describes it.
+
+*Why the status lines changed before the code moved.* `master` is the repository's default branch,
+so its README is what any visitor reads first, knowing nothing else. A README there that still
+described the thesis version would have been false on the page that says it.
+`tests/test_docs_sync.py` and `tests/test_site.py` pin the wording.
+
+*Rejected.* Rewriting `docs/project/AUDIT_REPORT.md`: it is a dated audit of the thesis version and
+carries a note instead.
+
+*What would change it.* A release, which is a tag and published bundles, made through the gate of
+ADR-015. Moving `master` back to the thesis version stays possible, because the branch
+`thesis-v1.0` and this history are kept.
 
 ---
 
@@ -1006,8 +876,9 @@ start files, every folder and file, the names of result folders and the program'
 (`paths.APP_NAME`). A rename of any of these would break a link, a command that somebody has
 written down, or the place where a computer already keeps its results.
 
-*The name and the version are two things.* "2.0" in the name is the name. The version is still
-`2.0.0.dev0`, and a report writes both: "VirusMAPPER 2.0, version 2.0.0.dev0". The name does not
-follow the version by itself; a test fails if the first number of the two ever differs.
+*The name and the version are two things.* "2.0" in the name is the name. The version is
+`2.0.0`, on the author's word the same day, and a report writes both: "VirusMAPPER 2.0, v2.0.0".
+The number says which version this is; it does not say that a release is published. The name
+does not follow the version by itself; a test fails if the first number of the two ever differs.
 
 *What guards it.* `tests/test_name.py`.

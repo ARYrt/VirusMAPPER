@@ -9,14 +9,14 @@ The start files at the top of the folder open the window, and so does
 ``VirusMAPPER.py``, is kept unchanged on the branch ``thesis-v1.0``.
 """
 
-__author__ = "Ary Rivillas"
+__author__ = "Ary Rivillas-Torres"
 __copyright__ = (
     "Copyright 2020, Biotecnologia Microbiana Research Group, "
     "Universidad Nacional de Colombia - Sede Medellín"
 )
 __license__ = "MIT"
-__version__ = "2.0.0.dev0"
-__maintainer__ = "Ary Rivillas"
+__version__ = "2.0.0"
+__maintainer__ = "Ary Rivillas-Torres"
 __email__ = "amrivillast@unal.edu.co"
 __status__ = "Development"
 

@@ -452,7 +452,7 @@ def command_doctor(args):
         json.dump(payload, sys.stdout, indent=2)
         sys.stdout.write("\n")
     else:
-        sys.stdout.write("%s, version %s\n\n" % (DISPLAY_NAME, __version__))
+        sys.stdout.write("%s, v%s\n\n" % (DISPLAY_NAME, __version__))
         for name, tool in found.items():
             if tool.available:
                 mark, note = "ok  ", "%s  (%s)" % (tool.version or "version not reported",
