@@ -305,3 +305,5 @@ details > summary::before { border-color: var(--unal); }
 .button.danger { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); } .button.danger:disabled { opacity: .45; }
 .s-files { background: var(--accent-deep); } .s-bin { background: var(--bad); }
 @media (max-width: 1040px) { .file-date { display: none; } }
+/* a low window: every page of the program stays in sight */
+@media (max-height: 700px) { .nav-item { padding-block: 5px; } .brand { padding-bottom: 10px; } .launch { padding-top: 8px; } .launch-pad { flex-basis: 84px; min-height: 84px; } }

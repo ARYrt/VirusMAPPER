@@ -17,6 +17,8 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   goes into the folder already made.
 - **"Start VirusMAPPER" on Windows notices when it is started from inside the
   ZIP** and says in a small window how to extract it first.
+- **In a low window every page of the side panel stays in sight.**
+- **New pictures and a new teaser**, photographed on Windows, Linux and macOS.
 
 ### The terminal tells a run as a numbered story
 
