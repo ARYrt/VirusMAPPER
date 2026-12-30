@@ -128,6 +128,60 @@ class FetchBlastTests(unittest.TestCase):
             self.fetch.verify_starts(out)
         self.assertIn("does not start on its own", str(caught.exception))
 
+    def served(self, archive):
+        """Stand in for NCBI: give the archive, then the checksum NCBI would publish."""
+
+        with open(archive, "rb") as handle:
+            content = handle.read()
+        published = ("%s  %s\n" % (self.fetch.md5_of(archive),
+                                   os.path.basename(archive))).encode("ascii")
+        asked = []
+
+        def opener(url, timeout=None):
+            asked.append(url)
+            return io.BytesIO(published if url.endswith(".md5") else content)
+
+        real = self.fetch.download
+        self.fetch.download = lambda url, destination: real(url, destination, opener=opener)
+        return asked
+
+    def run_main(self, out):
+        """Run the script's ``main`` for Windows, without starting the stand-in programs."""
+
+        from contextlib import redirect_stderr
+
+        said = io.StringIO()
+        with redirect_stderr(said):
+            code = self.fetch.main(["--version", "2.17.0", "--platform", "windows",
+                                    "--out", out, "--skip-start-check"])
+        return code, said.getvalue()
+
+    def test_the_whole_way_with_a_server_that_answers(self):
+        asked = self.served(windows_archive(os.path.join(self.work, "served.tar.gz")))
+        out = os.path.join(self.work, "blast")
+        code, said = self.run_main(out)
+        self.assertEqual(code, self.fetch.DONE, said)
+        self.assertEqual(len(asked), 2)
+        self.assertTrue(asked[0].startswith("https://ftp.ncbi.nlm.nih.gov/blast/executables/"))
+        self.assertEqual(asked[1], asked[0] + ".md5")
+        self.assertIn("md5 ok: ", said)
+        self.assertNotIn("Not done", said)
+        for name in self.fetch.WANTED:
+            self.assertTrue(os.path.isfile(os.path.join(out, name + ".exe")), name)
+        self.assertTrue(os.path.isfile(os.path.join(out, "BLAST_VERSION.txt")))
+
+    def test_a_folder_that_cannot_be_written_is_said_in_plain_words(self):
+        self.served(windows_archive(os.path.join(self.work, "served.tar.gz")))
+        in_the_way = os.path.join(self.work, "a file where the folder should be")
+        with open(in_the_way, "w", encoding="ascii") as handle:
+            handle.write("x")
+        code, said = self.run_main(os.path.join(in_the_way, "blast"))
+        self.assertEqual(code, self.fetch.NOT_WRITTEN, said)
+        self.assertNotIn("Traceback", said)
+        self.assertIn("Not done. BLAST+ was downloaded, and its programs could not be written",
+                      " ".join(said.split()))
+        self.assertEqual(sum(line.startswith("What to do: ") for line in said.splitlines()), 1)
+
     def test_the_start_check_uses_only_the_systems_own_folders(self):
         path = self.fetch.isolated_path()
         for entry in path.split(os.pathsep):

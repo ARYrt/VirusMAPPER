@@ -401,6 +401,12 @@ python packaging/fetch_blast.py --version 2.17.0 --platform linux --out blast
 If you do neither, the first command that needs BLAST+ offers to download it
 into that folder for you.
 
+If the download cannot be made, the command says why in plain words and what
+to do. It tries three times before it gives up. On a computer that has no
+internet, copy the folder `blast` from a VirusMAPPER folder on another computer
+with the same system into this one, and run `doctor`: it starts each program
+and says whether it works here.
+
 Then check it, from the top of the checkout:
 
 ```bash

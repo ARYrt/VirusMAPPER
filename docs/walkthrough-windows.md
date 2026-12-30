@@ -456,8 +456,16 @@ error if it does not start.
 
 VirusMAPPER looks in the `blast` folder of the checkout by itself, so BLAST+
 needs no `PATH` step. If you skip the download above, the first command that
-needs BLAST+ offers to make it for you. Put the environment's folder on `PATH`
-for this terminal, so that `virusmapper` is found:
+needs BLAST+ offers to make it for you.
+
+If the download cannot be made, the command says why in plain words and what
+to do. It tries three times before it gives up. On a computer that has no
+internet, copy the folder `blast` from a VirusMAPPER folder on another computer
+with the same system into this one, and run `doctor`: it starts each program
+and says whether it works here.
+
+Put the environment's folder on `PATH` for this terminal, so that `virusmapper`
+is found:
 
 ```powershell
 $env:Path = "$PWD\.venv\Scripts;$env:Path"

@@ -656,17 +656,34 @@ def how_to_get_blast():
     )
 
 
+class Fetched:
+    """Whether BLAST+ is there after a download, and whether a failure was already said."""
+
+    def __init__(self, there, said=False):
+        """Keep the two answers. ``said`` is True when the reason is on the screen."""
+
+        self.there = there
+        self.said = said
+
+    def __bool__(self):
+        """Return True if BLAST+ is there now."""
+
+        return self.there
+
+
 def fetch_blast():
     """Download BLAST+ into this copy's own ``blast`` folder, and say whether it is there.
 
     The same download the start files make, with the same script and the same
     version: both are read from ``packaging/start.py``, so there is one place
-    that says which BLAST+ a copy fetches.
+    that says which BLAST+ a copy fetches. When the script cannot do its work
+    it says why in plain words itself and ends with a code that is not 0, so
+    the answer also says that the reason is already on the screen.
     """
 
     root = copy_root()
     if root is None:
-        return False
+        return Fetched(False)
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
@@ -679,7 +696,8 @@ def fetch_blast():
          "--version", start.VERSION, "--platform", str(start.blast_platform()),
          "--out", start.BLAST],
         check=False)
-    return done.returncode == 0 and all(locate(name) for name in REQUIRED)
+    there = done.returncode == 0 and all(locate(name) for name in REQUIRED)
+    return Fetched(there, said=done.returncode != 0)
 
 
 def require(*names):

@@ -65,9 +65,13 @@ def main(arguments):
             [sys.executable, os.path.join(ROOT, "packaging", "fetch_blast.py"),
              "--version", VERSION, "--platform", str(blast_platform()), "--out", BLAST],
             check=False)
-        if done.returncode or not have_blast():
-            print("\nBLAST+ could not be downloaded. Check the internet connection and "
-                  "start this again.")
+        if done.returncode:
+            # The script has said why, in plain words, and what to do. A second
+            # message here would guess at a reason it does not know.
+            return 1
+        if not have_blast():
+            print("\nNot done. BLAST+ was downloaded, and its programs are not where "
+                  "VirusMAPPER\nlooks for them: %s\nWhat to do: start this again." % BLAST)
             return 1
     command = "doctor" if "--check" in arguments else "gui"
     if command == "gui":

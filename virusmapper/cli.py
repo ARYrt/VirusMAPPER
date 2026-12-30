@@ -1121,7 +1121,9 @@ def _offer_blast(args):
 
     Only where a person can answer: in a terminal, in a downloaded copy that
     has the script for it, and not under ``--json``, where another program is
-    reading the output. Nothing is downloaded without a yes.
+    reading the output. Nothing is downloaded without a yes. The answer of a
+    download that was tried also says whether its failure is already on the
+    screen (``tools.Fetched``).
     """
 
     from virusmapper.core import constraints, tools
@@ -1135,6 +1137,21 @@ def _offer_blast(args):
     if _ask("Download it now? [Y/n] ") not in ("", "y", "yes"):
         return False
     return tools.fetch_blast()
+
+
+def _not_done(error, offered=False):
+    """Say why a command could not be done, once, and return its exit code.
+
+    A download of BLAST+ that was tried and failed has said why itself, in the
+    same plain form. Saying that BLAST+ is missing after it would be a second
+    message that sends the person back to the same download.
+    """
+
+    from virusmapper.core import problems
+
+    if not getattr(offered, "said", False):
+        sys.stderr.write("\n".join(problems.lines(error)) + "\n")
+    return 1
 
 
 def _searches_at_once(args):
@@ -1153,7 +1170,7 @@ def main(argv=None):
     if args.command is None:
         parser.print_help()
         return 0
-    from virusmapper.core import console, problems, tools
+    from virusmapper.core import console, tools
 
     try:
         if _searches_at_once(args):
@@ -1162,9 +1179,9 @@ def main(argv=None):
             try:
                 tools.require(*tools.REQUIRED)
             except Exception as error:
-                if not (isinstance(error, tools.MissingProgram) and _offer_blast(args)):
-                    sys.stderr.write("\n".join(problems.lines(error)) + "\n")
-                    return 1
+                offered = isinstance(error, tools.MissingProgram) and _offer_blast(args)
+                if not offered:
+                    return _not_done(error, offered)
                 sys.stderr.write("\n")
         for attempt in (1, 2):
             try:
@@ -1173,15 +1190,15 @@ def main(argv=None):
                 sys.stderr.write("\ninterrupted\n")
                 return 130
             except Exception as error:
-                if (attempt == 1 and isinstance(error, tools.MissingProgram)
-                        and _offer_blast(args)):
+                offered = (attempt == 1 and isinstance(error, tools.MissingProgram)
+                           and _offer_blast(args))
+                if offered:
                     # BLAST+ is there now: the command is started again, once,
                     # and does not print its name and settings a second time.
                     sys.stderr.write("\n")
                     console.Story.said_before = True
                     continue
-                sys.stderr.write("\n".join(problems.lines(error)) + "\n")
-                return 1
+                return _not_done(error, offered)
         return 1
     finally:
         console.Story.said_before = False

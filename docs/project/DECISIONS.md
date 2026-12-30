@@ -932,6 +932,10 @@ command names the one that works in the copy it is printed in (`python -m virusm
 downloaded copy). When BLAST+ is missing and a
 person is at the terminal, the command offers to make that download and starts again; nothing is
 downloaded without a yes, and nothing is asked under `--json` or where no person can answer.
+A download that fails is said in the same form by the script that makes it
+(`packaging/fetch_blast.py`), with words for each reason and an exit code for each, after three
+tries; the command and the start files then add nothing, so the person reads one message and it
+does not send them back to the same download.
 BLAST+ cuts a database name at a space. Quoting does not help `makeblastdb`, and starting it
 inside the folder helps BLAST+ 2.12 but not 2.16 or 2.17, which open a new index again by its
 full path. So BLAST+ is only ever given a second name of the folder that has no space: the short

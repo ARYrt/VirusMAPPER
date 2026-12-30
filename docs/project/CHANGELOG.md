@@ -5,6 +5,27 @@
 The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 (commit `206cb4d`). The tag `v1.0-thesis` has not been created on GitHub yet.
 
+### A download of BLAST+ that fails is said in plain words
+
+- **No Python error on the screen.** When the download of BLAST+ could not
+  reach NCBI, the screen showed forty lines of Python and then a message that
+  sent the person to the same download again. Now it says what happened, one
+  thing to do, and the exact message as a detail, like every other failure.
+- **The reason is told apart.** No connection, a server that does not answer,
+  a server that answers with an error, a file that is not the one NCBI
+  published, programs that do not start, and a folder that cannot be written
+  each have their own words and their own exit code of
+  `packaging/fetch_blast.py` (3 to 7; 1 is an error nobody foresaw).
+- **It tries three times**, with a wait of 2 and then 4 seconds, and gives up
+  on a server that is silent for 60 seconds. Until now one lost connection
+  ended it, and a silent server could hold it without end.
+- **It is said once.** After a download that failed, the command no longer
+  adds that BLAST+ is missing, and the start files no longer add a guess.
+- **A computer without internet** is told the other way: copy the folder
+  `blast` from a VirusMAPPER folder on another computer with the same system.
+- Not tried: the download itself from NCBI, which the computers of the checks
+  do on Windows only, and a real computer with its network cable out.
+
 ### Each read is counted once
 
 - **A read is counted for one reference: the one it fits best.** Until now a
