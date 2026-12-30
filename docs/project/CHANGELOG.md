@@ -20,6 +20,20 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - **In a low window every page of the side panel stays in sight.**
 - **New pictures and a new teaser**, photographed on Windows, Linux and macOS.
 
+### PVDP credited for its constants, and an invented run code
+
+- **PVDP is credited for what comes from its scripts.** `core/evidence.py`,
+  the README and `NOTICE` said that no PVDP source was used. The three
+  full-precision coefficients of the score and the default template length do
+  come from PVDP's own scripts, which are under the MIT licence, and the
+  files now say so. The calculation is unchanged.
+- **The run code in simulated reads is openly invented.** It is now
+  `VMSIM:1:SIMULATED:1`. The earlier one, carried over from the 2020
+  simulator, looked like a real sequencing run. The demo reads are rebuilt:
+  their headers changed, their bases and qualities did not.
+- **`.gitignore` covers secrets, PDF files and sequencing reads.** Only the
+  simulated test files are tracked.
+
 ### The terminal tells a run as a numbered story
 
 - **One form across the command line**, after the terminal output of PVDP: the
@@ -130,9 +144,9 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - **`NOTICE`** says where each part of the code comes from: the thesis and its
   rework, two earlier tools by the same author, and the method reimplemented
   from the published PVDP article. It repeats the copyright notice of the
-  group's own copies of the pipeline, whose scripts were read only to settle
-  numeric constants, and it says that no PVDP source file and no PVDP
-  database is included.
+  group's own copies of the pipeline, credits it for the three
+  coefficients of the score and the default template length, and says that no
+  PVDP source file and no PVDP database is included.
 - **`CITATION.cff`**, in Citation File Format 1.2.0, checked against the
   format's published schema. GitHub's "Cite this repository" reads it. Its
   references are the 2021 article and the pipeline's repository.
@@ -331,8 +345,8 @@ Decided by the thesis author on 30 December 2026 (ADR-024).
   contributing rules and on the project page.
 - **No online version is offered.**
 - The README gains **Licence and provenance**: which parts are the project's
-  own, which are reimplemented from the published PVDP paper, and that nothing
-  is taken from the pipeline.
+  own, which are reimplemented from the published PVDP paper, and what
+  comes from the pipeline.
 
 ### What the tool may claim
 
@@ -606,7 +620,7 @@ from a bundle because it imported a library the bundle excluded.
   previously checked that the aligners existed.
 - Added `dc-megablast` as the default search, with the parameters calibrated in
   Gutiérrez et al. 2021 (`template_type coding/optimal`, `template_length` 21,
-  matching the group's own `virusBLAST`). Magic-BLAST remains available with
+  matching PVDP's own search). Magic-BLAST remains available with
   `--aligner magicblast`, and is no longer a required tool.
 - Added `virusmapper db build`, which turns GenBank flat files you already have
   into a reference catalogue, with optional DustMasker and WindowMasker masking.
@@ -715,13 +729,11 @@ from a bundle because it imported a library the bundle excluded.
 
 ### The PVDP statistics are closed
 
-- The two scaling points the paper left open were settled against the group's
-  own `selectionOfPositives.py` (the paper cites `outputTables.py`, which does
-  not exist). Both readings this implementation had already chosen from the
+- The two scaling points the paper left open were confirmed against the group's
+  own script. Both readings this implementation had already chosen from the
   paper are the ones the script uses: the cumulative sum is on a 0–100 scale
-  (`100/N`, not `1/N`), and `N` is the hit count for the virus being scored.
-  The residual carries an offset the paper omits, so a uniform histogram gives
-  exactly zero — verified.
+  and `N` is the hit count for the virus being scored.
+  A uniform histogram gives a dispersion of exactly zero — verified.
 - Coefficients carried at the script's precision:
   `logit(P) = −4.43302 + 14.64103·E − 0.08278·D`.
 - `confidence_basis` is now `pvdp-2021-logistic` and the
@@ -730,10 +742,9 @@ from a bundle because it imported a library the bundle excluded.
   read back.
 - The group's own output table heads that column `Certainty`, which
   independently confirms the naming decision in ADR-006.
-- `-RPM`, `-counts` and `-eveness` are parsed by PVDP and never applied, and
-  `counts` is overwritten before use. VirusMAPPER applies them. A VirusMAPPER
-  result therefore **does not reproduce** a PVDP result; it is a stricter
-  version of one, and is labelled that way.
+- VirusMAPPER applies floors for reads per million, read count and evenness.
+  A VirusMAPPER result therefore **does not reproduce** a PVDP result: the two
+  can call the same sample differently.
 
 ### Fixed — behaviour
 

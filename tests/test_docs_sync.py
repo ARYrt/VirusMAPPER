@@ -322,7 +322,7 @@ class ReadmeTests(DocTestCase):
 
         status = self.flat.split("| **Licence** |", 1)[1].split("| **Validation** |", 1)[0]
         for needle in ("**MIT.**", "[`LICENSE`](LICENSE)", "copyright lines",
-                       "Nothing taken from PVDP is included", "[`NOTICE`](NOTICE)"):
+                       "No PVDP source file or database is included", "[`NOTICE`](NOTICE)"):
             self.assertMentions(status, needle, "the README licence status")
 
     def test_the_readme_says_which_parts_are_which(self):
@@ -331,7 +331,8 @@ class ReadmeTests(DocTestCase):
         section = self.text.split("## Licence and provenance", 1)[1].split("\n## ", 1)[0]
         flat = " ".join(section.split())
         for needle in ("The project's own code", "Reimplemented from the published PVDP paper",
-                       "Taken from the PVDP pipeline", "**Nothing.**", "core/evidence.py",
+                       "Taken from the PVDP pipeline", "**Numeric constants only.**",
+                       "core/evidence.py",
                        "is open source under the MIT licence", "two copyright lines",
                        "[`NOTICE`](NOTICE)"):
             self.assertMentions(flat, needle, "the README's Licence and provenance section")
@@ -467,7 +468,7 @@ class DecisionRecordTests(DocTestCase):
 
     def test_computing_outside_the_users_computer_is_named_on_no_page(self):
 
-        for name in ("README.md", "PVDP_REVIEW_QUESTIONS.md",
+        for name in ("README.md",
                      "docs/project/ROADMAP.md", "docs/project/CONTRIBUTING.md",
                      "site/index.html", "docs/walkthrough-windows.md",
                      "docs/walkthrough-linux.md", "docs/walkthrough-macos.md"):

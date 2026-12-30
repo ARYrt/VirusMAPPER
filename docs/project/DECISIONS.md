@@ -103,10 +103,9 @@ the unverified claim the project brief forbids; presenting it as confidence, wit
 and the paper cited, is accurate and still useful.
 
 *What remains open.* Two scaling details in `D` — whether `CS` is on a 0–1 or 0–100 scale, and
-whether `N` is dataset reads or per-reference hits — which as printed are mutually inconsistent with
-the paper's own statement that `D` tends to zero for uniform data. Until `outputTables.py` settles
-them the computed value is flagged as unverified scaling, so no output claims to reproduce the
-paper's numbers when it may not.
+whether `N` is dataset reads or per-reference hits — which the paper leaves open. Until
+`outputTables.py` settles them the computed value is flagged as unverified scaling, so no output
+claims to reproduce the paper's numbers when it may not.
 
 *What would change it.* `outputTables.py`, which would clear the flag. Nothing would make the field
 be called probability.
@@ -326,28 +325,27 @@ which is one click and would leave the maintainer's own mistaken push as open as
 
 ---
 
-## ADR-016 — PVDP's unapplied thresholds are applied, and that is called an improvement
+## ADR-016 — Floors for reads per million, read count and evenness are this tool's own choice
 **2026-12-30. Accepted.** Refines ADR-005 and ADR-006.
 
-*Why.* Reading `selectionOfPositives.py` settled every open point in the statistics — the cumulative
-sum is on a 0–100 scale, `N` is the hit count for the virus being scored, the residual carries an
-offset the paper omits, and the logistic coefficients are `−4.43302 + 14.64103·E − 0.08278·D`. Both
+*Why.* Reading PVDP's own script settled every open point in the statistics — the cumulative sum is
+on a 0–100 scale, `N` is the hit count for the virus being scored, the residual is taken from a
+one-based index, and the logistic coefficients are `−4.43302 + 14.64103·E − 0.08278·D`. Both
 readings VirusMAPPER had already chosen from the paper turned out to be the ones the script uses, so
 `confidence_scaling_unverified` is retired. The group's own output table heads that column
 `Certainty`, which independently confirms the naming in ADR-006.
 
-It also showed that **`-RPM`, `-counts` and `-eveness` are parsed by PVDP and never applied**, and
-that `counts` is overwritten before use. PVDP's only effective gates are probability and mean
-identity. VirusMAPPER applies all of them, at PVDP's documented defaults (RPM 0.1, evenness 0.5)
-except the read floor, which is 10 rather than 1 because one collapsed read is not evidence and the
-audit found single reads being reported as detections.
+VirusMAPPER applies floors for reads per million, read count and evenness beside the score and the
+mean identity. They are set at PVDP's documented defaults (RPM 0.1, evenness 0.5) except the read
+floor, which is 10 rather than 1 because one collapsed read is not evidence and the audit found
+single reads being reported as detections.
 
 The consequence for how this is described: a VirusMAPPER result **does not reproduce** a PVDP
-result, it is a stricter version of one. That is stated in `docs/project/DATA_CONTRACT.md` §4.2.1, so that
-nobody reads the two as interchangeable.
+result, and the two tools can call the same sample differently. That is stated in
+`docs/project/DATA_CONTRACT.md` §4.2.1, so that nobody reads the two as interchangeable.
 
-*What would change it.* A reason to leave the unapplied thresholds unapplied, so that results can
-be compared with PVDP's.
+*What would change it.* A reason to leave these floors out, so that results can be compared with
+PVDP's.
 
 ---
 

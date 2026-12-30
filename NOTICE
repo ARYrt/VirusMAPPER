@@ -38,14 +38,18 @@ and the masking settings follow the method published in:
 
 The code here was written for VirusMAPPER from the published method, and the
 article is cited in the source files that follow it. No source file of the
-pipeline and no database of the pipeline is included in this repository. The
-pipeline's scripts were read, in the research group's own copies, only to
-settle numeric constants that the article prints rounded or ambiguously. Those
-copies carry an MIT licence with this notice:
+pipeline and no database of the pipeline is included in this repository. One
+thing does come from the pipeline's own scripts: numeric constants. The three
+coefficients of the logistic score in virusmapper/core/evidence.py (-4.43302,
+14.64103 and -0.08278) are the values in the pipeline's script
+selectionOfPositives.py, which the article prints rounded, and the default
+template length of 21 is the one its search uses. The scripts were read in the
+research group's own copies, which carry an MIT licence with this notice:
 
   Copyright (c) 2020 Universidad Nacional de Colombia sede Medellín
   Universidad CES
 
+Credit for the method and for these constants belongs to the authors of PVDP.
 The pipeline is referenced here. It is not redistributed here.
 
 

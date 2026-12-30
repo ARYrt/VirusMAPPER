@@ -16,7 +16,7 @@
 <text x="18" y="180" fill="#edf2fc" textLength="655.2" lengthAdjust="spacing">! sequence similarity between reads and a reference catalogue. High-throughput</text>
 <text x="18" y="199" fill="#edf2fc" textLength="672.0" lengthAdjust="spacing">! sequencing does not establish causality. Confirm every reported record with an</text>
 <text x="18" y="218" fill="#edf2fc" textLength="378.0" lengthAdjust="spacing">! independent targeted assay (EPPO PM 7/151).</text>
-<text x="18" y="256" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">VirusMAPPER 2.0, run 4411ad39e449</text>
+<text x="18" y="256" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">VirusMAPPER 2.0, run 1b51e253b580</text>
 <text x="18" y="275" fill="#edf2fc" textLength="361.2" lengthAdjust="spacing">Sample:                   demo_divergent_R1</text>
 <text x="18" y="294" fill="#edf2fc" textLength="571.2" lengthAdjust="spacing">Catalogue:                virusmapper-demo 1 (5 references searched)</text>
 <text x="18" y="313" fill="#edf2fc" textLength="252.0" lengthAdjust="spacing">Catalogue class:          demo</text>
@@ -66,7 +66,7 @@
 <text x="18" y="1301" fill="#edf2fc" textLength="596.4" lengthAdjust="spacing">No sensitivity, specificity, false positive rate, limit of detection or</text>
 <text x="18" y="1320" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">accuracy figure is stated anywhere in this tool, because none has been measured</text>
 <text x="18" y="1339" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">for it. There is no wet-lab validation.</text>
-<text x="18" y="1377" fill="#edf2fc" textLength="831.6" lengthAdjust="spacing">Results written to ./results/results-TEST-demo_divergent_R1-virusmapper_demo-20261230-164157-4411ad</text>
+<text x="18" y="1377" fill="#edf2fc" textLength="831.6" lengthAdjust="spacing">Results written to ./results/results-TEST-demo_divergent_R1-virusmapper_demo-20261230-164742-1b51e2</text>
 <text x="18" y="1396" fill="#edf2fc" textLength="596.4" lengthAdjust="spacing">The report with figures is demo_divergent_R1_report.pdf in that folder.</text>
 </g>
 </svg>

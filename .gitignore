@@ -35,3 +35,29 @@ _site/
 # What `virusmapper benchmark` writes by default. A measurement meant for the
 # README table is copied into benchmarks/ on purpose.
 benchmark_results/
+
+# Secrets and keys never belong here. An .env.example holds no values.
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Articles and reports. Published papers are not ours to redistribute.
+*.pdf
+
+# Sequencing reads. Real reads stay on the laboratory's computers; only the
+# simulated test files are tracked.
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+!/tests/thesis_demo/testfile_1.fastq
+!/tests/thesis_demo/testfile_2.fastq
+!/testdata/reads/demo_*.fastq.gz
