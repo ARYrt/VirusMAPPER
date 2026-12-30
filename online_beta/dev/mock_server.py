@@ -171,7 +171,7 @@ class Site(Quiet):
                 return self.refuse(404, "not_found", "There is no such run.")
             return self.reply(200, {"run": public(run, full=True)})
         name = "index.html" if path == "/" else path.lstrip("/")
-        if not re.fullmatch(r"[a-z.]+", name) or not os.path.isfile(os.path.join(WEB, name)):
+        if not re.fullmatch(r"[a-z.-]+", name) or not os.path.isfile(os.path.join(WEB, name)):
             return self.refuse(404, "not_found", "There is no such page.")
         with open(os.path.join(WEB, name), "rb") as handle:
             body = handle.read()

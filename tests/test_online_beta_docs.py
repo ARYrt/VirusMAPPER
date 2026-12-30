@@ -14,6 +14,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
 
 from tests.test_constraints import claims_in  # noqa: E402
+from virusmapper import LICENCE_NOTICE, LICENCE_STATUS  # noqa: E402
 
 BETA = os.path.join(REPO, "online_beta")
 
@@ -21,6 +22,13 @@ BETA = os.path.join(REPO, "online_beta")
 def read(*parts):
     with open(os.path.join(BETA, *parts), encoding="utf-8") as handle:
         return " ".join(handle.read().split())
+
+
+def drawing(svg):
+    """An SVG without its embedded provenance record, which some copies carry."""
+
+    svg = re.sub(r"<metadata>.*?</metadata>", "", svg, flags=re.S)
+    return "".join(svg.replace(' xmlns:c2pa="http://c2pa.org/manifest"', "").split())
 
 
 class BetaDocumentTests(unittest.TestCase):
@@ -36,6 +44,19 @@ class BetaDocumentTests(unittest.TestCase):
         self.assertLess(notice, page.index('type="file"'))
         self.assertIn("must never be uploaded here", page)
         self.assertRegex(page, r'<input type="checkbox" id="own-data" required>')
+
+    def test_the_licence_caution_is_the_repositorys_own_picture_and_words(self):
+        """One picture, shown on every view. The page needs a copy to serve it."""
+
+        page = read("web", "index.html")
+        self.assertIn('alt="Caution. %s %s"' % (LICENCE_STATUS, LICENCE_NOTICE), page)
+        self.assertLess(page.index("licence-caution.svg"), page.index('id="new-view"'))
+        for name in ("licence-caution.svg", "licence-caution-narrow.svg"):
+            self.assertIn(name, page)
+            original = os.path.join(REPO, "images", name)
+            if os.path.isfile(original):
+                with open(original, encoding="utf-8") as handle:
+                    self.assertEqual(drawing(handle.read()), drawing(read("web", name)), name)
 
     def test_the_page_loads_nothing_from_elsewhere_and_has_no_inline_code(self):
         page = read("web", "index.html")
