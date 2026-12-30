@@ -160,7 +160,7 @@ class WithoutSpaces:
         """Keep the command as it was given."""
 
         self.given = [str(item) for item in argv]
-        self.argv = list(self.given)
+        self.argv = with_its_path(self.given)
         self._second = {}
         self._links = []
 
@@ -545,6 +545,58 @@ def locate(name):
     return path
 
 
+def with_its_path(argv):
+    """Return a command with the full path of its program, when the program can be found.
+
+    A command may name its program by the bare name, ``blastn``. The computer
+    then looks only where it always looks, and it does not know the ``blast``
+    folder of a downloaded copy: the check found BLAST+ there and the search
+    could not start it. Every program is started through here, so the place
+    where VirusMAPPER looks and the place the computer looks are the same.
+    """
+
+    argv = [str(item) for item in argv]
+    if argv and not os.path.dirname(argv[0]):
+        path = locate(argv[0])
+        if path:
+            argv[0] = path
+    return argv
+
+
+def own_command():
+    """Return the words that start this copy of VirusMAPPER from a terminal.
+
+    ``virusmapper`` exists only where the package was installed. A copy that
+    was downloaded and unpacked is started with ``python -m virusmapper``, and
+    a bundle by the name of its program. A message that tells somebody to run
+    a command must name the one that works where they are.
+    """
+
+    if getattr(sys, "frozen", False):
+        name = os.path.basename(sys.executable)
+        return name if shutil.which(name) else os.path.join(".", name)
+    started = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else ""
+    if (os.path.basename(started) == "__main__.py"
+            and os.path.basename(os.path.dirname(started)) == "virusmapper"):
+        python = os.path.basename(sys.executable or "python")
+        python = python[:-4] if python.lower().endswith(".exe") else python
+        return "%s -m virusmapper" % python
+    return "virusmapper"
+
+
+#: The commands of VirusMAPPER, as a message may name them after the program's name.
+_COMMANDS = "run|doctor|db|report|consolidate|storage|bug|stress|benchmark|gui"
+
+
+def as_typed_here(text):
+    """Return a message with every ``virusmapper ...`` command written the way it starts here."""
+
+    own = own_command()
+    if own == "virusmapper" or not text:
+        return text
+    return re.sub(r"(?<![\w./\\-])(?<!-m )virusmapper(?= (?:%s)\b)" % _COMMANDS, own, text)
+
+
 def find(name):
     """Look for a tool, check that it starts, and return what was found."""
 
@@ -584,7 +636,7 @@ def how_to_get_blast():
             "that folder, checks it, and needs the internet for a few minutes:\n"
             "    %s packaging/start.py --check" % python
         )
-    return (
+    return as_typed_here(
         "install BLAST+ from NCBI's download folder (%s), then run "
         "`virusmapper doctor` to check it." % BLAST_INSTALL_PAGE
     )

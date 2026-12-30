@@ -724,7 +724,7 @@ def _index_step(story, out, skip):
 def _build_catalogue(args):
     """Run `db build`: build a catalogue from sequence files and print what was done."""
 
-    from virusmapper.core import build, console
+    from virusmapper.core import build, console, tools
 
     for path in args.genbank:
         if not os.path.isfile(path):
@@ -771,7 +771,8 @@ def _build_catalogue(args):
             more = "" if len(accessions) <= 5 else " and %d more" % (len(accessions) - 5)
             sys.stdout.write("  excluded (%s): %s%s\n" % (reason, shown, more))
     if stem is None:
-        sys.stdout.write("  index not built; run `virusmapper db index %s`\n" % args.out)
+        sys.stdout.write(tools.as_typed_here(
+            "  index not built; run `virusmapper db index %s`\n" % args.out))
     else:
         sys.stdout.write("indexed %s records at %s\n" % (console.count(records), stem))
     return 0
@@ -1117,6 +1118,14 @@ def _offer_blast(args):
     return tools.fetch_blast()
 
 
+def _searches_at_once(args):
+    """Say whether the command needs BLAST+ from its first step, as a default run does."""
+
+    if args.command == "benchmark":
+        return True
+    return args.command == "run" and getattr(args, "aligner", "dc-megablast") == "dc-megablast"
+
+
 def main(argv=None):
     """Read the command line, run the chosen command and return its exit code."""
 
@@ -1125,22 +1134,38 @@ def main(argv=None):
     if args.command is None:
         parser.print_help()
         return 0
-    for attempt in (1, 2):
-        try:
-            return HANDLERS[args.command](args)
-        except KeyboardInterrupt:
-            sys.stderr.write("\ninterrupted\n")
-            return 130
-        except Exception as error:
-            from virusmapper.core import problems, tools
+    from virusmapper.core import console, problems, tools
 
-            if attempt == 1 and isinstance(error, tools.MissingProgram) and _offer_blast(args):
-                # BLAST+ is there now: the command is started again, once.
+    try:
+        if _searches_at_once(args):
+            # A search needs BLAST+ from its first step. Asking before the
+            # first line is printed keeps the question and the run apart.
+            try:
+                tools.require(*tools.REQUIRED)
+            except Exception as error:
+                if not (isinstance(error, tools.MissingProgram) and _offer_blast(args)):
+                    sys.stderr.write("\n".join(problems.lines(error)) + "\n")
+                    return 1
                 sys.stderr.write("\n")
-                continue
-            sys.stderr.write("\n".join(problems.lines(error)) + "\n")
-            return 1
-    return 1
+        for attempt in (1, 2):
+            try:
+                return HANDLERS[args.command](args)
+            except KeyboardInterrupt:
+                sys.stderr.write("\ninterrupted\n")
+                return 130
+            except Exception as error:
+                if (attempt == 1 and isinstance(error, tools.MissingProgram)
+                        and _offer_blast(args)):
+                    # BLAST+ is there now: the command is started again, once,
+                    # and does not print its name and settings a second time.
+                    sys.stderr.write("\n")
+                    console.Story.said_before = True
+                    continue
+                sys.stderr.write("\n".join(problems.lines(error)) + "\n")
+                return 1
+        return 1
+    finally:
+        console.Story.said_before = False
 
 
 if __name__ == "__main__":

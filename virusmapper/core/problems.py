@@ -123,7 +123,10 @@ def explain(error):
 def lines(error):
     """Return the lines to print for an error: what happened, what to do, the detail."""
 
-    what, action, detail = explain(error)
+    from virusmapper.core import tools
+
+    # A command in the message is written the way it starts in this copy.
+    what, action, detail = (tools.as_typed_here(part) for part in explain(error))
     printed = constraints._wrap("Not done. " + what, WIDTH)
     first, _, command = action.partition("\n")
     printed.extend(constraints._wrap("What to do: " + first, WIDTH))

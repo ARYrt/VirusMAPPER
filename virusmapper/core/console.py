@@ -131,6 +131,9 @@ class Story(object):
         self._head = 0
         self._waiting = []
 
+    #: True while a command runs a second time in the same call (see ``start``).
+    said_before = False
+
     def _write(self, text):
         """Write text to the stream and flush it, unless the story is quiet."""
 
@@ -148,8 +151,14 @@ class Story(object):
     # -- the start -----------------------------------------------------------
 
     def start(self, pairs=(), subtitle=None):
-        """Print the name, one line on what the tool is, and what it will work on."""
+        """Print the name, one line on what the tool is, and what it will work on.
 
+        A command that is started a second time, after BLAST+ was downloaded,
+        has said all this already and does not say it again.
+        """
+
+        if Story.said_before:
+            return
         self.lines(title(), *([subtitle] if subtitle else []))
         rows = settings(pairs)
         if rows:
@@ -178,6 +187,9 @@ class Story(object):
         Inside a step it waits until the step's line is closed.
         """
 
+        from virusmapper.core import tools
+
+        text = tools.as_typed_here(text)
         if self.open:
             self._waiting.append(text)
         else:

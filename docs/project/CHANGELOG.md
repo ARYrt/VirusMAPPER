@@ -28,10 +28,20 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   system looks, found nothing and stopped, one command after the check had said
   that everything was present. Programs are now looked for in that folder too,
   after the computer's own.
+- **The search finds it too.** The index step started `makeblastdb` by the
+  path that was found; the search and the host filter started `blastn` by its
+  bare name, so on a computer with no BLAST+ of its own the index was built
+  and the search then stopped with "blastn could not be run". Every program
+  is now started by the path that the lookup found, in one place, and a test
+  runs the whole bundled sample with a search path that holds no BLAST+.
+- **A message names the command that works where you are.** A downloaded copy
+  has no `virusmapper` command, only `python -m virusmapper`. "What to do"
+  lines and notes are written the way the copy was started.
 - **A missing BLAST+ is offered, not explained.** In a terminal, the first
   command that needs it asks whether to download it now, does so with the same
   script and version as the start files, and starts again. Nothing is
-  downloaded without a yes.
+  downloaded without a yes. A run asks before its first line, and the name
+  and the settings are printed once.
 - **A folder with a space in its name works.** BLAST+ cut the name of a
   database at a space, so a copy in `VirusMAPPER-dev (2)`, or a user name with
   a space, could not index or search. BLAST+ is now given a second name of the

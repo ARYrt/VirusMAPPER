@@ -73,14 +73,15 @@ class Work(unittest.TestCase):
         self.spaced = os.path.join(self.work, SPACED)
         os.makedirs(self.spaced)
 
-    def copy_of_the_demo(self):
+    def copy_of_the_demo(self, folder=None):
         """The bundled catalogue without its index, and one pair of reads, in the spaced folder."""
 
-        catalogue = os.path.join(self.spaced, "testdata", "catalogue")
+        folder = folder or self.spaced
+        catalogue = os.path.join(folder, "testdata", "catalogue")
         os.makedirs(catalogue)
         for name in ("catalogue.json", "sequences.fasta"):
             shutil.copy(os.path.join(TESTDATA, "catalogue", name), catalogue)
-        reads = os.path.join(self.spaced, "testdata", "reads")
+        reads = os.path.join(folder, "testdata", "reads")
         os.makedirs(reads)
         for mate in ("R1", "R2"):
             shutil.copy(os.path.join(TESTDATA, "reads", "demo_positive_%s.fastq.gz" % mate), reads)
@@ -174,6 +175,323 @@ class AFolderWithASpace(Work):
         self.assertTrue(ok, detail)
 
 
+@unittest.skipUnless(HAS_BLAST, "BLAST+ is not installed")
+class NoBlastButTheCopysOwn(Work):
+    """The computer has no BLAST+ of its own. Only the copy's own folder holds one.
+
+    This is a new computer after "Download it now? y". There the check found
+    BLAST+ and the index was built, and then the search stopped with "blastn
+    could not be run": the search named ``blastn`` by its bare name, and the
+    computer looked only on its search path. Every test here runs with a
+    search path that holds no BLAST+ at all, on every system.
+    """
+
+    def setUp(self):
+        super().setUp()
+        own = os.path.dirname(tools.find("blastn").path)
+        nothing = os.path.join(self.work, "nothing-here")
+        os.makedirs(nothing)
+        kept = [nothing]
+        if os.name == "nt":
+            # Windows itself, for the libraries every program needs. No BLAST+ is there.
+            kept.append(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32"))
+        for patch in (mock.patch.dict(os.environ, {"PATH": os.pathsep.join(kept)}),
+                      mock.patch.object(tools, "own_folders", return_value=[own])):
+            patch.start()
+            self.addCleanup(patch.stop)
+        for name in ("blastn", "makeblastdb"):
+            self.assertIsNone(shutil.which(name), "this test needs a search path without BLAST+")
+        self.copy = os.path.join(self.work, "copy")
+
+    def test_the_bundled_sample_runs_from_the_first_line_to_done(self):
+        catalogue, r1 = self.copy_of_the_demo(self.copy)
+        code, out, err = run_cli("run", "--r1", r1, "--db", catalogue,
+                                 "--out", os.path.join(self.copy, "my-first-run"))
+        self.assertEqual(code, 0, err[-600:])
+        self.assertNotIn("Not done.", err)
+        self.assertNotIn("stopped", err)
+        self.assertIn("Potato virus Y", out)
+        self.assertIn(cli.RUN_DONE, out)
+
+    def test_host_reads_are_removed_with_the_copys_own_blastn(self):
+        catalogue, r1 = self.copy_of_the_demo(self.copy)
+        host = os.path.join(self.copy, "host")
+        os.makedirs(host)
+        fasta = os.path.join(host, "host.fasta")
+        with open(fasta, "w", encoding="ascii") as handle:
+            handle.write(">HOST_1\n%s\n" % ("ACGTTGCA" * 200))
+        done = tools.execute(["makeblastdb", "-in", fasta, "-dbtype", "nucl",
+                              "-out", os.path.join(host, "host")])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        code, out, err = run_cli("run", "--r1", r1, "--db", catalogue,
+                                 "--host-db", os.path.join(host, "host"),
+                                 "--out", os.path.join(self.copy, "out"))
+        self.assertEqual(code, 0, err[-600:])
+        self.assertIn("reads removed", err)
+        self.assertIn("Potato virus Y", out)
+
+    def test_the_check_and_the_run_find_the_same_programs(self):
+        code, out, _err = run_cli("doctor")
+        self.assertEqual(code, 0, out[-600:])
+        self.assertIn("Everything a run needs is present.", out)
+        # The check has just said yes. A plain command must not say no.
+        done = tools.execute(["blastn", "-version"])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("blastn", done.stdout)
+
+    def test_a_bare_name_is_started_by_the_path_that_was_found(self):
+        with tools.WithoutSpaces(["blastn", "-version"]) as safe:
+            self.assertTrue(os.path.isabs(safe.argv[0]), safe.argv[0])
+            self.assertTrue(os.path.samefile(safe.argv[0], tools.find("blastn").path))
+            # What is kept for the record is the command as it was written.
+            self.assertEqual(safe.given[0], "blastn")
+
+    def test_every_search_command_can_be_started_here(self):
+        from virusmapper.core import blast
+
+        commands = {
+            "the search": blast.DiscontiguousMegablast("db").argv("q.fasta", "o.tsv"),
+            "the host filter": hostfilter.argv("db", "q.fasta", "o.tsv"),
+        }
+        for what, argv in commands.items():
+            with self.subTest(what):
+                started = tools.with_its_path(argv)[0]
+                self.assertTrue(os.path.isabs(started), "%s would start %r" % (what, started))
+                self.assertTrue(os.path.isfile(started))
+
+    def test_a_program_that_is_nowhere_keeps_its_name_for_the_plain_message(self):
+        self.assertEqual(tools.with_its_path(["no-such-program", "-x"]), ["no-such-program", "-x"])
+
+
+class ProgramsAreStartedInOnePlace(unittest.TestCase):
+    """A new search step cannot start a program past the lookup."""
+
+    #: Files that may start a process themselves, and why.
+    MAY_START = {
+        "virusmapper/core/tools.py": "the one place: it finds the program first",
+        "virusmapper/core/benchmark.py": "asks the system what it is, and starts Python itself",
+    }
+
+    def test_only_the_listed_files_start_a_process(self):
+        import ast
+
+        starters = {"Popen", "run", "call", "check_call", "check_output", "getoutput",
+                    "getstatusoutput", "system", "popen", "startfile", "spawnv", "spawnl",
+                    "execv", "execl"}
+        found = {}
+        package = os.path.join(REPO, "virusmapper")
+        for base, folders, names in os.walk(package):
+            folders[:] = [name for name in folders if name not in ("gui", "__pycache__")]
+            for name in names:
+                if not name.endswith(".py"):
+                    continue
+                path = os.path.join(base, name)
+                with open(path, encoding="utf-8") as handle:
+                    tree = ast.parse(handle.read())
+                for node in ast.walk(tree):
+                    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                            and isinstance(node.func.value, ast.Name)
+                            and node.func.value.id in ("subprocess", "os")
+                            and node.func.attr in starters):
+                        relative = os.path.relpath(path, REPO).replace(os.sep, "/")
+                        found.setdefault(relative, []).append(node.lineno)
+        self.assertEqual(sorted(found), sorted(self.MAY_START),
+                         "a program is started outside tools.execute: %r" % found)
+
+
+def started_as(argv0, executable="/usr/bin/python3", frozen=False):
+    """Make the program believe it was started in the given way."""
+
+    stack = contextlib.ExitStack()
+    stack.enter_context(mock.patch.object(sys, "argv", [argv0, "run"]))
+    stack.enter_context(mock.patch.object(sys, "executable", executable))
+    if frozen:
+        stack.enter_context(mock.patch.object(sys, "frozen", True, create=True))
+    return stack
+
+
+AS_A_COPY = os.path.join(REPO, "virusmapper", "__main__.py")
+
+
+class CommandsAsTheyAreTypedHere(unittest.TestCase):
+    """A message never tells somebody to run a command that does not exist where they are."""
+
+    def test_a_copy_started_with_python_is_told_python_m(self):
+        with started_as(AS_A_COPY):
+            self.assertEqual(tools.own_command(), "python3 -m virusmapper")
+            self.assertEqual(
+                tools.as_typed_here("run `virusmapper doctor`. It tests BLAST+."),
+                "run `python3 -m virusmapper doctor`. It tests BLAST+.")
+            self.assertEqual(
+                tools.as_typed_here('To add it, run: virusmapper db index "x"'),
+                'To add it, run: python3 -m virusmapper db index "x"')
+
+    def test_the_python_is_named_as_it_was_typed(self):
+        with started_as(AS_A_COPY, executable=os.path.join("C:", "Python313", "python.exe")):
+            self.assertEqual(tools.own_command(), "python -m virusmapper")
+
+    def test_what_is_not_a_command_is_left_alone(self):
+        with started_as(AS_A_COPY):
+            for text in ("python3 -m virusmapper gui",
+                         "the virusmapper package",
+                         "virusmapper/core/tools.py",
+                         "written by virusmapper",
+                         "my-virusmapper run",
+                         ""):
+                self.assertEqual(tools.as_typed_here(text), text)
+
+    def test_an_installed_command_keeps_its_name(self):
+        with started_as(os.path.join(os.sep, "usr", "local", "bin", "virusmapper")):
+            self.assertEqual(tools.own_command(), "virusmapper")
+            self.assertEqual(tools.as_typed_here("run `virusmapper doctor`."),
+                             "run `virusmapper doctor`.")
+
+    def test_a_bundle_is_told_the_name_of_its_program(self):
+        program = os.path.join(os.sep, "opt", "VirusMAPPER", "virusmapper")
+        with started_as(program, executable=program, frozen=True), \
+                mock.patch.object(shutil, "which", return_value=None):
+            self.assertEqual(tools.own_command(), os.path.join(".", "virusmapper"))
+
+    def test_an_error_names_the_command_that_works_in_a_copy(self):
+        with started_as(AS_A_COPY):
+            printed = problems.lines(RuntimeError("blastn could not be run: [WinError 2]"))
+        text = "\n".join(printed)
+        self.assertIn("What to do: run `python3 -m virusmapper doctor`.", text)
+        self.assertNotIn("run `virusmapper doctor`", text)
+        for line in printed[:2]:
+            self.assertLessEqual(len(line), 79)
+
+    def test_every_advice_of_the_plain_errors_is_rewritten(self):
+        errors = [RuntimeError("blastn exited with status 3"), index.IndexBuildError("x"),
+                  OSError(28, "No space left on device"), KeyError("unexpected")]
+        with started_as(AS_A_COPY):
+            for error in errors:
+                with self.subTest(type(error).__name__):
+                    text = "\n".join(problems.lines(error))
+                    self.assertIn("python3 -m virusmapper ", text)
+                    self.assertNotRegex(text, r"`virusmapper (doctor|db|storage|bug)")
+
+    def test_a_note_under_a_step_is_rewritten_too(self):
+        from virusmapper.core import console
+
+        printed = io.StringIO()
+        with started_as(AS_A_COPY):
+            story = console.Story(steps=1, stream=printed)
+            story.note('To add it, run: virusmapper db index "x"')
+        self.assertIn("python3 -m virusmapper db index", printed.getvalue())
+
+
+class TheQuestionComesBeforeTheRun(unittest.TestCase):
+    """BLAST+ is missing: one question, one download, and the run says its name once."""
+
+    def setUp(self):
+        from virusmapper.core import console
+
+        self.console = console
+        self.ran = []
+        self.required = []
+
+    def a_run(self, fails_first=False):
+        """A stand-in for a command: it prints its name and settings as every command does."""
+
+        def handler(_args):
+            self.ran.append(1)
+            story = self.console.Story(steps=1, stream=sys.stderr)
+            story.start([("reads", "x.fastq")], subtitle="Screening and triage.")
+            if fails_first and len(self.ran) == 1:
+                raise tools.MissingProgram(tools.WHAT_BLAST_IS, missing=("makeblastdb",))
+            return 0
+
+        return handler
+
+    def blast_arrives_with_the_download(self):
+        """BLAST+ is missing until ``fetch_blast`` has been called."""
+
+        fetched = []
+
+        def require(*names):
+            self.required.append(names)
+            if not fetched:
+                raise tools.MissingProgram(tools.WHAT_BLAST_IS, missing=names)
+
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.object(tools, "require", side_effect=require))
+        fetch = stack.enter_context(mock.patch.object(
+            tools, "fetch_blast", side_effect=lambda: fetched.append(1) or True))
+        return stack, fetch
+
+    def test_a_run_asks_before_its_first_line_and_says_its_name_once(self):
+        terminal, asked = at_a_terminal("y")
+        blast, fetch = self.blast_arrives_with_the_download()
+        with terminal, blast, mock.patch.dict(cli.HANDLERS, {"run": self.a_run()}):
+            code, _out, err = run_cli("run", "--r1", "x.fastq", "--db", "catalogue")
+        self.assertEqual(code, 0, err)
+        asked.assert_called_once()
+        fetch.assert_called_once_with()
+        self.assertEqual(len(self.ran), 1)
+        self.assertEqual(err.count(self.console.title()), 1)
+        self.assertLess(err.index("free search program"), err.index(self.console.title()))
+
+    def test_a_no_ends_before_anything_is_started(self):
+        terminal, _asked = at_a_terminal("n")
+        blast, fetch = self.blast_arrives_with_the_download()
+        with terminal, blast, mock.patch.dict(cli.HANDLERS, {"run": self.a_run()}):
+            code, out, err = run_cli("run", "--r1", "x.fastq", "--db", "catalogue")
+        self.assertEqual(code, 1)
+        fetch.assert_not_called()
+        self.assertEqual(self.ran, [])
+        self.assertIn("Not done. ", err)
+        self.assertNotIn(self.console.title(), err)
+        self.assertEqual(out, "")
+
+    def test_json_is_never_asked_and_prints_nothing_on_stdout(self):
+        terminal, asked = at_a_terminal("y")
+        blast, fetch = self.blast_arrives_with_the_download()
+        with terminal, blast, mock.patch.dict(cli.HANDLERS, {"run": self.a_run()}):
+            code, out, err = run_cli("run", "--r1", "x.fastq", "--db", "catalogue", "--json")
+        self.assertEqual(code, 1)
+        asked.assert_not_called()
+        fetch.assert_not_called()
+        self.assertEqual(out, "")
+        self.assertIn("Not done. ", err)
+
+    def test_a_broken_blast_ends_in_the_plain_form_and_not_in_a_traceback(self):
+        broken = tools.ToolError("BLAST+ cannot be used as it is. blastn: a library is missing")
+        with mock.patch.object(tools, "require", side_effect=broken), \
+                mock.patch.dict(cli.HANDLERS, {"run": self.a_run()}):
+            code, _out, err = run_cli("run", "--r1", "x.fastq", "--db", "catalogue")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.ran, [])
+        self.assertIn("Not done. ", err)
+        self.assertIn("a library is missing", err)
+
+    def test_a_command_that_is_started_again_says_its_name_once(self):
+        terminal, _asked = at_a_terminal("y")
+        with terminal, mock.patch.object(tools, "fetch_blast", return_value=True), \
+                mock.patch.dict(cli.HANDLERS, {"doctor": self.a_run(fails_first=True)}):
+            code, _out, err = run_cli("doctor")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(len(self.ran), 2)
+        self.assertEqual(err.count(self.console.title()), 1)
+        self.assertEqual(err.count("x.fastq"), 1)
+        # The next command in the same process says its name again.
+        self.assertFalse(self.console.Story.said_before)
+
+    def test_the_flag_is_put_back_when_the_second_start_fails(self):
+        def handler(_args):
+            self.ran.append(1)
+            raise tools.MissingProgram(tools.WHAT_BLAST_IS, missing=("makeblastdb",))
+
+        terminal, _asked = at_a_terminal("y")
+        with terminal, mock.patch.object(tools, "fetch_blast", return_value=True), \
+                mock.patch.dict(cli.HANDLERS, {"doctor": handler}):
+            code, _out, err = run_cli("doctor")
+        self.assertEqual(code, 1)
+        self.assertEqual(len(self.ran), 2)
+        self.assertIn("Not done. ", err)
+        self.assertFalse(self.console.Story.said_before)
+
+
 def a_second_name_exists(folder):
     """Say whether this computer can name a folder with a space in a way without one."""
 
@@ -230,13 +548,15 @@ class TheCommandIsMadeSafe(unittest.TestCase):
     def test_a_command_without_a_space_is_not_touched(self):
         argv = ["blastn", "-db", "/data/catalogue/sequences", "-query", "q.fasta", "-out", "o.tsv"]
         with tools.WithoutSpaces(argv) as safe:
-            self.assertEqual(safe.argv, argv)
+            # Only the program is given its full path, where the computer has one.
+            self.assertEqual(safe.argv[1:], argv[1:])
+            self.assertEqual(safe.given, argv)
             self.assertEqual(safe._links, [])
 
     def test_a_space_elsewhere_is_no_reason_to_change_anything(self):
         argv = ["blastn", "-db", "/data/sequences", "-query", "/my reads/q.fasta"]
         with tools.WithoutSpaces(argv) as safe:
-            self.assertEqual(safe.argv, argv)
+            self.assertEqual(safe.argv[1:], argv[1:])
             self.assertEqual(safe._links, [])
 
     def test_a_search_is_given_another_name_of_the_same_folder(self):

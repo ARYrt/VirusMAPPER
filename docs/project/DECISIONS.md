@@ -924,7 +924,12 @@ program, and on a real first run it was read as a harmless note. The words are i
 
 *BLAST+ on a first run.* A program is looked for where the computer looks, and then in the
 `blast` folder at the top of a downloaded copy, which is where the start files download BLAST+.
-So the check and a plain command always find the same programs. When BLAST+ is missing and a
+Every program is started by the path that this lookup found, in one place
+(`tools.execute`), and never by its bare name: a bare name is searched by the computer on its
+own search path only, which is how a first run built its index and then could not start the
+search. So the check and a plain command always find the same programs. A message that names a
+command names the one that works in the copy it is printed in (`python -m virusmapper` in a
+downloaded copy). When BLAST+ is missing and a
 person is at the terminal, the command offers to make that download and starts again; nothing is
 downloaded without a yes, and nothing is asked under `--json` or where no person can answer.
 BLAST+ cuts a database name at a space. Quoting does not help `makeblastdb`, and starting it
