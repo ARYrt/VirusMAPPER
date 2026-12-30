@@ -1,4 +1,4 @@
-# VirusMAPPER — Data Contract (Phase 2)
+# VirusMAPPER 2.0 — Data Contract (Phase 2)
 
 **Status:** draft for review. **Date:** 2026-12-30. **Branch:** `dev`.
 

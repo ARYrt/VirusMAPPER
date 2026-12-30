@@ -1,4 +1,4 @@
-# VirusMAPPER on Windows 11 — first run
+# VirusMAPPER 2.0 on Windows 11 — first run
 
 Everything here uses the test files that come with the download. Nothing is
 sent anywhere. No internet connection is needed after the download.

@@ -1,4 +1,4 @@
-# VirusMAPPER
+# VirusMAPPER 2.0
 
 **Find out which known plant viruses the reads from your sequencer match. On your own computer, offline.**
 
@@ -181,6 +181,11 @@ Honest summary of where the value is, and where it is overstated, plus what is
 worth adding next: [`docs/project/ROADMAP.md`](docs/project/ROADMAP.md).
 
 ## What changed from the thesis version
+
+**The name.** The thesis version of 2020 is *VirusMAPPER*. This rework is
+*VirusMAPPER 2.0*, and reports, the window and these pages carry that name. The
+repository, the `virusmapper` command, the package and every folder and file
+keep their names, so no link and no command changed.
 
 The thesis version was a single 1,640-line file with a Tkinter window, no tests,
 no CI and no command line, distributed as a Google Drive zip. A

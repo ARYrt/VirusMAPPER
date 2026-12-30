@@ -21,6 +21,25 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - **The questions for PVDP's author are no longer kept in this repository**,
   and the documents describe PVDP in neutral words.
 
+### The name is VirusMAPPER 2.0
+
+- **Where the name stands as a title or a label it is now "VirusMAPPER 2.0"**,
+  on the author's word: the title of the README, of the three walkthroughs
+  and of the project page, the head and the foot of every PDF report, the
+  first line of the text report, the head of `virusmapper doctor`, the subject
+  of a bug report, `NOTICE` and the title in `CITATION.cff`. One constant
+  holds it, `virusmapper.DISPLAY_NAME`. The thesis version of 2020 stays
+  "VirusMAPPER".
+- **Nothing a link or a command depends on changed.** The repository, the
+  `virusmapper` command and package, the start files, every folder and file
+  name, the names of result folders and the folder where the program keeps its
+  data are as they were. Inside a sentence the plain name is still used, so
+  the scope statement and the confirmation notice read as before.
+  `tests/test_name.py` holds both halves.
+- A report now says the version in words: "VirusMAPPER 2.0, version
+  2.0.0.dev0". The README's terminal pictures were drawn again from real runs.
+- Decision record ADR-033.
+
 ### A folder that is short to look at
 
 - **The top of the folder went from 33 names to 10 in the download.** The

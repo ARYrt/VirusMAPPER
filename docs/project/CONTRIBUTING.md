@@ -1,4 +1,4 @@
-# Contributing to VirusMAPPER
+# Contributing to VirusMAPPER 2.0
 
 This tool is **co-maintained**. It has to stay usable and changeable by someone
 other than whoever made the last change: its author, a student who inherits it
