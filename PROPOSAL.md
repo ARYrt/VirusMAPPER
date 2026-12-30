@@ -110,6 +110,37 @@ correct biology instead: 64 tests, including an end-to-end run over the demo
 data. They pass, and the integration tests confirm that the 13-read demo set is
 reported as `weak`, not `detected`, which is the correct answer.
 
+## The engine has been checked against a known answer
+
+This is the part worth dwelling on, because the tool had never been tested this
+way before.
+
+Ary's own read simulator (`ARYrt/Reads-Simulator`) generates Illumina-like
+paired reads from a FASTA file at a chosen identity. Pointed at the five
+complete genomes it ships — PVY, PVS, PLRV, PVX and PYVV — it was asked for
+3,000 pairs per genome at **95% identity**, and VirusMAPPER was asked to
+reconstruct them.
+
+The first attempt returned consensus identities of 40 to 80 percent and 1,037
+spurious tie positions. That was a defect in the *new* code, not the old: for a
+reverse-strand hit BLAST reports `sstart > send` and writes both aligned
+sequences in the query's orientation, so the query base has to be complemented
+before it is placed on the reference. It was not being complemented, so every
+base from a reverse-strand read was painted as its own complement — about half
+of a paired library.
+
+With that fixed, the five genomes reconstruct at **95.00, 95.01, 95.01, 95.00
+and 94.99 percent** identity, with **zero** tie positions, in 3.5 seconds for
+30,000 reads. That is the simulated value, recovered.
+
+This is a test against simulated data, and it is reported as exactly that. It
+says the engine reconstructs a genome it was given correctly; it says nothing
+about sensitivity or specificity on real samples, and no such claim is made
+anywhere. What it does establish is that there is now a way to detect this class
+of error at all — the previous code had no test that could have caught either
+the strand bug or the tie bug, and its test suite asserted the tie bug as
+correct behaviour.
+
 ## What is deliberately not here
 
 **No PVDP code, and no `LICENSE` file on either repository.** The detection
