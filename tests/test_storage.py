@@ -44,7 +44,8 @@ class StorageTests(unittest.TestCase):
         measured = storage.measure()
         self.assertEqual(
             {entry["kind"]: entry["bytes"] for entry in measured["kinds"]},
-            {"results": 10, "databases": 230, "blast": 4000, "program": 500, "other": 4})
+            {"results": 10, "databases": 230, "files": 0,
+             "bin": 0, "blast": 4000, "program": 500, "other": 4})
         self.assertEqual(measured["total_bytes"], 4744)
         self.assertEqual(measured["sequence_bytes"], 700)
         self.assertGreater(measured["free_bytes"], 0)

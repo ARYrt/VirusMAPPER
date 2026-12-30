@@ -881,5 +881,13 @@ from the run's own files, and the same numbers remain in the outputs.
 *The progress animation* is a separate file with a small contract, `web/loader/README.md`, so the
 character can be redrawn without touching the rest.
 
+*It manages files only in its own folders.* The Files view reaches the results, the databases and
+one folder for the person's own files. A path that leaves them, a link, a taken name and a change
+inside a result or a database are refused, and removing is a move to a bin (`gui/files.py`).
+
+*Playful actions can be put away.* Launching the rocket and dragging a database each have a plain
+way that is always there, and a switch in Settings, because the window is also used by people who
+want none of it.
+
 *What would change it.* A signed macOS app with a budget for a developer account, or a need for the
 window to be used from another computer, which this server refuses by design.

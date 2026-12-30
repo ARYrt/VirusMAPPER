@@ -322,8 +322,15 @@ build another. It starts on the demo catalogue so that it works straight away.
 That demo catalogue is five genomes and the window says so. Choose your own
 before using it on real material; see [own-database.md](own-database.md).
 
+The first start shows a short **welcome**. It has a switch for each of the two
+actions that are done by dragging, the rocket and the databases. With a switch
+off, a plain button or a click does the job. **Settings**, at the foot of the
+side panel, has the same switches and shows the welcome again.
+
 1. **New analysis.** Choose the read files, or take one of the bundled samples,
    and choose a database.
+   The arrow beside **Databases** opens the list of databases: drag one onto the
+   page, or click it.
    Then pull the rocket in the side panel up and let go: it lifts off and the
    analysis starts. Your files stay on this computer. A short pull starts
    nothing. *Start without dragging*, or Enter with the rocket selected, does
@@ -337,7 +344,8 @@ before using it on real material; see [own-database.md](own-database.md).
    and what each flag means. *Below species level* means the reads are evidence
    for the genus, not for the species named.
 4. **History** keeps every run, including runs made from the command line in
-   the same results folder. Tick two or more and press *One report of…* for a
+   the same results folder. Search it, or filter it by result, database, date
+   and kind. Tick two or more and press *One report of…* for a
    single PDF and table over all of them. *Open PDF report* on a result opens
    that run's own.
 5. **Databases** adds or builds a catalogue. For a first one, *Build new* has
@@ -346,7 +354,15 @@ before using it on real material; see [own-database.md](own-database.md).
    do not carry.
 6. **Disk space**, at the foot of the side panel, shows what the program, its
    results and its databases take. `virusmapper storage` prints the same.
-7. **About** shows how a run works, as a diagram, and has the credits.
+7. **Files** has VirusMAPPER's own folders and no others: results, databases, and
+   **My files** for what you want to keep beside them. Make folders, rename,
+   and drag things into a folder or press **Move…**. A result and a database
+   move whole. Nothing is written over, and **Undo** takes back the last move.
+   What you remove goes to the **Bin**, where **Put back** returns it to its
+   place. Files are deleted only when you empty the bin and type DELETE.
+8. **Report a bug**, at the foot of the side panel, writes the report for you to
+   send. It leaves file names and folders out.
+9. **About** shows how a run works, as a diagram, and has the credits.
 
 The notice at the foot of the window never goes away: every record needs an
 independent targeted assay, as EPPO PM 7/151 asks. *Copy report* gives the

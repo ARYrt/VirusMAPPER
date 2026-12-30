@@ -75,9 +75,11 @@
     const plain = make("button", { id: "start-click", class: "link", type: "button" }, "Start without dragging");
     const reason = make("button", { id: "launch-reason", class: "link", type: "button" });
     host.replaceChildren(button, cargo, hint, reason, plain);
+    // With the rocket put away in Settings, "Start without dragging" is a
+    // button like any other and the only one.
     host.classList.add("launch");
 
-    let state = { ready: false, busy: false, hint: "", cargo: "" };
+    let state = { playful: true, ready: false, busy: false, hint: "", cargo: "" };
     let tall = 300, thrust = null;
     // What is drawn: how high the rocket is, how far the ground has dropped
     // away (0 to 1), how hard the engine burns (0 to 1).
@@ -174,10 +176,11 @@
 
     function say() {
       const armed = held && along() >= ARMED;
-      hint.textContent = flying ? "Lift-off" : state.busy ? "Running, on this computer" : !state.ready ? "" : armed ? "Let go to launch" : held ? "Keep going" : "Pull the rocket up, then let go";
+      hint.textContent = flying ? (state.playful ? "Lift-off" : "Starting") : state.busy ? "Running, on this computer" : !state.ready ? "" : armed ? "Let go to launch" : held ? "Keep going" : state.playful ? "Pull the rocket up, then let go" : "";
+      plain.textContent = state.playful ? "Start without dragging" : "Start analysis";
       cargo.textContent = state.cargo; cargo.hidden = !state.cargo;
       reason.textContent = state.ready || state.busy ? "" : state.hint;
-      reason.hidden = !reason.textContent; hint.hidden = !hint.textContent; plain.hidden = !state.ready && !state.busy && !flying;
+      reason.hidden = !reason.textContent; hint.hidden = !hint.textContent; plain.hidden = state.playful && !state.ready && !state.busy && !flying;
       // Kept in place while a run is on, so that nothing jumps.
       plain.style.visibility = flying || state.busy ? "hidden" : "";
     }
@@ -189,7 +192,7 @@
       const begin = () => { if (!started) started = Promise.resolve().then(start); return started; };
       say(); enter("climb");
       // A timer and not the animation, which a hidden window stops.
-      await new Promise((done) => setTimeout(done, still() ? 0 : STARTS_AT));
+      await new Promise((done) => setTimeout(done, still() || !state.playful ? 0 : STARTS_AT));
       try { await begin(); } finally { flying = false; host.classList.remove("flying"); refresh(); }
     }
 
@@ -219,11 +222,12 @@
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") letGo(); });
     // A press from the keyboard or a screen reader has no pointer behind it.
     button.addEventListener("click", (event) => { if (!state.ready && !state.busy && !flying) explain(); else if (event.detail === 0) takeOff(); });
-    plain.addEventListener("click", takeOff);
+    plain.addEventListener("click", () => { if (state.ready) takeOff(); else if (!state.busy && !flying) explain(); });
     reason.addEventListener("click", explain);
 
     function refresh() {
       const usable = state.ready && !state.busy;
+      host.classList.toggle("sober", !state.playful); plain.className = state.playful ? "link" : "button primary"; plain.setAttribute("aria-disabled", String(!usable));
       if (!flying) {
         button.disabled = state.busy;
         button.setAttribute("aria-disabled", String(!usable));

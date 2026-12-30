@@ -27,11 +27,33 @@ def _read_json(path):
 
 
 def inside(directory, roots):
-    """True when ``directory`` is a run folder directly under one of ``roots``."""
+    """True when ``directory`` is a run folder that History shows for ``roots``."""
 
     target = os.path.realpath(directory)
-    return (os.path.isfile(os.path.join(target, MANIFEST)) and any(
-        os.path.dirname(target) == os.path.realpath(root) for root in roots))
+    if not os.path.isfile(os.path.join(target, MANIFEST)):
+        return False
+    return any(os.path.dirname(target) == os.path.realpath(root)
+               or (_own(root) and target.startswith(os.path.realpath(root) + os.sep))
+               for root in roots)
+
+
+def _own(root):
+    """VirusMAPPER's results folder, where people may sort runs into folders."""
+
+    return os.path.realpath(root) == os.path.realpath(paths.default_output_root())
+
+
+def _run_folders(root):
+    """Runs directly under ``root``; in VirusMAPPER's own folder, at any depth."""
+
+    if not _own(root):
+        for name in os.listdir(root):
+            yield os.path.join(root, name)
+        return
+    for folder, inner, names in os.walk(root):
+        if MANIFEST in names:
+            inner[:] = []
+            yield folder
 
 
 def history(roots):
@@ -45,8 +67,7 @@ def history(roots):
     for root in roots:
         if not os.path.isdir(root):
             continue
-        for name in os.listdir(root):
-            directory = os.path.join(root, name)
+        for directory in _run_folders(root):
             manifest = os.path.join(directory, MANIFEST)
             if os.path.isfile(manifest):
                 found.append((os.stat(manifest).st_mtime_ns, directory))
@@ -103,7 +124,9 @@ def _summary(directory):
     named = paths.parse_results_folder(os.path.basename(directory))
     return {
         "directory": directory,
-        "kind": named["kind"] if named else None,
+        # A renamed folder still says in its manifest what it was run against.
+        "kind": named["kind"] if named else paths.kind_for(
+            (manifest.get("catalogue") or {}).get("catalogue_class")),
         "sample": payload.get("run", {}).get("sample")
         or os.path.basename(inputs[0].get("path") or "").split(".")[0],
         "status": manifest.get("status"),

@@ -64,6 +64,8 @@ async function tour(page) {
   const page = context.pages()[0] || await context.waitForEvent("page");
   page.setDefaultTimeout(60000);
   await page.waitForSelector("#start");
+  // The welcome of a first start.
+  await page.click("#welcome-skip");
   await wait(1500);
   mark("new");
   await wait(700);

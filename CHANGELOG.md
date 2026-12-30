@@ -244,6 +244,14 @@ Directed by the thesis author, 30 December 2026. Recorded as ADR-018 to ADR-021.
 - **More of the university's green, as a guide for the eye**: section marks, table
   heads, labels, step numbers and finished steps. It is never on a name, a call or
   a figure of a result, where it would read as healthy, and a test checks that.
+- **Files**, a small file manager for VirusMAPPER's own folders. It makes, renames
+  and moves; a result or a database moves whole, nothing is written over, and
+  removing means a bin that is emptied only by typing DELETE. Results sorted into
+  folders stay in History.
+- **A database can be dragged onto the analysis** from a list under Databases in
+  the side panel, or clicked.
+- **A welcome on the first start**, with a switch for each action done by dragging.
+  Settings has the same switches.
 - **Report a bug**, in the side panel and as `virusmapper bug`: two questions, and
   the version, system and last error filled in. It opens an email or a GitHub
   issue for the person to send. Nothing is sent by the program, and file names

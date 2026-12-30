@@ -215,6 +215,21 @@ class Library:
         with self.lock:
             self._save([item for item in self._paths() if item != path])
 
+    def listed_under(self, folder):
+        """The listed databases at ``folder`` or below it."""
+
+        return [item for item in self._paths()
+                if (item + os.sep).startswith(folder + os.sep)]
+
+    def moved(self, old, new):
+        """Keep the list right after a folder that holds databases has moved."""
+
+        with self.lock:
+            under = self.listed_under(old)
+            if under:
+                self._save([new + item[len(old):] if item in under else item
+                            for item in self._paths()])
+
     def prepare(self, path, progress=None):
         """Bring the BLAST index up to date before a run searches it."""
 

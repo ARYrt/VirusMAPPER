@@ -14,6 +14,8 @@ from virusmapper.core import paths
 KINDS = (
     ("results", "Results"),
     ("databases", "Databases and their search indexes"),
+    ("files", "Your own files"),
+    ("bin", "In the bin"),
     ("blast", "BLAST+ programs"),
     ("program", "VirusMAPPER itself, with its samples"),
     ("other", "Settings and window files"),
@@ -44,6 +46,8 @@ def _places():
         paths.cache_home(): "other",
         os.path.join(home, "results"): "results",
         os.path.join(home, "databases"): "databases",
+        os.path.join(home, "files"): "files",
+        os.path.join(home, "bin"): "bin",
         os.path.join(program, "blast"): "blast",
         os.path.join(program, "_internal", "blast"): "blast",
     }

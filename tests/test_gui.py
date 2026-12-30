@@ -214,7 +214,7 @@ class WordingTests(unittest.TestCase):
         self.assertIn(constraints.CONFIRMATION, page)
 
     def test_the_page_makes_no_infection_claim(self):
-        for name in ("index.html", "app.js"):
+        for name in ("index.html", "app.js", "files.js", "welcome.js"):
             text = web(name).lower()
             for word in ("infected", "diagnosed", "virus-free", "virus(es)"):
                 self.assertNotIn(word, text, name)

@@ -84,6 +84,40 @@ const [address, shots] = process.argv.slice(2);
   const locked = async () => (await page.getAttribute("#start", "aria-disabled")) === "true";
   await page.goto(address);
   await page.waitForSelector("#start");
+  // The welcome comes once, and its switches put the gestures away.
+  await page.waitForSelector("#welcome-next"); await page.waitForTimeout(250); await shot("welcome-1");
+  await page.click("#welcome-next"); await shot("welcome-2");
+  await page.click("#welcome-next"); await shot("welcome-3");
+  await page.click("#set-drag_rocket");
+  await page.waitForSelector(".launch.sober");
+  await page.click("#welcome-next"); await shot("welcome-4");
+  assert(/EPPO PM 7\/151/.test(await page.locator(".sheet").innerText()), "the welcome does not ask for confirmation");
+  await page.click("#welcome-skip");
+  assert(!await page.locator("#start").isVisible(), "the rocket was put away and is still there");
+  assert.strictEqual(await page.locator("#start-click").innerText(), "Start analysis");
+  await page.click("#start-click", { force: true }); await page.waitForSelector("#toast:has-text('First choose your reads')");
+  await shot("window-sober");
+  await page.click("#settings"); await page.click("#set-drag_rocket"); await page.keyboard.press("Escape");
+  await page.waitForSelector("#start");
+  await page.reload(); await page.waitForSelector("#start"); await page.waitForTimeout(400);
+  assert.strictEqual(await page.locator("#welcome-next").count(), 0, "the welcome came twice");
+
+  // A database is dragged from the side panel, or clicked.
+  await page.click('.nav-item:has-text("About")'); await page.click("#shelf-toggle");
+  const chosen = () => page.evaluate(() => app.form.database);
+  const forget = () => page.evaluate(() => { app.form.database = null; navigation(); });
+  const drag = async (letGo) => {
+    await forget();
+    const from = await page.locator(".shelf-item").first().boundingBox();
+    await page.mouse.move(from.x + 30, from.y + 12); await page.mouse.down();
+    await page.mouse.move(from.x + 130, from.y + 60, { steps: 5 }); await page.mouse.move(...letGo, { steps: 8 });
+    await shot("window-carry"); await page.mouse.up(); await page.waitForTimeout(60);
+    return chosen();
+  };
+  assert(await drag([700, 400]), "a dragged database was not taken");
+  assert.strictEqual(await drag([100, 700]), null, "a database let go elsewhere was taken");
+  await page.locator(".shelf-item").first().click(); assert(await chosen(), "a click did not take the database");
+  await forget(); await page.click("#shelf-toggle");
   assert(!page.url().includes("t="), "the token stayed in the address");
   assert(await locked(), "a run could start with nothing chosen");
   assert(await page.locator("#start-click").isHidden(), "the other way to start is offered with nothing chosen");
@@ -119,6 +153,21 @@ const [address, shots] = process.argv.slice(2);
   await page.waitForSelector(".history .row");
   const history = await page.locator(".history").innerText();
   for (const needle of ["1 weak signal", "86.2% identity", "Below species level", "2 signals detected", "No alignment"]) assert(history.includes(needle), "History lacks " + needle);
+  // Files: make, rename, bin, undo, and nothing goes for good by accident.
+  await page.click('.nav-item:has-text("Files")'); await page.click('.room:has-text("My files")');
+  const make = async (button, name) => { await page.click(button); await page.fill("#file-name", name); await page.click("#file-name-go"); await page.waitForSelector(`.file:has-text("${name}")`); };
+  await make("#files-new", "Finca 7"); await make("#files-new", "Finca 8");
+  await page.check('.file:has-text("Finca 7") input'); await make("#files-rename", "Finca 9");
+  await page.locator('.file:has-text("Finca 9")').dragTo(page.locator('.file:has-text("Finca 8")'));
+  await page.waitForSelector(".undo:has-text('Finca 9 moved to Finca 8')"); assert.strictEqual(await page.locator(".file").count(), 1);
+  await page.click("#files-undo"); await page.waitForSelector('.file:has-text("Finca 9")');
+  await page.check('.file:has-text("Finca 9") input'); await shot("window-files");
+  await page.click("#files-discard"); await page.waitForSelector(".undo:has-text('bin')");
+  await page.click("#files-bin"); await page.click("#bin-empty");
+  await page.fill("#bin-word", "delete"); assert(await page.locator("#bin-empty-go").isDisabled(), "the bin empties too easily");
+  await page.waitForTimeout(250); await shot("window-bin"); await page.keyboard.press("Escape");
+  await page.click("text=Put back"); await page.waitForSelector("text=The bin is empty.");
+  await page.click('.nav-item:has-text("History")'); await page.waitForSelector(".history .row");
   // A bug report: nothing to send until something is said, and no path in it.
   await page.click("#bug");
   assert(await page.locator("#bug-email").isDisabled(), "an empty report was offered");

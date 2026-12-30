@@ -49,6 +49,7 @@ const ICONS = {
   database: "M5 6.5c0-4 14-4 14 0v11c0 4-14 4-14 0zM5 6.5c0 4 14 4 14 0M5 12c0 4 14 4 14 0", about: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 11v5M12 7.6v.1",
   result: "M4 19h16M6.5 15.5V11M12 15.5V5M17.5 15.5V8.5",
   folder: "M3.5 7c0-1 .7-1.7 1.7-1.7h4L11.300 7.500h7.500c1 0 1.700.7 1.700 1.700v8c0 1-.7 1.700-1.700 1.700H5.200c-1 0-1.700-.7-1.700-1.700z", file: "M7 3.500h7l4 4v13H7zM14 3.500v4h4",
+  bin: "M5 7h14M9.5 7V4.500h5V7M7 7l1 12.500h8L17 7M10.500 10.500v5.500M13.500 10.500v5.500", caret: "M7 10l5 5 5-5",
   up: "M12 19V5M6 11l6-6 6 6", detected: "M5 12.500h3l2.500-7 3.500 13 2.500-6H20", weak: "M4 13c3 0 3-3 5.300-3s2.700 5 5.400 5S17 12 20 12", below_threshold: "M5 12h14",
 };
 function icon(name, size) {
@@ -122,13 +123,16 @@ function headline(records) {
 
 /* ---------- frame ---------- */
 
-const VIEWS = { new: ["New analysis", "new"], running: ["Running", "run"], result: ["Result", "result"], history: ["History", "history"], databases: ["Databases", "database"], about: ["About", "about"] };
+const VIEWS = { new: ["New analysis", "new"], running: ["Running", "run"], result: ["Result", "result"], history: ["History", "history"], databases: ["Databases", "database"], files: ["Files", "folder"], about: ["About", "about"] };
 const busy = () => app.job && app.job.state === "running";
 function navigation() {
   const shown = Object.keys(VIEWS).filter((name) => (name !== "running" || busy()) && (name !== "result" || app.result));
-  $("nav").replaceChildren(...shown.map((name) => el("button", {
+  const item = (name) => el("button", {
     class: "nav-item", "aria-current": app.view === name ? "page" : null, onclick: () => show(name),
-  }, icon(VIEWS[name][1]), VIEWS[name][0], name === "running" ? el("span", { class: "live" }) : null)));
+  }, icon(VIEWS[name][1]), VIEWS[name][0], name === "running" ? el("span", { class: "live" }) : null);
+  // The arrow beside Databases opens their list, to drag from or to click.
+  const caret = () => el("button", { class: "caret", id: "shelf-toggle", "aria-expanded": String(Boolean(app.shelf)), "aria-label": "List of databases", title: "List of databases", onclick: () => { app.shelf = !app.shelf; navigation(); $("shelf-toggle").focus(); } }, icon("caret", 16));
+  $("nav").replaceChildren(...shown.flatMap((name) => name !== "databases" ? [item(name)] : [el("div", { class: "nav-row" }, item(name), caret()), app.shelf ? databaseShelf() : null].filter(Boolean)));
   readyToLaunch();
 }
 function show(name) {
@@ -136,7 +140,7 @@ function show(name) {
   if (app.loader && name !== "running") { app.loader.destroy(); app.loader = null; }
   app.view = name;
   navigation();
-  ({ new: viewNew, running: viewRunning, result: viewResult, history: viewHistory, databases: viewDatabases, about: viewAbout })[name]();
+  ({ new: viewNew, running: viewRunning, result: viewResult, history: viewHistory, databases: viewDatabases, files: viewFiles, about: viewAbout })[name]();
   $("content").scrollTop = 0;
 }
 function frame(heading, sub, actions, ...body) {
@@ -281,7 +285,7 @@ const useSample = attempt(async (sample) => {
   [app.form.r1, app.form.r2] = await Promise.all([call("inspect", { path: sample.r1 }), call("inspect", { path: sample.r2 })]);
   const demo = app.state.databases.find((entry) => entry.kind === "demo");
   if (demo) app.form.database = demo.path;
-  viewNew();
+  viewNew(); navigation();
 });
 function readsRow(which, label) {
   const file = app.form[which];
@@ -296,7 +300,7 @@ function databaseCard(entry, selectable, extra) {
   const chosen = selectable && app.form.database === entry.path; const broken = entry.kind === "broken";
   return el(selectable ? "label" : "div", { class: "database is-" + entry.kind + (chosen ? " chosen" : "") },
     el("span", { class: "lid" }, { demo: "To try it out", thesis_test: "Thesis test", custom: "Yours", broken: "Not readable" }[entry.kind] || "Older format"),
-    selectable ? el("input", { type: "radio", name: "database", checked: chosen, disabled: broken, onchange: () => { app.form.database = entry.path; viewNew(); } }) : null,
+    selectable ? el("input", { type: "radio", name: "database", checked: chosen, disabled: broken, onchange: () => { app.form.database = entry.path; viewNew(); navigation(); } }) : null,
     el("div", { class: "body" }, el("h3", {}, entry.name),
       broken ? el("p", { class: "problem small" }, "Cannot be read: " + entry.note) : [
         el("p", { class: "facts num" }, plural(entry.records, "sequence") + ", " + count(entry.bases) + " bases" + (entry.genera ? ", " + plural(entry.genera, "genus", "genera") : "")),
@@ -342,7 +346,7 @@ function viewNew() {
         el("div", { class: "segmented" }, [[true, "Paired"], [false, "Single"]].map(([value, label]) => el("button", { "aria-pressed": String(form.paired === value), onclick: () => { form.paired = value; viewNew(); } }, label)))),
       el("div", { class: "card", id: "reads-card" }, readsRow("r1", form.paired ? "Reads 1" : "Reads"), form.paired ? readsRow("r2", "Reads 2") : null,
         samples.length ? el("div", { class: "row" }, el("span", { class: "label" }, "Try it with"), el("div", { class: "grow", style: "display:flex;gap:18px;flex-wrap:wrap" }, samples.map((sample) => el("button", { class: "link", id: "sample-" + sample.name, title: "Simulated reads. Expected: " + sample.expected, onclick: () => useSample(sample) }, sample.name)))) : null)),
-      el("section", { class: "group" }, el("h2", {}, "Database", el("span", { class: "grow" }), el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button", onclick: buildDatabase }, "Build new…")),
+      el("section", { class: "group", id: "databases-section" }, el("h2", {}, "Database", el("span", { class: "grow" }), el("button", { class: "button", onclick: addDatabase }, "Add existing…"), el("button", { class: "button", onclick: buildDatabase }, "Build new…")),
         el("div", { class: "databases", id: "databases-card" }, app.state.databases.map((entry) => databaseCard(entry, true)))),
       details));
   $("content").scrollTop = scroll;
@@ -351,7 +355,7 @@ function viewNew() {
 // The start control is in the side panel, so it is there from every view.
 function readyToLaunch() {
   const { r1, database } = app.form; const entry = app.state.databases.find((one) => one.path === database);
-  app.launch.update({ ready: missing() === null, busy: Boolean(busy()), hint: missing() || "", cargo: r1 ? r1.name.replace(/\.gz$/i, "").replace(/\.(fastq|fq)$/i, "") + (entry ? " against " + entry.name : "") : "" });
+  app.launch.update({ playful: app.state.settings.drag_rocket, ready: missing() === null, busy: Boolean(busy()), hint: missing() || "", cargo: r1 ? r1.name.replace(/\.gz$/i, "").replace(/\.(fastq|fq)$/i, "") + (entry ? " against " + entry.name : "") : "" });
 }
 // Pressing the rocket too early leads to the part of the page that needs an answer.
 function showMissing() {
@@ -751,7 +755,8 @@ window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + e
 let resizing;
 window.addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { if (app.view === "result" && app.result && app.chosen) detail(app.result.payload.viruses.find((r) => r.reference === app.chosen)); }, 200); });
 
-(async () => {
+// Once files.js and welcome.js are here too.
+document.addEventListener("DOMContentLoaded", async () => {
   try { app.state = await call("state"); } catch (error) {
     $("content").replaceChildren(el("div", { class: "card empty" }, el("h2", {}, "This window has lost its program"), el("p", {}, "Close it and open VirusMAPPER again. (" + error.message + ")"))); return;
   }
@@ -764,5 +769,6 @@ window.addEventListener("resize", () => { clearTimeout(resizing); resizing = set
   app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: showMissing });
   $("storage").addEventListener("click", showStorage); measureStorage();
   $("bug").addEventListener("click", reportBug);
-  if (busy()) { show("running"); poll(); } else show("new");
-})();
+  $("settings").addEventListener("click", showSettings);
+  if (busy()) { show("running"); poll(); } else { show("new"); if (!app.state.settings.welcomed) showWelcome(); }
+});

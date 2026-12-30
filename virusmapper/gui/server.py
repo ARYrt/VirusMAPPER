@@ -33,8 +33,10 @@ from virusmapper.core import (
 from virusmapper.core.evidence import Thresholds
 from virusmapper.gui import desktop, runs
 from virusmapper.gui.credits import CREDITS
+from virusmapper.gui.files import OPENS, Files
 from virusmapper.gui.jobs import Runner
 from virusmapper.gui.library import Library, NeedsImport, demo_samples
+from virusmapper.gui.settings import Settings
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 MAX_BODY = 1 << 20
@@ -55,6 +57,8 @@ class Application:
         self.token = secrets.token_urlsafe(24)
         self.left_at = None
         self._tools = None
+        self.files = Files(self.library)
+        self.settings = Settings(self.library.home)
 
     # -- state ------------------------------------------------------------
 
@@ -82,8 +86,12 @@ class Application:
             "licence": [LICENCE_STATUS, LICENCE_NOTICE],
             "constraints": constraints.as_record(),
             "ncbi": ncbi_searches(),
+            "settings": self.settings.read(),
             "job": self.runner.snapshot(),
         }
+
+    def api_settings(self, query):
+        return self.settings.change(query)
 
     def api_storage(self, _query):
         return storage.measure()
@@ -246,6 +254,44 @@ class Application:
             desktop.reveal(made["directory"])
         else:
             desktop.open_file(made["pdf"])
+        return {}
+
+    # -- VirusMAPPER's own folders ----------------------------------------
+
+    def api_files(self, query):
+        return self.files.listing(query["place"])
+
+    def api_files_folders(self, query):
+        return {"folders": self.files.folders(query["room"])}
+
+    def api_files_bin(self, _query):
+        return self.files.binned()
+
+    def api_files_change(self, query):
+        """One change, by name. Refused while a job may be using the files."""
+
+        if self.runner.busy:
+            raise ValueError("wait until the analysis or the build has finished")
+        made = {
+            "create": lambda: self.files.create(query["place"], query["name"]),
+            "rename": lambda: self.files.rename(query["place"], query["name"]),
+            "move": lambda: self.files.move(query["places"], query["target"]),
+            "discard": lambda: self.files.discard(query["places"]),
+            "restore": lambda: self.files.restore(query["ids"]),
+            "empty": lambda: self.files.empty(query["word"]),
+        }[query["change"]]()
+        return {"made": made, "databases": self.library.entries()}
+
+    def api_files_open(self, query):
+        """A document in its own program, or a folder in the file manager."""
+
+        path = self.files.locate(query["place"])
+        if os.path.isdir(path):
+            desktop.reveal(path)
+        elif path.lower().endswith(OPENS):
+            desktop.open_file(path)
+        else:
+            desktop.reveal(os.path.dirname(path))
         return {}
 
     # -- databases --------------------------------------------------------
