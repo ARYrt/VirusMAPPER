@@ -287,8 +287,8 @@ def collect(output_root, scratch):
 
     from virusmapper.core import report
 
-    directory = next(os.path.join(output_root, name) for name in sorted(os.listdir(output_root))
-                     if name.startswith("run_"))
+    # The folder is new for this job, so whatever the tool calls it, it is alone.
+    directory, = (entry.path for entry in os.scandir(output_root) if entry.is_dir())
     names = sorted(os.listdir(directory))
     results = next(name for name in names if name.endswith("_results.json"))
     with open(os.path.join(directory, results), encoding="utf-8") as handle:

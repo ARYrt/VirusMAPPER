@@ -9,7 +9,7 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 
 - **`online_beta/`**: a private page over the unchanged command line tool, for
   three invited people using their own research data, never the laboratory's
-  (ADR-026). It holds the page, the API, the job container, the AWS templates
+  (ADR-030). It holds the page, the API, the job container, the AWS templates
   with the spending stops, and a runbook. Nothing has been deployed.
 
 ### On `master`
@@ -31,6 +31,127 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   `v1.0-thesis`; that tag exists on nobody's copy of GitHub. The gate's
   description said the rulesets were entered; they are files to be entered,
   and are not in force until they are.
+
+### Reports as pages, several runs in one report, and speed that can be measured
+
+- **Every run leaves a PDF report in its own folder**, `<sample>_report.pdf`. It
+  shows where the reads went, identity against abundance for each reference,
+  the table of references with call, identity, score and flags on one row, the
+  position histogram of each reference, the QC flags, the four constraint
+  paragraphs, and a run record with the seconds of each stage, the processors,
+  the peak memory and the checksums of the files. Every page carries the
+  confirmation notice and says the score is not a probability of infection.
+  `virusmapper report RUN --pdf` writes it again, and `--paper light` writes a
+  copy on white for printing. A run whose results are complete never fails
+  because the PDF could not be written; the manifest records what happened.
+- **`virusmapper consolidate RUN [RUN ...]`** writes one PDF, the companion
+  table as TSV and a JSON record over several finished runs. It searches
+  nothing again: every figure is copied from the runs' own results files, and
+  the record names each file with its checksum. The table holds this tool's
+  own columns and no comparison, rank or test between samples. Runs that are
+  not alike are named as such on the first page.
+- **The PDFs are drawn by the program itself**, with a small PDF writer made
+  from the Python standard library (`core/pdfcanvas.py`), so the report is
+  written on every system, the download does not grow, and nothing new has to
+  be installed or pinned (ADR-027). matplotlib stays an optional extra for the
+  coverage figures and is not used for the reports.
+- **`--threads` now does what it says.** BLAST+ shares a search between threads
+  by pieces of the database unless told otherwise, and a virus catalogue is too
+  small to share: measured here, four threads took as long as one. With
+  `--threads` VirusMAPPER now passes `-mt_mode 1`, which shares the reads out
+  instead (BLAST+ 2.12 and later). On the 4-processor machine this was written
+  on, the search of about 392,000 synthetic reads went from 24 seconds to 9,
+  and the output was the same file, byte for byte. The manifest records how
+  the threads were shared (`resources.threads_shared`). Without `--threads`
+  the search still runs on one processor, as before (ADR-028).
+- **No graphics card is used, and the tool now says so.** BLAST+ runs on the
+  processor only. The manifest has recorded `gpu_used: false` all along; the
+  PDF report, the stage diagram and `docs/stress-test.md` now say it in words,
+  with what does make a run faster.
+- **`virusmapper stress --out DIR`** writes a large synthetic read set on the
+  user's own computer: 10 GB of read pairs by default, 2% cut from the
+  catalogue's genomes and the rest random background, a second set of virus
+  reads only, the background as FASTA for a host database, and a truth file.
+  A fixed seed gives the same bytes again. `docs/stress-test.md` is the guide
+  for Windows and Linux. A program writes every read; a run on them measures
+  speed and memory and nothing else.
+- **`virusmapper benchmark`** is a repeatable speed measurement: a fixed,
+  seeded workload run on one processor, on all processors, and on all
+  processors with host reads removed, with the time of every stage, the peak
+  memory and what the computer is. The table in the README is built from the
+  measurement files in `benchmarks/` by `scripts/make_benchmark_table.py`, and
+  a test fails if the table holds a row with no file behind it (ADR-029). The
+  thesis version's 2020 timings stay in the README as a dated historical note.
+  `.github/workflows/benchmark.yml` measures the three systems GitHub lends.
+- **`virusmapper db links`** prints links that open a ready-made search on
+  NCBI's own pages (virus sequences whose stated host is Solanaceae, potato, or
+  any green plant; every virus reference sequence) and numbered steps from that
+  page to `db build`. **None of the links has been opened by the people who
+  wrote them**: the place they were written could not reach NCBI, each link
+  says so, and the steps say what to set by hand. `db build` now reads the
+  title line NCBI Virus writes (`accession |title`).
+- **Corrected.** `docs/own-database.md` and the README's example put
+  `"Solanaceae"[Host]` in a Nucleotide query. `[Host]` is not in NCBI's list of
+  Nucleotide search fields; the clause is withdrawn and the host presets use
+  NCBI Virus, which does filter by host.
+- **The stages of a run have one set of names**, in `core/stages.py`: Read and
+  collapse, Remove host reads (optional), Search, Score, Write the report. The
+  PDF, the stage diagram in the README and the window take them from there.
+  The manifest gains a `report` stage.
+
+### Result folders, and what a run records
+
+- **A run's folder has a name a person can read.** It was `run_<12 hex>`, which
+  said nothing about what was inside. It is now
+  `results-{kind}-{sample}-{database}-{date}-{time}-{id}`, for example
+  `results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3`.
+  `kind` is `TEST` for a run against the bundled demo catalogue and `RUN` for
+  every other; `sample` is the sample name, at most 40 characters; `database`
+  is the catalogue's id, at most 30; `date` and `time` are when the run
+  started, local time; `id` is the first six characters of the run id. The run
+  id itself is unchanged, and stays whole in the manifest and the results JSON.
+- **Hyphens separate the six fields, so no field contains one.** Inside a
+  field every character that is not a letter, a digit, `.` or `_` is written
+  `_`, the hyphen included; repeats of `_` collapse; `.` and `_` are stripped
+  from both ends; a field with nothing left is `unnamed`. The result is a valid
+  name on Windows, macOS and Linux. `core/paths.py` writes the name
+  (`results_folder_name`) and reads it back (`parse_results_folder`).
+- **A run that fails still leaves a manifest, in a folder with a name.** The
+  folder is named for the catalogue, so the catalogue is now read before the
+  folder is made. When it cannot be read, the folder is `RUN` with the base
+  name of the `--db` path as its database field, the manifest written there
+  says `failed` and why, and the error is raised as before.
+- **Folders written by earlier builds are still read.** `virusmapper report`
+  looks at what a folder holds, not at what it is called, so a `run_<id>`
+  folder prints as it always did.
+- **The results JSON says what kind of run it was and where the reads went.**
+  The `run` block gains `results_folder`, `kind`, `started_at`,
+  `reads_aligned` and `reads_unaligned`. `reads_aligned` counts reads with at
+  least one retained alignment to a reference, each read once however many
+  references it aligned to; the per-reference totals count such a read once
+  per reference and so can add up to more. `reads_unaligned` is the total less
+  the reads removed as host and the reads aligned.
+- **Each per-reference record carries the histogram behind its score.**
+  `position_bins` is the hundred counts that `evenness`, `dispersion` and
+  `confidence_percent` are computed from, so the shape of the distribution can
+  be drawn or recomputed without the hits file. It sums to `reads.unique`.
+- **Each per-reference record says what the reference's own record states**, in
+  `source`: host, country and segment. These describe the specimen the
+  reference was sequenced from, not the sample that was screened. A catalogue
+  made by `db build` or `db import` already stored host and country under
+  `specimen`; they were written and never read back, and now are.
+- **Manifest version 1.2**, additive over 1.1. `results_folder` holds the name,
+  the pattern, the kind and the six fields taken apart, so a program does not
+  have to parse a name. `resources` holds the threads asked for and the peak
+  memory of VirusMAPPER and of the search programs, in megabytes, on a failed
+  run as on a completed one. A figure that cannot be read is `null` and a run
+  never fails over it. Windows gives none for the search programs. On Linux
+  the figure for the search programs is exact only when it is above
+  VirusMAPPER's own, and is an upper bound otherwise; `DATA_CONTRACT.md` §5.3
+  says why.
+- **Not changed:** the sample name, which is still the first reads file's name
+  up to its first dot, so the bundled positive sample is `demo_positive_R1`;
+  the names of the files inside the folder; and the text report.
 
 ### Change of approach — local only, inside the institution
 

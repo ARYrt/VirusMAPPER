@@ -17,6 +17,7 @@ as broken with the reason, not as present.
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 
@@ -154,6 +155,61 @@ def _probe(path):
                 "it exited with status %d and printed nothing" % completed.returncode
             )
     return None, "found at %s but it does not run: %s" % (path, failure or "no output")
+
+
+#: The BLAST+ release from which ``blastn`` can share its threads between the
+#: queries instead of between the volumes of the database (``-mt_mode 1``).
+QUERY_THREADING_SINCE = (2, 12, 0)
+
+_query_threading = {}
+
+
+def version_tuple(text):
+    """``blastn: 2.12.0+`` -> ``(2, 12, 0)``. ``None`` when no version can be read."""
+
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", text or "")
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def supports_query_threading(name="blastn"):
+    """Whether the ``blastn`` on ``PATH`` accepts ``-mt_mode 1``. Asked once."""
+
+    path = shutil.which(name)
+    if path not in _query_threading:
+        version = version_tuple(find(name).version) if path else None
+        _query_threading[path] = bool(version and version >= QUERY_THREADING_SINCE)
+    return _query_threading[path]
+
+
+def thread_arguments(threads, name="blastn"):
+    """The arguments that put ``threads`` processors to work on a search.
+
+    Left to itself BLAST+ shares a search between threads by the volumes of
+    the database. A virus catalogue is one small volume, and so is most host
+    databases a laboratory builds, so every thread but one is given nothing to
+    do: measured here, four threads took as long as one. ``-mt_mode 1`` shares
+    the queries out instead, which is where the work is when hundreds of
+    thousands of reads meet a small database. What is written is the same,
+    byte for byte; only the time changes. BLAST+ older than 2.12.0 does not
+    have the option and is given the thread count alone.
+
+    Returns an empty list for one thread or none, which is BLAST's default.
+    """
+
+    if not threads or int(threads) <= 1:
+        return []
+    arguments = ["-num_threads", str(int(threads))]
+    if supports_query_threading(name):
+        arguments += ["-mt_mode", "1"]
+    return arguments
+
+
+def threading_used(threads, name="blastn"):
+    """How a search with ``threads`` is shared out, in words, for the manifest."""
+
+    if not threads or int(threads) <= 1:
+        return "one processor"
+    return "by query" if supports_query_threading(name) else "by database volume"
 
 
 def find(name):

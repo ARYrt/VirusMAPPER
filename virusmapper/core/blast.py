@@ -188,9 +188,7 @@ class DiscontiguousMegablast:
             "-soft_masking", "true",
             "-out", out_table,
         ]
-        if self.threads:
-            argv += ["-num_threads", str(self.threads)]
-        return argv
+        return argv + tools.thread_arguments(self.threads)
 
     def run(self, query_fasta, out_table, progress=None):
         tools.require("blastn")

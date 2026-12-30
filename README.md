@@ -178,9 +178,13 @@ virusmapper run --r1 sample_R1.fastq.gz --r2 sample_R2.fastq.gz \
                 --db /path/to/my-catalogue --host-db /path/to/potato_host \
                 --out results/
 
-# re-print a finished run, or get it as JSON
-virusmapper report results/run_<id>
-virusmapper report results/run_<id> --json
+# re-print a finished run, or get it as JSON. A run's folder is named
+# results-{kind}-{sample}-{database}-{date}-{time}-{id}
+virusmapper report results/results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3
+virusmapper report results/results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3 --json
+
+# one PDF report and one table over every run in a folder
+virusmapper consolidate results/
 ```
 
 Single-end data works too: give `--r1` alone. Gzip is detected per file by its
@@ -188,17 +192,29 @@ magic bytes, so a plain R1 with a gzipped R2 is fine. A run builds the BLAST
 index for a catalogue the first time it is used; `virusmapper db index` does the
 same thing explicitly and is how a stale or unreadable index is rebuilt.
 
+### What a run does
+
+![The stages of a VirusMAPPER run, in order: 1. Read and collapse, 2. Remove host reads (optional), 3. Search, 4. Score, 5. Write the report.](images/pipeline-stages.svg)
+
+The five names are the ones the progress lines, the PDF report and the optional
+window use; they come from one module, `virusmapper/core/stages.py`. No stage
+uses a graphics card: BLAST+ runs on the processor.
+
 ### The commands
 
 | Command | What it does |
 | --- | --- |
-| `run` | screen a sample against a catalogue |
+| `run` | screen a sample against a catalogue; leaves a PDF report in the results folder |
+| `report` | re-print a finished run; `--pdf` writes its PDF report again |
+| `consolidate` | one PDF report and one table over several finished runs |
 | `doctor` | check the installation by actually running the tools |
+| `db links` | links that open a ready-made search on NCBI's own pages, with numbered steps |
 | `db build` | build a catalogue from GenBank or FASTA files you supply |
 | `db import` | adopt an existing table or BLAST database as a catalogue |
 | `db index` | build, or rebuild, the BLAST index a catalogue needs |
 | `db info`, `db verify` | what is in a catalogue, and whether it is intact |
-| `report` | re-print a finished run |
+| `benchmark` | measure how fast this computer runs a fixed workload |
+| `stress` | write a large synthetic read set, to time this computer on something big |
 | `simulate` | generate test reads at a known identity from any FASTA |
 | `gui` | open the optional desktop window |
 
@@ -219,21 +235,63 @@ Every threshold is an argument. Overriding one prints a warning, asks you to
 confirm, and records the override on the report, so a tuned result cannot be
 mistaken for a default one.
 
+**`--threads` is the option that makes a large sample faster.** Without it the
+search runs on one processor. With it, VirusMAPPER tells BLAST+ to share the
+reads out between the processors (`-mt_mode 1`), because the usual way BLAST+
+shares work, by pieces of the database, gives a small virus catalogue nothing
+to share. The results are the same, byte for byte. There is no option for a
+graphics card, because BLAST+ does not use one:
+[`docs/stress-test.md`](docs/stress-test.md) has the plain answer and what does
+help.
+
 ### What a run writes
 
 ```
-results/run_<id>/
+results/results-{kind}-{sample}-{database}-{date}-{time}-{id}/
   <sample>_results.json      every number behind the table, per reference
   <sample>_summary.tsv       the same table, for a spreadsheet
   <sample>_hits.tsv/.jsonl   every retained alignment
   <sample>_consensus.fasta   the reconstructed genome per reported reference
+  <sample>_report.pdf        the report as pages: figures, tables, the run record
   run_manifest.json          inputs, tool versions and checksums, every stage
 ```
 
+The folder's name says what is in it.
+`results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3` is the
+sample `demo_positive_R1` against the catalogue `virusmapper-demo`, started on
+30 December 2026 at 09:45:01 local time. `TEST` marks a run against the bundled
+demo catalogue and every other run is `RUN`; the last field is the start of the
+run's id. Hyphens separate the fields, so a hyphen inside a name is written `_`,
+as is anything else that is not a letter, a digit, `.` or `_`. A folder named
+`run_<id>` by an earlier build is still read by `virusmapper report`.
+
+**Every run leaves a PDF report in its own folder.** It shows where the reads
+went, identity against abundance for each reference, the table of references
+with call, identity, score and flags on one row, where the alignments fall along
+each reference, the QC flags, and a run record with the time of every stage and
+the peak memory. Every page carries the confirmation notice and says what the
+score is. It is drawn by VirusMAPPER itself with nothing but the Python standard
+library, so it is written on every system and adds nothing to install. A run
+whose results are complete never fails because the PDF could not be written: the
+manifest says so, and `virusmapper report RUN --pdf` writes it afterwards.
+`--paper light` writes a second copy on white, for printing.
+
+**Several runs, one report.** `virusmapper consolidate RUN [RUN ...]` takes
+results folders, or a folder that holds several, and writes a new folder
+`consolidated-<n>_runs-<date>-<time>` with `consolidated_report.pdf`, the
+companion table `consolidated_table.tsv` (one row per sample and reference:
+call, score, reads, RPM, breadth, identity, flags) and `consolidated.json`,
+which names every run that went in and the checksum of the results file it was
+read from. Nothing is searched again and no figure is computed that the runs did
+not already hold. Runs that are not alike (different catalogues, host reads
+removed in some and not others, test runs mixed with real ones) are named as
+such on the first page.
+
 `run_manifest.json` is the one to keep. It records which binary ran and its
 checksum, the catalogue's id, version, class and the checksums of its two files,
-every resolved threshold and which were overridden, per-stage read counts, and a
-checksum for every output file. It is written when a run fails as well as when
+every resolved threshold and which were overridden, per-stage read counts, the
+threads asked for and the peak memory the run took, and a checksum for every
+output file. It is written when a run fails as well as when
 it succeeds. The thesis version recorded neither the database a result came from
 nor the thresholds that produced it.
 
@@ -384,8 +442,16 @@ virusmapper db build refseq.gb local-isolates.fasta \
     --out my-viruses --name potato-colombia-2026 \
     --metadata local-isolates.tsv \
     --description "Potato viruses, Antioquia, RefSeq plus our isolates" \
-    --query 'txid10239[Organism:exp] AND srcdb_refseq[PROP] AND "Solanaceae"[Host]'
+    --query "NCBI Virus: Virus = Viruses (taxid 10239); Host = Solanaceae (taxid 4070)"
 ```
+
+**No files yet?** `virusmapper db links` prints links that open a ready-made
+search on NCBI's own pages (virus sequences whose stated host is Solanaceae,
+potato, or any green plant, and every virus reference sequence), and
+`virusmapper db links solanaceae` prints the numbered steps from that page to
+the command above. The links were written from NCBI's documentation and **have
+not been opened by the people who wrote them**; each one says so, and the steps
+say what to set by hand if a page opens without its filters.
 
 - `--metadata` is a tab-separated table stating what the sequence files do not:
   `accession`, `name`, `family`, `genus`, `topology`, `host`, `country`,
@@ -448,7 +514,8 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 
 | Module | Responsibility |
 | --- | --- |
-| `virusmapper/cli.py` | `run`, `doctor`, `db`, `report`, `simulate`, `gui` |
+| `virusmapper/cli.py` | `run`, `report`, `consolidate`, `doctor`, `db`, `benchmark`, `stress`, `simulate`, `gui` |
+| `virusmapper/core/stages.py` | The five stages of a run, named once |
 | `virusmapper/core/constraints.py` | What the tool may and may not claim; the one source of that wording |
 | `virusmapper/core/seqio.py` | FASTQ and FASTA input, IUPAC-safe, streaming |
 | `virusmapper/core/dedup.py` | Reverse-complement canonical collapse |
@@ -464,13 +531,17 @@ front end over the same engine. Both call `virusmapper.core.pipeline.run`, which
 | `virusmapper/core/evidence.py` | Breadth, depth, RPM, evenness, dispersion, the read-distribution score |
 | `virusmapper/core/report.py` | FASTA, TSV, JSON, the text report and the status line |
 | `virusmapper/core/plots.py` | Coverage figures, when matplotlib is present |
+| `virusmapper/core/pdfcanvas.py` | A small PDF writer, standard library only |
+| `virusmapper/core/pdfreport.py` | The PDF report of a run, and the consolidated report over several |
+| `virusmapper/core/ncbi_links.py` | Ready-made NCBI searches and the steps printed with them |
+| `virusmapper/core/benchmark.py` | The repeatable speed measurement, and the table built from its files |
 | `virusmapper/core/manifest.py` | `run_manifest.json` |
 | `virusmapper/core/flags.py` | The QC flag vocabulary |
 | `virusmapper/core/tools.py` | Finding the external binaries, and proving they run |
 | `virusmapper/core/paths.py` | Install, data and output locations |
 | `virusmapper/core/pipeline.py` | Stage order |
 | `virusmapper/ui.py`, `workflow.py`, `guiconfig.py` | The optional Tk window, its worker thread and its settings |
-| `virusmapper/simulate/` | Read simulator, for the bundled test files |
+| `virusmapper/simulate/` | Read simulator, for the bundled test files; `stress.py` writes the large synthetic set |
 
 Supporting directories: `packaging/` (the portable bundle and the BLAST+
 vendoring script), `docs/` (the walkthroughs, the option reference and the
@@ -599,6 +670,9 @@ What is asked of the group's two supervisors about the licence is in
 | [`docs/release-gate.md`](docs/release-gate.md) | How `master` is protected, and how approved work reaches it |
 | [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | The Phase 1 audit: defects, gaps, tool landscape, backlog |
 | [`DATA_CONTRACT.md`](DATA_CONTRACT.md) | Schemas, thresholds, flag vocabulary, the PVDP statistics |
+| [`docs/own-database.md`](docs/own-database.md) | Building your own catalogue, from a ready-made NCBI search to a first run |
+| [`docs/stress-test.md`](docs/stress-test.md) | Timing a 10 GB sample on your own computer, and the plain answer about graphics cards |
+| [`docs/benchmark.md`](docs/benchmark.md) | The repeatable speed measurement behind the table in Historical notes |
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records, including why RL is not used |
 | [`CHANGELOG.md`](CHANGELOG.md) | Everything that changed, and why |
 | [`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) | The open questions for PVDP's principal author |
@@ -620,10 +694,46 @@ certification tolerance is not a quarantine listing. Which was meant is an open
 question for Pablo ([`PVDP_REVIEW_QUESTIONS.md`](PVDP_REVIEW_QUESTIONS.md) §5),
 and the sentence is not repeated here until it is settled.
 
-**Timings.** The table below is from the thesis version, which spawned one
-`blastn` process per collapsed read and rewrote the whole reference genome to
-disk each time. That step is gone, so these do not describe the current code.
-They are kept as the historical baseline.
+**Speed, measured.** Every row below is one run of `virusmapper benchmark` on
+one computer, and the table is built from the files in
+[`benchmarks/`](benchmarks/README.md) and from nothing else; a test fails if the
+two disagree. The workload is fixed and seeded, so the reads are the same on
+every computer: synthetic read pairs, 2% of them cut from the five genomes of
+the demo catalogue and the rest random background. It is run three ways: on one
+processor, on all of them, and on all of them with host reads removed first.
+
+<!-- benchmark-table:start -->
+*No measurement has been recorded yet.*
+<!-- benchmark-table:end -->
+
+**These are speed and memory measurements and nothing else.** A program wrote
+every read. The table says how long a fixed workload takes on a computer; it
+says nothing about how well viruses are found in real samples, and no such
+figure exists for this tool. Rows labelled *GitHub-hosted runner* are the
+shared machines GitHub lends for automated checks, measured by
+`.github/workflows/benchmark.yml`; they are small and their speed varies from
+one hour to the next, so read them as a rough guide. No row uses a graphics
+card.
+
+To add your own computer, which is what this table is for:
+
+```sh
+virusmapper benchmark --label "Lab desktop 2"
+```
+
+It takes a few minutes and leaves one small file in `benchmark_results/`. Copy
+it into `benchmarks/`, run `python scripts/make_benchmark_table.py`, and the
+row is in the table. [`docs/benchmark.md`](docs/benchmark.md) says what is
+measured and how to read it, and [`docs/stress-test.md`](docs/stress-test.md)
+is the guide to timing a 10 GB sample.
+
+**Timings of the thesis version (2020).** The table below is from the thesis
+version, measured by its author in 2020 on the three computers at hand, with
+that version's own two test files. That version spawned one `blastn` process
+per collapsed read and rewrote the whole reference genome to disk each time.
+That step is gone, the workload was a different one, and the measurement cannot
+be repeated, so these figures do not describe the current code and cannot be
+compared with the table above. They are kept as the historical baseline.
 
 | Operating system | Processor | RAM | Total execution time (min) |
 | :---: | :---: | :---: | :---: |

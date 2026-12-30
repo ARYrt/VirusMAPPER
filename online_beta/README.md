@@ -7,7 +7,7 @@ in the engine. To deploy, operate or remove it, read [RUNBOOK.md](RUNBOOK.md).
 **Status: written and tested locally, not deployed.**
 
 It is not for laboratory material. The laboratory's sequence data never leaves
-the laboratory's computers (ADR-026), and the page says so above the upload
+the laboratory's computers (ADR-030), and the page says so above the upload
 control. Everything `virusmapper/core/constraints.py` says about results applies
 here, and the page takes its wording from that file.
 

@@ -1,0 +1,86 @@
+name: Benchmark
+
+# A speed measurement, not a test: it never decides whether a change is
+# accepted. It runs the fixed, seeded workload of `virusmapper benchmark` on
+# the three systems GitHub lends and keeps the small file each one writes.
+# The table in the README is built from files like these (benchmarks/), so a
+# row labelled "GitHub-hosted runner" is exactly what one of these jobs wrote.
+#
+# It runs when someone asks for it (Actions, Benchmark, Run workflow) and when
+# the benchmark itself changes. It measures speed and memory on synthetic
+# reads and says nothing about how well viruses are found.
+on:
+  workflow_dispatch:
+    inputs:
+      workload:
+        description: "quick is 0.1 GB of reads, standard is 1 GB"
+        type: choice
+        default: standard
+        options: [quick, standard]
+  push:
+    branches: [dev]
+    paths:
+      - virusmapper/core/benchmark.py
+      - .github/workflows/benchmark.yml
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            blast: linux
+          - os: windows-latest
+            blast: windows
+          - os: macos-latest
+            blast: macos-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: python -m pip install -e .
+
+      # NCBI's own build, the same release on all three systems, so that a
+      # difference between rows is the computer and not the BLAST+ version.
+      - name: Fetch BLAST+
+        shell: bash
+        run: |
+          python packaging/fetch_blast.py --version 2.17.0 --platform ${{ matrix.blast }} \
+            --out "${RUNNER_TEMP}/blast"
+          echo "${RUNNER_TEMP}/blast" >> "$GITHUB_PATH"
+
+      - name: Measure
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m virusmapper doctor
+          python -m virusmapper benchmark \
+            --workload "${{ inputs.workload || 'standard' }}" \
+            --out benchmark_results \
+            --label "GitHub-hosted runner, ${{ matrix.os }}"
+
+      - name: Show the measurement
+        shell: bash
+        run: |
+          {
+            echo '```json'
+            cat benchmark_results/*.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-${{ matrix.os }}
+          path: benchmark_results/*.json
+          if-no-files-found: error
