@@ -1,5 +1,7 @@
 # VirusMAPPER
 
+![The command line finding two matching references in a bundled sample, then the same run in the window on Windows, Linux and macOS](site/media/teaser.gif)
+
 Reference-guided screening of sequencing reads for plant viruses, for a computer
 on a laboratory bench. It takes Illumina FASTQ, searches it against a reference
 catalogue you control, and reports — per reference — how many reads aligned, how
@@ -436,6 +438,16 @@ current without breaking old results — is in
 identity and flags together, and the same notice on every view. It names the
 database before a run, keeps a history, and can add or build a database. It runs
 on this computer only and adds nothing to the installation.
+
+![The window during a real run: a laboratory worker prepares samples while the tubes in a rack fill as the work is done](site/media/interface-running.gif)
+
+| Windows | Linux | macOS |
+| --- | --- | --- |
+| ![A result in the window on Windows](site/media/interface-windows.png) | ![A result in the window on Linux](site/media/interface-linux.png) | ![A result in the window on macOS](site/media/interface-macos.png) |
+
+*The bundled `demo_positive` sample on each system. The Windows picture was
+taken on Windows Server 2025, and the macOS one on macOS 26, the versions
+GitHub's build machines run.*
 
 ## Supported input
 

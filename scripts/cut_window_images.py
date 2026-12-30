@@ -53,7 +53,7 @@ def main(captures):
     # animation is counted several times over, so that the small warm colours of
     # a face survive in a picture that is mostly blue.
     middle = frames[len(frames) // 4]
-    scene = middle.crop((400, 110, 520, 310)).resize((480, 800), Image.NEAREST)
+    scene = middle.crop((390, 90, 530, 310)).resize((480, 800), Image.NEAREST)
     sample = Image.new("RGB", (1280, 800), middle.getpixel((300, 480)))
     sample.paste(middle, (0, 0))
     sample.paste(scene, (800, 0))
