@@ -117,6 +117,9 @@ const [address, shots] = process.argv.slice(2);
   assert(await drag([700, 400]), "a dragged database was not taken");
   assert.strictEqual(await drag([100, 700]), null, "a database let go elsewhere was taken");
   await page.locator(".shelf-item").first().click(); assert(await chosen(), "a click did not take the database");
+  // A second click takes it out again.
+  await page.locator(".shelf-item").first().click(); assert.strictEqual(await chosen(), null, "a second click left the database in"); assert.strictEqual(await page.locator(".shelf-item").first().getAttribute("aria-pressed"), "false");
+  await page.locator(".shelf-item").first().click(); assert(await chosen());
   // A long list: a search box beside it, and only the chosen one on the analysis.
   const real = await page.evaluate(() => { const kept = app.state.databases; app.state.databases = [...kept, ...Array.from({ length: 24 }, (_x, i) => ({ ...kept[0], kind: "custom", name: "Potato set " + (i + 1), path: "/sets/" + (i + 1), built_at: "2026-11-05T10:00:00Z" }))]; navigation(); viewNew(); return kept; });
   assert.strictEqual(await page.locator("#databases-card .slot.filled").count(), 1); assert.strictEqual(await page.locator(".shelf-item:visible").count(), 25);
@@ -243,6 +246,17 @@ const [address, shots] = process.argv.slice(2);
   await page.fill("#history-words", "no such run"); await page.waitForSelector("text=No run matches");
   await page.click("#history-clear");
   await page.selectOption("#history-kind", "TEST"); assert.strictEqual(await rows(), all - 2, "the runs on the demo database are tests, the two on other databases are not"); await page.click("#history-clear");
+  // The calendar: one click is a day, two are a range, and it takes the place of the list of periods.
+  const dayBefore = (days) => page.evaluate((n) => { const day = new Date(); day.setDate(day.getDate() - n); return dayOf(day); }, days);
+  const [thisDay, dayAgo] = [await dayBefore(0), await dayBefore(1)], pressed = () => page.locator(".days .inside").count();
+  await page.selectOption("#history-since", "7"); await page.click("#history-calendar"); await page.click(`[data-day="${thisDay}"]`);
+  assert.strictEqual(await page.inputValue("#history-since"), ""); assert(await rows() > 0, "today's runs"); assert(await page.locator(".days .has-runs").count() > 0);
+  if (dayAgo.slice(0, 7) === thisDay.slice(0, 7)) {
+    await page.click(`[data-day="${dayAgo}"]`); assert.strictEqual(await pressed(), 2, "no range"); assert.strictEqual(await rows(), all); await page.waitForTimeout(150); await shot("window-calendar");
+    await page.click(`[data-day="${dayAgo}"]`); assert.strictEqual(await rows(), 0, "a day without runs shows some");
+  }
+  await page.click("#month-before"); assert(await page.locator("#month-after").isEnabled()); await page.keyboard.press("Escape"); assert.strictEqual(await page.locator(".calendar-panel").count(), 0);
+  await page.selectOption("#history-since", "7"); assert.strictEqual(await page.locator("#history-calendar").innerText(), "Calendar"); await page.click("#history-clear"); assert.strictEqual(await rows(), all);
   assert(await page.locator("#together").isDisabled(), "a joint report was offered over nothing");
   const ticks = page.locator(".run input[type=checkbox]");
   await ticks.nth(1).check(); await ticks.nth(2).check();
@@ -415,6 +429,13 @@ const [address, shots] = process.argv.slice(2);
     }, scene);
     assert(fastest[0] < 900 && fastest[1] < 260, scene + ": something jumps, at " + fastest.map(Math.round));
   }
+
+  // Quit asks first, and says more when something is running.
+  await page.evaluate(() => { window.close = () => { window.closed_by_quit = true; }; app.job = { state: "running" }; });
+  await page.click("#quit"); assert(/still running/.test(await page.locator(".sheet").innerText())); await page.waitForTimeout(250); await shot("window-quit-running"); await page.click("#quit-stay");
+  assert(await page.evaluate(() => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; }), "the X closes a running analysis without a question");
+  await page.evaluate(() => { app.job = null; }); await page.click("#quit"); assert(/are saved/.test(await page.locator(".sheet").innerText())); await page.waitForTimeout(250); await shot("window-quit");
+  await page.click("#quit-go"); await page.waitForSelector("text=VirusMAPPER is closed"); assert(await page.evaluate(() => window.closed_by_quit));
 
   assert.deepStrictEqual(problems, []);
   await browser.close();

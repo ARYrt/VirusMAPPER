@@ -8,7 +8,7 @@ if (token) sessionStorage.setItem("vm-token", token);
 history.replaceState(null, "", location.pathname);
 
 const MANY_DATABASES = 6;
-const NO_FILTER = { words: "", outcome: "", database: "", since: "", kind: "" };
+const NO_FILTER = { words: "", outcome: "", database: "", since: "", kind: "", from: "", to: "" };
 const app = {
   state: null, view: "new", job: null, result: null, chosen: null, picked: new Set(), filter: { ...NO_FILTER }, bug: { doing: "", happened: "" }, loader: null, timer: null,
   form: { paired: true, r1: null, r2: null, slots: [null, null, null, null], thresholds: {}, accepted: false, threads: "", host: null, open: false },
@@ -51,7 +51,7 @@ const ICONS = {
   result: "M4 19h16M6.5 15.5V11M12 15.5V5M17.5 15.5V8.5",
   folder: "M3.5 7c0-1 .7-1.7 1.7-1.7h4L11.300 7.500h7.500c1 0 1.700.7 1.700 1.700v8c0 1-.7 1.700-1.700 1.700H5.200c-1 0-1.700-.7-1.700-1.700z", file: "M7 3.500h7l4 4v13H7zM14 3.500v4h4",
   copy: "M9 9h10v11H9zM15 9V4H5v11h4", print: "M7 9V4h10v5M7 17H4.500V9h15v8H17M7 14h10v6H7z",
-  bin: "M5 7h14M9.5 7V4.500h5V7M7 7l1 12.500h8L17 7M10.500 10.500v5.500M13.500 10.500v5.500", caret: "M7 10l5 5 5-5",
+  calendar: "M5 6.500h14v13H5zM5 10.500h14M8.500 4v4M15.500 4v4", bin: "M5 7h14M9.5 7V4.500h5V7M7 7l1 12.500h8L17 7M10.500 10.500v5.500M13.500 10.500v5.500", caret: "M7 10l5 5 5-5",
   up: "M12 19V5M6 11l6-6 6 6", detected: "M5 12.500h3l2.500-7 3.500 13 2.500-6H20", weak: "M4 13c3 0 3-3 5.300-3s2.700 5 5.400 5S17 12 20 12", below_threshold: "M5 12h14",
 };
 function icon(name, size) {
@@ -585,12 +585,53 @@ const SINCE = { "": "Any date", 1: "Last 24 hours", 7: "Last 7 days", 30: "Last 
 const KINDS = { "": "Samples and tests", RUN: "Samples only", TEST: "Tests only" };
 const PAGE = 60;
 const plain = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// A day as 2026-12-30, on this computer's clock, so that days compare as text.
+const dayOf = (at) => { const day = new Date(at); return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, "0")).join("-"); };
+const dayText = (day, form) => new Date(day + "T12:00").toLocaleDateString([], form || { dateStyle: "medium" });
+// A month to click in. One click is one day, a second click makes it a range.
+// A dot marks the days that have runs.
+function calendar(filter, runs, changed) {
+  const busyDays = new Set(runs.filter((run) => run.started_at).map((run) => dayOf(run.started_at))), today = dayOf(Date.now());
+  const label = el("span"), root = el("div", { class: "calendar" });
+  const button = el("button", { class: "button", type: "button", id: "history-calendar", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => root.contains(panel) ? close() : open() }, icon("calendar", 16), label);
+  const panel = el("div", { class: "calendar-panel", role: "dialog", "aria-label": "Choose a day or a range of days" }); let shown = null;
+  const outside = (event) => { if (!root.isConnected) return close(); if (!root.contains(event.target)) close(); };
+  const onKey = (event) => { if (event.key === "Escape") { close(); button.focus(); } };
+  const close = () => { panel.remove(); button.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", onKey); };
+  const open = () => {
+    const start = new Date((filter.to || today) + "T12:00"); shown = new Date(start.getFullYear(), start.getMonth(), 1, 12);
+    // To the side that has room.
+    root.append(panel); panel.classList.toggle("rightwards", button.getBoundingClientRect().right - 268 < $("content").getBoundingClientRect().left + 8); draw(); button.setAttribute("aria-expanded", "true"); document.addEventListener("pointerdown", outside); document.addEventListener("keydown", onKey);
+  };
+  const choose = (day) => {
+    if (filter.from && filter.from === filter.to && day !== filter.from) [filter.from, filter.to] = [filter.from, day].sort();
+    else filter.from = filter.to = day;
+    tell(); draw(); changed(); const again = panel.querySelector(`[data-day="${day}"]`); if (again) again.focus();
+  };
+  const turn = (by) => { shown = new Date(shown.getFullYear(), shown.getMonth() + by, 1, 12); draw(); };
+  const draw = () => {
+    const year = shown.getFullYear(), month = shown.getMonth(), blank = (shown.getDay() + 6) % 7, days = new Date(year, month + 1, 0).getDate();
+    const names = [1, 2, 3, 4, 5, 6, 7].map((n) => new Date(2024, 0, n, 12).toLocaleDateString([], { weekday: "narrow" }));
+    panel.replaceChildren(el("header", {}, el("button", { class: "button", type: "button", id: "month-before", "aria-label": "Month before", onclick: () => turn(-1) }, "‹"), el("b", { role: "status" }, shown.toLocaleDateString([], { month: "long", year: "numeric" })), el("button", { class: "button", type: "button", id: "month-after", "aria-label": "Month after", disabled: dayOf(new Date(year, month + 1, 1, 12)) > today, onclick: () => turn(1) }, "›")),
+      el("div", { class: "days" }, names.map((name) => el("i", { "aria-hidden": "true" }, name)), Array.from({ length: blank }, () => el("span")), Array.from({ length: days }, (_none, at) => {
+        const day = dayOf(new Date(year, month, at + 1, 12)), inside = filter.from && day >= filter.from && day <= filter.to;
+        return el("button", { type: "button", "data-day": day, class: (busyDays.has(day) ? "has-runs" : "") + (inside ? " inside" : "") + (day === filter.from || day === filter.to ? " edge" : ""), disabled: day > today, "aria-pressed": String(Boolean(inside)), "aria-label": dayText(day) + (busyDays.has(day) ? ", has runs" : ""), onclick: () => choose(day) }, String(at + 1));
+      })), el("p", { class: "quiet small" }, !filter.from ? "Click a day. Click another for a range." : filter.from === filter.to ? "Click another day for a range." : "Click a day to start again."));
+  };
+  const tell = () => {
+    label.textContent = !filter.from ? "Calendar" : filter.from === filter.to ? dayText(filter.from) : dayText(filter.from, { month: "short", day: "numeric" }) + " to " + dayText(filter.to);
+    button.classList.toggle("chosen", Boolean(filter.from));
+  };
+  tell(); root.append(button);
+  return { root, tell };
+}
 function chosenRuns(runs, filter) {
   const words = plain(filter.words).split(/\s+/).filter(Boolean), oldest = filter.since ? Date.now() - filter.since * 864e5 : 0;
   return runs.filter((run) => {
     const calls = run.calls, unfinished = ["failed", "cancelled", "running"].includes(run.status);
     const outcome = { "": true, detected: Boolean(calls.detected), weak: Boolean(calls.weak), none: !unfinished && !calls.detected && !calls.weak, unfinished }[filter.outcome];
     return outcome && (!filter.kind || run.kind === filter.kind) && (!filter.database || run.database === filter.database) && (!oldest || new Date(run.started_at) >= oldest)
+      && (!filter.from || (Boolean(run.started_at) && dayOf(run.started_at) >= filter.from && dayOf(run.started_at) <= filter.to))
       && words.every((word) => plain([run.sample, run.database, baseName(run.directory)].join(" ")).includes(word));
   });
 }
@@ -620,11 +661,13 @@ const viewHistory = attempt(async () => {
   const list = el("div", { class: "history-list" }), told = el("p", { class: "quiet small", id: "history-count", role: "status" });
   const words = el("input", { type: "search", id: "history-words", placeholder: "Search sample or database", "aria-label": "Search sample or database", value: filter.words, oninput: () => { filter.words = words.value; fill(); } });
   const choices = (key, heading, entries) => {
-    const box = el("select", { id: "history-" + key, "aria-label": heading, onchange: () => { filter[key] = box.value; fill(); } }, entries.map(([value, label]) => el("option", { value, selected: String(filter[key]) === value }, label)));
+    const box = el("select", { id: "history-" + key, "aria-label": heading, onchange: () => { filter[key] = box.value; if (key === "since") { filter.from = filter.to = ""; days.tell(); } fill(); } }, entries.map(([value, label]) => el("option", { value, selected: String(filter[key]) === value }, label)));
     return box;
   };
   const pickers = [choices("outcome", "Result", Object.entries(OUTCOMES)), choices("database", "Database", [["", "Any database"], ...databases.map((name) => [name, name])]), choices("since", "Date", [["", SINCE[""]], ...Object.entries(SINCE).filter(([value]) => value)]), choices("kind", "Kind", Object.entries(KINDS))];
-  const clear = el("button", { class: "link", id: "history-clear", onclick: () => { Object.assign(filter, NO_FILTER); words.value = ""; for (const box of pickers) box.value = ""; fill(); words.focus(); } }, "Clear");
+  // The list of periods and the calendar ask the same thing, so one replaces the other.
+  const days = calendar(filter, data.runs, () => { filter.since = ""; $("history-since").value = ""; fill(); });
+  const clear = el("button", { class: "link", id: "history-clear", onclick: () => { Object.assign(filter, NO_FILTER); words.value = ""; for (const box of pickers) box.value = ""; days.tell(); fill(); words.focus(); } }, "Clear");
   // Rows are drawn as they are scrolled to, a page at a time, under their month.
   let found = [], drawn = 0, month = "", card = null;
   const month_of = (run) => run.started_at ? new Date(run.started_at).toLocaleDateString([], { month: "long", year: "numeric" }) : "No date";
@@ -643,7 +686,7 @@ const viewHistory = attempt(async () => {
     clear.hidden = !narrowed; list.replaceChildren(end); more();
     if (!found.length) list.append(el("div", { class: "card empty" }, el("h2", {}, "No run matches"), el("p", {}, "Change the search or a filter, or clear them all.")));
   };
-  frame("History", where, [together], el("div", { class: "stack" }, el("div", { class: "filters", role: "search" }, words, pickers, el("div", { class: "filters-foot" }, told, clear)), list));
+  frame("History", where, [together], el("div", { class: "stack" }, el("div", { class: "filters", role: "search" }, words, pickers.slice(0, 3), days.root, pickers[3], el("div", { class: "filters-foot" }, told, clear)), list));
   fill();
   const nearEnd = new IntersectionObserver((seen) => { if (!end.isConnected && !list.isConnected) nearEnd.disconnect(); else if (seen.some((one) => one.isIntersecting) && !end.hidden) more(); }, { root: $("content"), rootMargin: "400px" });
   nearEnd.observe(end);
@@ -831,6 +874,22 @@ const showStorage = attempt(async () => {
 
 /* ---------- start ---------- */
 
+// Quit is asked here, in our own words. The X of a browser window can only show
+// the browser's own question, so it does that when there is something to lose.
+let asking = false;
+async function askToQuit() {
+  if (asking || app.quitting) return; asking = true;
+  const running = busy();
+  const sure = await sheet("Quit VirusMAPPER?", (inside, footer, close) => {
+    inside.append(running ? el("p", { class: "callout" }, "Something is still running. If you quit now, it stops and is not finished.") : el("p", {}, "Your results and databases are saved."));
+    footer.append(el("button", { class: "button", id: "quit-stay", onclick: () => close(false) }, running ? "Keep it running" : "Stay"), el("button", { class: "button " + (running ? "danger" : "primary"), id: "quit-go", onclick: () => close(true) }, running ? "Stop and quit" : "Quit"));
+  }).finally(() => { asking = false; });
+  if (!sure) return;
+  await call("quit"); app.quitting = true; clearTimeout(app.timer);
+  document.body.replaceChildren(el("div", { class: "goodbye" }, el("img", { src: "icon.svg", alt: "", width: "72", height: "72" }), el("h1", {}, "VirusMAPPER is closed"), el("p", { class: "quiet" }, "You can close this window.")));
+  window.close();
+}
+window.addEventListener("beforeunload", (event) => { if (busy() && !app.quitting) event.preventDefault(); });
 window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + encodeURIComponent(token)));
 let resizing;
 window.addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { if (app.view === "result" && app.result && app.chosen) detail(app.result.payload.viruses.find((r) => r.reference === app.chosen)); }, 200); });
@@ -847,6 +906,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   app.job = app.state.job;
   window.VMSignature.listen(() => !busy() && !["running", "result"].includes(app.view) && !$("sheet-root").firstChild ? $("content") : null);
   app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: showMissing });
+  $("quit").addEventListener("click", attempt(askToQuit));
   $("storage").addEventListener("click", showStorage); measureStorage();
   $("storage-line").append(info("Disk space", "How much room VirusMAPPER takes on this computer: the program, your results, your databases and what is in the bin. Files you keep in other folders are not counted. Press the number to see each part."));
   $("bug").addEventListener("click", reportBug);

@@ -11,6 +11,7 @@ dialog; the other two use the picker built into the page.
 import os
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 
@@ -24,6 +25,8 @@ SIZE = (1200, 820)
 MINIMUM = (900, 640)
 #: A reload says goodbye too, then comes straight back.
 GRACE_SECONDS = 6
+#: Between Quit and the end, so that the page gets its answer.
+GOODBYE_SECONDS = 0.3
 
 FILTERS = {
     "reads": ("Sequencing reads (*.fastq;*.fq;*.fastq.gz;*.fq.gz;*.gz)", "All files (*.*)"),
@@ -52,8 +55,10 @@ def open_window(mode="auto", port=0):
     try:
         if mode == "serve":
             _say("VirusMAPPER is at %s\nPress Ctrl+C to stop it." % server.url)
-            while True:
-                time.sleep(3600)
+            # In short waits, because Windows hears Ctrl+C only between them.
+            while not application.quitting.wait(1):
+                pass
+            return 0
         if mode != "browser" and (_native(application, server.url)
                                   or _app_mode(application, server.url)):
             return 0
@@ -92,12 +97,36 @@ def _native(application, url):
             TITLE, url, width=SIZE[0], height=SIZE[1], min_size=MINIMUM,
             background_color="#151A25", text_select=True)
         application.dialogs = _dialogs(webview, window)
+        _ask_before_closing(application, window)
         webview.start()
         return True
     except Exception as error:  # a missing system web view is not fatal
         application.dialogs = None
         _say("the native window is not available (%s); using a browser window" % error)
         return False
+
+
+def _ask_before_closing(application, window):
+    """Let Quit close the window, and hold the X back while a job is running."""
+
+    def closing():
+        """Allow the window to close, or show the question on the page instead."""
+
+        if application.quitting.is_set() or not application.runner.busy:
+            return True
+        # Asked from another thread: the window waits for this answer first.
+        threading.Thread(target=window.evaluate_js, args=("askToQuit()",), daemon=True).start()
+        return False
+
+    def quit_pressed():
+        """Close the window once Quit was confirmed on the page."""
+
+        application.quitting.wait()
+        time.sleep(GOODBYE_SECONDS)
+        window.destroy()
+
+    window.events.closing += closing
+    threading.Thread(target=quit_pressed, daemon=True).start()
 
 
 def _dialogs(webview, window):
@@ -134,7 +163,7 @@ def _app_mode(application, url):
     profile = os.path.join(paths.data_home(), "window")
     started = time.monotonic()
     try:
-        status = subprocess.call(
+        process = subprocess.Popen(
             [browser, "--app=" + url, "--user-data-dir=" + profile, "--no-first-run",
              "--no-default-browser-check", "--disable-background-networking",
              "--disable-component-update", "--disable-sync", "--force-dark-mode",
@@ -142,7 +171,8 @@ def _app_mode(application, url):
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return False
-    if time.monotonic() - started > 3:
+    status = _until_it_ends(application, process)
+    if application.quitting.is_set() or time.monotonic() - started > 3:
         return True
     if status != 0:
         return False
@@ -151,10 +181,29 @@ def _app_mode(application, url):
     return True
 
 
+def _until_it_ends(application, process):
+    """Wait for the window's own browser, and close it after Quit."""
+
+    try:
+        while process.poll() is None:
+            if application.quitting.wait(0.2):
+                # The page closes itself. This is for a browser that did not let it.
+                try:
+                    process.wait(3)
+                except subprocess.TimeoutExpired:
+                    process.terminate()
+                break
+    except BaseException:
+        process.kill()
+        raise
+    return process.poll()
+
+
 def _browser_tab(application, url):
     """Show the page in the usual browser."""
 
-    _say("VirusMAPPER is open in your browser. Close the tab to quit, or press Ctrl+C.\n"
+    _say("VirusMAPPER is open in your browser. To end it, press Quit on the page, close\n"
+         "the tab, or press Ctrl+C.\n"
          "If nothing opened, go to %s" % url)
     webbrowser.open(url)
     _until_the_page_leaves(application)
@@ -163,8 +212,7 @@ def _browser_tab(application, url):
 def _until_the_page_leaves(application):
     """Wait until the page is closed."""
 
-    while True:
-        time.sleep(0.5)
+    while not application.quitting.wait(0.5):
         left = application.left_at
         if (left is not None and not application.runner.busy
                 and time.monotonic() - left > GRACE_SECONDS):

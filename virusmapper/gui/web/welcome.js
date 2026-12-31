@@ -62,6 +62,11 @@ function takeDatabase(entry, wanted) {
   const at = fillSlot(entry.path, wanted); show("new");
   toast(at < 0 ? "The four slots are full. Take one out first, or drag onto the one to replace" : entry.name + " is in slot " + (at + 1));
 }
+// In the side panel a click chooses a database, and a second click takes it out.
+function toggleDatabase(entry) {
+  if (!app.form.slots.includes(entry.path)) return takeDatabase(entry);
+  emptySlot(entry.path); show("new"); toast(entry.name + " is out of the analysis");
+}
 const databaseDate = (entry) => entry.built_at && !isNaN(new Date(entry.built_at)) ? new Date(entry.built_at).toLocaleDateString([], { dateStyle: "medium" }) : entry.version ? "Version " + entry.version : "No date";
 
 // Pressed and moved, it is carried; pressed and let go, it is a click. The
@@ -102,8 +107,8 @@ function carry(node, entry) {
 function databaseShelf() {
   const drag = app.state.settings.drag_database, readable = app.state.databases.filter((entry) => entry.kind !== "broken");
   const items = readable.map((entry) => carry(el("button", {
-    class: "shelf-item" + (drag ? " drags" : ""), type: "button", "aria-pressed": String(app.form.slots.includes(entry.path)), title: drag ? "Drag it into a slot, or click" : "Use for the analysis", onclick: () => takeDatabase(entry),
-  }, icon("database", 16), el("span", {}, el("b", {}, entry.name), el("span", {}, databaseDate(entry)))), entry));
+    class: "shelf-item" + (drag ? " drags" : ""), type: "button", "aria-pressed": String(app.form.slots.includes(entry.path)), title: app.form.slots.includes(entry.path) ? "Click to take it out" : drag ? "Drag it into a slot, or click" : "Use for the analysis", onclick: () => toggleDatabase(entry),
+  }, icon("database", 16), el("span", {}, el("b", {}, entry.name), el("span", {}, databaseDate(entry))), app.form.slots.includes(entry.path) ? el("em", { "aria-label": "in slot " + (app.form.slots.indexOf(entry.path) + 1) }, String(app.form.slots.indexOf(entry.path) + 1)) : null), entry));
   const none = el("p", { class: "quiet small" }, "No database has that name.");
   const find = () => {
     const words = (app.shelfWords || "").trim().toLowerCase();

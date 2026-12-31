@@ -59,6 +59,8 @@ class Application:
         self.dialogs = dialogs
         self.token = secrets.token_urlsafe(24)
         self.left_at = None
+        #: Set when Quit was confirmed on the page.
+        self.quitting = threading.Event()
         self._tools = None
         self.files = Files(self.library)
         self.settings = Settings(self.library.home)
@@ -135,6 +137,12 @@ class Application:
         """The page was closed."""
 
         self.left_at = time.monotonic()
+        return {}
+
+    def api_quit(self, _query):
+        """Quit was confirmed. The window closes, and the program ends."""
+
+        self.quitting.set()
         return {}
 
     # -- choosing files ---------------------------------------------------

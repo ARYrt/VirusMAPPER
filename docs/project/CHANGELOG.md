@@ -117,6 +117,19 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - The window draws the pages itself from the PDF, in `gui/preview.py`. No package
   is added, and it works offline.
 
+### A Quit button
+
+- **Quit**, at the foot of the side panel, asks and then ends the program. While
+  something is running it says so, and staying is the first choice.
+- Closing the window with its X while something is running asks first too.
+
+### A calendar in History, and a second click on a database
+
+- **History has a calendar** beside the list of periods. One click shows one
+  day, a second click makes a range, and a dot marks the days that have runs.
+- **A second click on a database** in the side panel takes it out of the
+  analysis. A chosen database shows the number of its slot.
+
 ### A tool to free disk space
 
 - *Disk space* has **Free up space**. It lists results and databases that nobody

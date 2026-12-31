@@ -398,7 +398,7 @@ side panel, has the same switches and shows the welcome again.
    for the genus, not for the species named.
 4. **History** keeps every run, including runs made from the command line in
    the same results folder. Search it, or filter it by result, database, date
-   and kind. Tick two or more and press *One report of…* for a
+   and kind. **Calendar** shows one day, or a range with a second click. Tick two or more and press *One report of…* for a
    single PDF and table over all of them. The **Report** tab of a
    result shows its PDF inside the window, with zoom, and *Open PDF* opens it in
    your PDF program. *Print version* is the same report on white.
@@ -419,6 +419,8 @@ side panel, has the same switches and shows the welcome again.
 8. **Report a bug**, at the foot of the side panel, writes the report for you to
    send. It leaves file names and folders out.
 9. **About** shows how a run works, as a diagram, and has the credits.
+10. **Quit**, at the foot of the side panel, closes the program. It asks first, and
+    tells you if something is still running.
 
 The notice at the foot of the window never goes away: every record needs an
 independent targeted assay, as EPPO PM 7/151 asks. *Copy*, over a result, gives the
