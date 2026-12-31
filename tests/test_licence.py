@@ -25,7 +25,7 @@ README = os.path.join(REPO, "README.md")
 
 GROUP_LINE = ("Copyright (c) 2020 Biotecnologia Microbiana Research Group, "
               "Universidad Nacional de Colombia - Sede Medellín")
-AUTHOR_LINE = "Copyright (c) 2026 Ary Rivillas-Torres"
+AUTHOR_LINE = "Copyright (c) 2026 Ary Rivillas"
 ARTICLE_DOI = "10.1016/j.pmpp.2021.101604"
 PIPELINE = "https://github.com/ARYrt/Plant-Virus-Detection-Pipeline"
 ARTICLE_AUTHORS = ("Gutiérrez", "Rivillas", "Tejada", "Giraldo", "Restrepo", "Ospina",
@@ -89,7 +89,7 @@ class LicenceFileTests(Case):
         year, holder = re.match(r"Copyright (\d{4}), (.+)$", virusmapper.__copyright__).groups()
         self.assertEqual("Copyright (c) %s %s" % (year, holder), GROUP_LINE)
         self.assertEqual(virusmapper.__license__, "MIT")
-        self.assertEqual(virusmapper.__author__, "Ary Rivillas-Torres")
+        self.assertEqual(virusmapper.__author__, "Ary Rivillas")
 
 
 class EveryCopyTests(Case):

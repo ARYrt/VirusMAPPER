@@ -358,7 +358,7 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   and the version as "VirusMAPPER 2.0, v2.0.0". No release is published: the
   number says which version this is, not that an installer exists. The
   README's terminal pictures were drawn again from real runs.
-- **The author's name is written "Ary Rivillas-Torres"** in `LICENSE`,
+- **The author's name is written "Ary Rivillas"** in `LICENSE`,
   `NOTICE`, `CITATION.cff`, the README, the project page and the package. The
   2021 article is cited with the name as it was published.
 - Decision record ADR-033.
@@ -394,7 +394,7 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
   December 2026. It carries two copyright lines. The first is the one the thesis source has
   declared since 2020, word for word: "Biotecnologia Microbiana Research
   Group, Universidad Nacional de Colombia - Sede Medellín". The second is
-  "Ary Rivillas-Torres", 2026, for this version.
+  "Ary Rivillas", 2026, for this version.
 - **`NOTICE`** says where each part of the code comes from: the thesis and its
   rework, two earlier tools by the same author, and the method reimplemented
   from the published PVDP article. It repeats the copyright notice of the
