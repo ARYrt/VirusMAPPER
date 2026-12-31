@@ -65,7 +65,7 @@ const HTML = `<!doctype html><meta charset="utf-8"><style>
 #term{left:40px;top:104px;width:1120px;height:540px;transform-origin:0 0;border-radius:12px;background:#0d1117;border:1px solid #33415f;overflow:hidden}
 #bar{height:34px;background:#1a2233;color:#94a3c0;font-size:14px;text-align:center;line-height:34px}
 #screen{position:absolute;top:34px;left:0;right:0;bottom:0;overflow:hidden}
-#text{position:absolute;left:18px;top:12px;white-space:pre;font:17px/24px "DejaVu Sans Mono",monospace;color:#d9e2f2}
+#text{position:absolute;left:18px;top:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/24px "DejaVu Sans Mono",monospace;color:#d9e2f2}
 #text .p{color:#4ade80}#text .c{color:#fff;font-weight:700}#text .w{color:#e8b84a}#text .h{color:#7fb2ff}#text .hit{color:#fff;background:#1d4ed8;font-weight:700}
 .win{width:372px;top:374px}.win .shot{position:relative;overflow:hidden;border-radius:7px;width:372px;height:253px}
 .win img{position:absolute;display:block}.win p{margin-top:8px;text-align:center;font-size:17px;font-weight:600;color:#c9d8ff}
