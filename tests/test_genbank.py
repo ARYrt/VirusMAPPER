@@ -159,6 +159,11 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(metadata["record_count"], 1)
         self.assertEqual(metadata["excluded"]["unverified"], ["TEST000002.1"])
 
+    def test_the_template_of_a_file_builds_though_a_record_is_left_out(self):
+        table = os.path.join(self.directory, "table.csv")
+        self.assertEqual(build.write_metadata_template(table, [self.source.name]), 2)
+        self.assertEqual(self._build(metadata_path=table)["record_count"], 1)
+
     def test_unverified_records_can_be_kept_on_request(self):
         metadata = self._build(exclude_unverified=False)
         self.assertEqual(metadata["record_count"], 2)

@@ -1,4 +1,4 @@
-"""The closed QC flag vocabulary from DATA_CONTRACT.md section 3.
+"""The closed QC flag vocabulary from docs/project/DATA_CONTRACT.md section 3.
 
 Every place the pipeline suppresses, clips or down-weights data raises a flag
 here. The audit found four stages that dropped data with no record at all, so
@@ -32,6 +32,10 @@ VOCABULARY = {
     "ref_terminal_reads_clipped": ("call", INFO, "alignments clipped at a linear reference end"),
     "ref_tie_position": ("call", WARN, "positions where no base won the vote"),
     "ref_uneven_coverage": ("call", WARN, "coverage concentrated in few regions"),
+    "ref_reads_tied": (
+        "call", WARN,
+        "reads that fit another reference equally well; placed here by the tie rule",
+    ),
     "ref_below_species_demarcation": (
         "call",
         WARN,
@@ -45,8 +49,8 @@ VOCABULARY = {
     "db_stale": ("config", WARN, "catalogue older than the staleness window"),
     "ncbi_throttled": ("fetch", INFO, "requests delayed by the rate limiter"),
     "ncbi_retried": ("fetch", WARN, "requests retried after a transient failure"),
-    # Retired 2026-12-30: the scaling was confirmed against the group's own
-    # selectionOfPositives.py. Kept in the vocabulary so that a report written
+    # Retired 2026-12-30: the scaling was confirmed against PVDP's own
+    # script. Kept in the vocabulary so that a report written
     # by an earlier build still reads back, since the vocabulary is closed.
     "confidence_scaling_unverified": (
         "call",
@@ -60,10 +64,14 @@ class FlagSet:
     """Accumulates flags with counts and optional detail."""
 
     def __init__(self):
+        """Start with no flags raised."""
+
         self._counts = {}
         self._detail = {}
 
     def raise_flag(self, name, count=1, detail=None):
+        """Add to the count of a flag and keep its detail, if one is given."""
+
         if name not in VOCABULARY:
             raise KeyError("unknown QC flag: " + name)
         self._counts[name] = self._counts.get(name, 0) + count
@@ -71,12 +79,18 @@ class FlagSet:
             self._detail.setdefault(name, []).append(detail)
 
     def __contains__(self, name):
+        """Return True if the flag with this name was raised."""
+
         return name in self._counts
 
     def names(self):
+        """Return the names of the raised flags in alphabetical order."""
+
         return sorted(self._counts)
 
     def as_records(self):
+        """Return one dictionary for each raised flag, sorted by flag name."""
+
         records = []
         for name in sorted(self._counts):
             stage, severity, description = VOCABULARY[name]

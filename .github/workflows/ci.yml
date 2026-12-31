@@ -39,14 +39,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      # BLAST+ is only needed for the integration tests, which skip without it.
+      # BLAST+ is needed by the tests that search. Without it they would skip,
+      # so tests/test_base.py fails on a job that has none.
       - name: Install BLAST+ (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ncbi-blast+
 
       - name: Install BLAST+ (macOS)
         if: runner.os == 'macOS'
-        run: brew install blast || echo "BLAST+ unavailable; integration tests will skip"
+        run: brew install blast
 
       # The same script the release uses, so the Windows bundle's BLAST+ is
       # exercised on every push. It keeps the DLLs NCBI ships beside the
@@ -66,16 +67,35 @@ jobs:
       - name: Lint
         run: python -m ruff check virusmapper tests packaging scripts online_beta
 
-      # No network: the tests use the data in the repository. On Linux they
-      # run under a virtual display so the optional window is exercised too;
-      # elsewhere the window tests run if a display exists and skip if not.
-      - name: Unit and integration tests (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a python -m pytest -q
+      # The window is a page, so its test drives it in a real browser. The
+      # version is pinned because the browser it downloads belongs to it.
+      - name: Install a browser for the window test
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          # Playwright has no build of Chromium for the newest Ubuntu runner,
+          # which carries Chrome, so the test uses that one there.
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            echo "VM_CHROMIUM=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install chromium
+          fi
 
+      # No network: the tests use the data in the repository.
       - name: Unit and integration tests
-        if: runner.os != 'Linux'
+        env:
+          VIRUSMAPPER_PAGE_TEST: "1"
+          VIRUSMAPPER_PAGE_SHOTS: ${{ runner.temp }}/window
         run: python -m pytest -q
+
+      - name: Keep the pictures of the window
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-${{ matrix.os }}-${{ matrix.python }}
+          path: ${{ runner.temp }}/window
+          if-no-files-found: ignore
+          retention-days: 14
 
       # The same commands the walkthroughs tell a new user to type, run on
       # every supported system, so a walkthrough cannot drift from the tool.
@@ -93,6 +113,27 @@ jobs:
               --r2 "testdata/reads/demo_${sample}_R2.fastq.gz" \
               --db testdata/catalogue --out "${RUNNER_TEMP}/vm"
           done
+
+      # What the README's first part asks a beginner to do, with BLAST+
+      # downloaded as it would be on a computer that has none.
+      - name: The start file for Windows
+        if: runner.os == 'Windows' && matrix.python == '3.13'
+        shell: cmd
+        run: call "Start VirusMAPPER.bat" --check --fetch
+      - name: The start file for Linux and macOS
+        if: runner.os != 'Windows' && matrix.python == '3.13'
+        run: sh start.sh --check --fetch
+
+      # The thesis version of 2020 is kept on a branch of its own. If that
+      # branch is moved or deleted, this step fails on the next run. The
+      # commit is the one docs/project/release-gate.md names.
+      - name: The thesis version is where it was
+        if: runner.os == 'Linux' && matrix.python == '3.13'
+        run: |
+          set -euo pipefail
+          found="$(git ls-remote https://github.com/${{ github.repository }}.git refs/heads/thesis-v1.0 | cut -f1)"
+          echo "thesis-v1.0 is at: ${found:-nothing, the branch is gone}"
+          test "$found" = "206cb4d303da65cda91a9d041d818520a145e668"
 
       # The bundled test files are generated. If the generator and the
       # committed bytes disagree, one of the two is stale.

@@ -266,6 +266,12 @@ class TableTests(unittest.TestCase):
         self.assertEqual(row[3], "3.9 million (1 GB)")
         self.assertEqual(row[4:7], ("1 min 40 s", "40.0 s", "50.0 s"))
         self.assertEqual(row[7], "1.5 GB")
+        # Where the search programs' memory could not be read, the figure is
+        # VirusMAPPER's alone and the row says so.
+        partial = a_record()
+        for entry in partial["passes"]:
+            entry["peak_memory_mb"]["search_programs"] = None
+        self.assertEqual(benchmark.table_rows([partial])[0][7], "900 MB<br>VirusMAPPER only")
         self.assertEqual(row[8], "2026-12-30<br>VirusMAPPER 2.0.0.dev0<br>BLAST+ 2.16.0+")
 
     def test_no_measurement_gives_a_line_saying_so_and_no_numbers(self):
@@ -402,7 +408,8 @@ class StressCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             code, _out, err = run_cli("stress", "--out", work, "--size-gb", "1e9")
         self.assertEqual(code, 1)
-        self.assertIn("error:", err)
+        self.assertIn("Not done. ", err)
+        self.assertNotIn("Traceback", err)
 
 
 if __name__ == "__main__":

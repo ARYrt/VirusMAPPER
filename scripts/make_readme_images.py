@@ -14,8 +14,10 @@ Three things are done to the captured text, all of them cosmetic:
   path under ``/tmp`` means nothing to a reader;
 - lines longer than the picture are wrapped, as a terminal of that width would
   wrap them;
-- a capture given ``until`` stops at that line. Where that is used the README
-  says so beside the picture.
+- a capture given ``since`` starts at the first line that begins with it, and
+  one given ``until`` stops before the line that begins with it. A row
+  ``[...]`` is drawn where lines were left out, so the picture itself says
+  that it is a part, and the README says so beside the picture.
 
 SVG rather than PNG so that the pictures are text: they diff, they need no
 browser to regenerate, and tests/test_docs_sync.py reads them to check that
@@ -32,7 +34,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMAGES = os.path.join(ROOT, "images")
+IMAGES = os.path.join(ROOT, "docs", "images")
 
 COLUMNS = 116
 FONT_SIZE = 14
@@ -83,20 +85,46 @@ def wrap(line):
 
 
 def colour_of(line, is_command):
-    stripped = line.strip()
-    if is_command:
-        return PROMPT
-    if stripped.startswith("!") or stripped.startswith("->") or "[warn]" in line \
-            or "[FAIL]" in line or "NOT READY" in line:
-        return WARN
-    if stripped.startswith("ACCESSION"):
-        return HEAD
-    if stripped.startswith("[info]") or stripped.startswith("[none]"):
-        return DIM
-    return TEXT
+    """The command that was typed is coloured, to tell it from the output.
+
+    The output is drawn in one colour, because the tool prints none: a picture
+    with amber warnings and a blue table header would show a terminal that
+    nobody will see.
+    """
+
+    return PROMPT if is_command else TEXT
 
 
-def render(title, sessions, until=None):
+#: Drawn where lines of the output were left out of a picture.
+LEFT_OUT = "[...]"
+
+
+def part_of(output, since=None, until=None):
+    """The lines from ``since`` up to ``until``, and whether either end was cut.
+
+    A line that is asked for and is not in the output stops the script. A
+    picture that quietly showed something else would be worse than none.
+    """
+
+    first, last = 0, len(output)
+    if since is not None:
+        found = [index for index, line in enumerate(output) if line.startswith(since)]
+        if not found:
+            raise SystemExit("no line beginning with %r in the output" % since)
+        first = found[0]
+    if until is not None:
+        found = [index for index, line in enumerate(output)
+                 if index >= first and line.startswith(until)]
+        if not found:
+            raise SystemExit("no line beginning with %r in the output" % until)
+        last = found[0]
+        # The blank line before the cut is not worth a row.
+        while last > first and not output[last - 1].strip():
+            last -= 1
+    return output[first:last], first > 0, last < len(output)
+
+
+def render(title, sessions, until=None, since=None):
     """``sessions`` is a list of (command shown, output lines)."""
 
     rows = []     # (text, colour, bold)
@@ -105,12 +133,14 @@ def render(title, sessions, until=None):
             rows.append(("", TEXT, False))
         for piece in wrap("$ " + shown):
             rows.append((piece, PROMPT, True))
+        output, cut_before, cut_after = part_of(output, since, until)
+        if cut_before:
+            rows.append((LEFT_OUT, DIM, False))
         for line in output:
-            if until is not None and line.startswith(until):
-                break
             for piece in wrap(line):
-                rows.append((piece, colour_of(line, False),
-                             line.strip().startswith("ACCESSION")))
+                rows.append((piece, colour_of(line, False), False))
+        if cut_after:
+            rows.append((LEFT_OUT, DIM, False))
 
     width = int(COLUMNS * CHAR_WIDTH + 2 * PADDING)
     height = TITLE_BAR + 2 * PADDING + LINE_HEIGHT * len(rows)
@@ -146,116 +176,9 @@ def render(title, sessions, until=None):
     return "\n".join(out) + "\n"
 
 
-CAUTION_NAME = "licence-caution.svg"
-CAUTION_NARROW_NAME = "licence-caution-narrow.svg"
-CAUTION_NAMES = (CAUTION_NAME, CAUTION_NARROW_NAME)
-CAUTION_SURFACE = "#1e2533"
-CAUTION_BORDER = "#c98f2b"
-CAUTION_SANS = ("-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, "
-                "Arial, sans-serif")
-CAUTION_DETAIL = ("No LICENSE file exists yet: the name on the copyright line is being "
-                  "confirmed by the laboratory.")
-
-
-def _caution_lines(sentence, limit):
-    """Greedy wrap by character count, for the narrow picture."""
-
-    lines, current = [], ""
-    for word in sentence.split():
-        if current and len(current) + 1 + len(word) > limit:
-            lines.append(current)
-            current = word
-        else:
-            current = (current + " " + word).strip()
-    return lines + [current]
-
-
-def licence_caution(narrow=False):
-    """The licence caution shown at the top of the README, as an SVG.
-
-    It carries its own dark background, so it reads the same on a light page
-    and on a dark one, and it loads nothing from outside: no font, no image.
-    The words are ``virusmapper.LICENCE_STATUS`` and
-    ``virusmapper.LICENCE_NOTICE``; tests/test_docs_sync.py checks that the
-    picture, the README's alt text and those two constants say the same thing.
-
-    ``narrow`` gives the same words stacked in a 360-point column, for a phone
-    or a sidebar, where the wide picture would be scaled down past reading.
-    """
-
-    sys.path.insert(0, ROOT)
-    import virusmapper
-
-    label = "Caution. %s %s" % (virusmapper.LICENCE_STATUS, virusmapper.LICENCE_NOTICE)
-    if narrow:
-        width, left = 360, 26
-        blocks = (
-            (_caution_lines(virusmapper.LICENCE_STATUS, 24), 17, 22, "700", WARN, 74),
-            (_caution_lines(virusmapper.LICENCE_NOTICE, 37), 16, 22, "400", TEXT, left),
-            (_caution_lines(CAUTION_DETAIL, 48), 12.5, 17, "400", DIM, left),
-        )
-        triangle = ('<path d="M44 20 L64 56 L24 56 Z" fill="none" stroke="%s" stroke-width="4" '
-                    'stroke-linejoin="round"/>'
-                    '<rect x="42.2" y="31" width="3.6" height="14" rx="1.8" fill="%s"/>'
-                    '<circle cx="44" cy="50" r="2.3" fill="%s"/>' % (WARN, WARN, WARN))
-        texts, y = [], 12
-        for index, (lines, size, leading, weight, colour, x) in enumerate(blocks):
-            y += 14 if index else 0
-            for line in lines:
-                y += leading
-                texts.append(
-                    '<text x="%s" y="%s" font-family="%s" font-size="%s" font-weight="%s" '
-                    'fill="%s">%s</text>'
-                    % (x, y, CAUTION_SANS, size, weight, colour, html.escape(line)))
-            if index == 0:
-                y = max(y, 62)
-        height = y + 20
-    else:
-        width, height = 860, 132
-        triangle = ('<path d="M66 34 L98 92 L34 92 Z" fill="none" stroke="%s" stroke-width="5" '
-                    'stroke-linejoin="round"/>'
-                    '<rect x="63.5" y="52" width="5" height="22" rx="2.5" fill="%s"/>'
-                    '<circle cx="66" cy="82.5" r="3.2" fill="%s"/>' % (WARN, WARN, WARN))
-        texts = [
-            '<text x="126" y="46" font-family="%s" font-size="19" font-weight="700" fill="%s">'
-            "%s</text>" % (CAUTION_SANS, WARN, html.escape(virusmapper.LICENCE_STATUS)),
-            '<text x="126" y="78" font-family="%s" font-size="19" fill="%s">%s</text>'
-            % (CAUTION_SANS, TEXT, html.escape(virusmapper.LICENCE_NOTICE)),
-            '<text x="126" y="106" font-family="%s" font-size="14" fill="%s">%s</text>'
-            % (CAUTION_SANS, DIM, html.escape(CAUTION_DETAIL)),
-        ]
-    parts = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
-        'viewBox="0 0 %d %d" role="img" aria-label="%s">'
-        % (width, height, width, height, html.escape(label, quote=True)),
-        "<title>%s</title>" % html.escape(label),
-        '<rect x="1" y="1" width="%d" height="%d" rx="10" fill="%s" stroke="%s" '
-        'stroke-width="2"/>' % (width - 2, height - 2, CAUTION_SURFACE, CAUTION_BORDER),
-        '<rect x="1" y="1" width="12" height="%d" rx="6" fill="%s"/>'
-        % (height - 2, CAUTION_BORDER),
-        # The warning triangle, drawn rather than typed so no font has to hold it.
-        triangle,
-    ] + texts + ["</svg>"]
-    return "\n".join(parts) + "\n"
-
-
-def caution_text_of(svg):
-    """The sentences back out of the caution picture. Used by the tests."""
-
-    import re
-
-    return [html.unescape(item) for item in re.findall(r"<text [^>]*>(.*?)</text>", svg)]
-
-
-def write_caution():
-    os.makedirs(IMAGES, exist_ok=True)
-    written = []
-    for name, narrow in ((CAUTION_NAME, False), (CAUTION_NARROW_NAME, True)):
-        path = os.path.join(IMAGES, name)
-        with open(path, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(licence_caution(narrow=narrow))
-        written.append(path)
-    return written
+#: The typeface of the drawn pictures: whatever sans-serif the reader's system has.
+SANS = ("-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, "
+        "Arial, sans-serif")
 
 
 STAGES_NAME = "pipeline-stages.svg"
@@ -288,21 +211,21 @@ def stage_diagram():
                      % (left + 30, y + 27, PROMPT))
         parts.append('<text x="%d" y="%d" font-family="%s" font-size="14" font-weight="700" '
                      'fill="%s" text-anchor="middle">%d</text>'
-                     % (left + 30, y + 32, CAUTION_SANS, PROMPT, number))
+                     % (left + 30, y + 32, SANS, PROMPT, number))
         parts.append('<text x="%d" y="%d" font-family="%s" font-size="17" font-weight="700" '
-                     'fill="%s">%s</text>' % (left + 54, y + 33, CAUTION_SANS, TEXT,
+                     'fill="%s">%s</text>' % (left + 54, y + 33, SANS, TEXT,
                                               html.escape(title)))
         if optional:
             parts.append('<text x="%d" y="%d" font-family="%s" font-size="12.5" fill="%s" '
                          'text-anchor="end">optional: only with a host database</text>'
-                         % (left + box_w - 20, y + 32, CAUTION_SANS, WARN))
+                         % (left + box_w - 20, y + 32, SANS, WARN))
         ty = y + 38
         for line in lines:
             ty += 19
             parts.append('<text x="%d" y="%d" font-family="%s" font-size="13.5" fill="%s">%s'
-                         '</text>' % (left + 54, ty, CAUTION_SANS, TEXT, html.escape(line)))
+                         '</text>' % (left + 54, ty, SANS, TEXT, html.escape(line)))
         parts.append('<text x="%d" y="%d" font-family="%s" font-size="12" fill="%s">%s</text>'
-                     % (left + 54, ty + 20, CAUTION_SANS, DIM,
+                     % (left + 54, ty + 20, SANS, DIM,
                         html.escape("in: %s.  out: %s." % (reads, writes))))
         y += height + 22
         if number < len(stages.STAGES):
@@ -323,8 +246,8 @@ def stage_diagram():
         'What a run does, in order</text>\n%s\n'
         '<text x="%d" y="%d" font-family="%s" font-size="12" fill="%s">%s</text>\n</svg>\n'
         % (width, height, width, height, html.escape(label, quote=True), html.escape(label),
-           width, height, BACKGROUND, left, CAUTION_SANS, TEXT, "\n".join(parts), left,
-           height - 16, CAUTION_SANS, DIM,
+           width, height, BACKGROUND, left, SANS, TEXT, "\n".join(parts), left,
+           height - 16, SANS, DIM,
            html.escape("No graphics card is used at any stage. BLAST+ runs on the processor."))
     )
 
@@ -350,11 +273,10 @@ def text_of(svg):
 
 def main():
     os.makedirs(IMAGES, exist_ok=True)
-    for path in write_caution() + [write_stage_diagram()]:
-        print("%s" % os.path.relpath(path, ROOT))
-    if "--caution-only" in sys.argv[1:]:
-        # The caution and the stage diagram need no run and no BLAST+, so they
-        # can be redrawn alone.
+    print("%s" % os.path.relpath(write_stage_diagram(), ROOT))
+    if "--diagram-only" in sys.argv[1:]:
+        # The stage diagram needs no run and no BLAST+, so it can be redrawn
+        # alone.
         return 0
     work = tempfile.mkdtemp(prefix="virusmapper-readme-")
     try:
@@ -383,15 +305,18 @@ def main():
                  ("virusmapper db index testdata/catalogue", index)]),
             "terminal-run-positive.svg": render(
                 "virusmapper run on the bundled positive sample",
-                [("virusmapper " + " ".join(run_arguments("positive")), positive)]),
+                [("virusmapper " + " ".join(run_arguments("positive")), positive)],
+                # The steps, then the report as far as the rows of its table.
+                until="QC flags:"),
             "report-divergent.svg": render(
                 "The report for the bundled divergent sample: call, identity and flags together",
                 [("virusmapper " + " ".join(run_arguments("divergent")), divergent)],
-                until="A reported record means"),
+                # The report alone: it starts with the notice, whose lines begin with "!".
+                since="! ", until="A reported record means"),
             "report-negative.svg": render(
                 "The report for the bundled negative control",
                 [("virusmapper " + " ".join(run_arguments("negative")), negative)],
-                until="QC flags:"),
+                since="! ", until="QC flags:"),
         }
         for name, svg in sorted(pictures.items()):
             path = os.path.join(IMAGES, name)

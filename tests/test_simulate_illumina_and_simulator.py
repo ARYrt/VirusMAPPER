@@ -50,9 +50,13 @@ class PairedBuilderTests(unittest.TestCase):
         pair = ReadPair(forward="A" * 101, reverse="T" * 101, insert_length=225, start=0)
         r1, r2 = builder.build(pair, random.Random(5))
         self.assertNotEqual(r1.quality, r2.quality)
-        self.assertTrue(r1.header.endswith("1:N:0:CTTGTA"))
-        self.assertTrue(r2.header.endswith("2:N:0:CTTGTA"))
+        self.assertTrue(r1.header.endswith("1:N:0:ACGTAC"))
+        self.assertTrue(r2.header.endswith("2:N:0:ACGTAC"))
         self.assertEqual(r1.header.split()[0], r2.header.split()[0])
+
+    def test_the_run_named_in_a_header_is_openly_invented(self) -> None:
+        r1, _ = HeaderFactory().pair_headers(random.Random(5))
+        self.assertTrue(r1.startswith("VMSIM:1:SIMULATED:1:"), r1)
 
 
 class SimulatorIntegrationTests(unittest.TestCase):

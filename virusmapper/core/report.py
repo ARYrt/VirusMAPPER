@@ -16,7 +16,8 @@ breaks any downstream parser on a field containing a tab or a newline.
 import json
 import re
 
-from virusmapper.core import constraints
+from virusmapper import DISPLAY_NAME
+from virusmapper.core import blast, constraints, groups
 
 _UNSAFE = re.compile(r"[\s|>]+")
 
@@ -32,12 +33,17 @@ def sanitize_header_field(value):
 
 
 def sanitize_filename(value):
+    """Return a value as text that is safe to use in a file name."""
+
     text = re.sub(r"[^A-Za-z0-9._-]+", "_", str(value)).strip("._")
     return text or "sample"
 
 
 def write_consensus_fasta(path, records, catalogue):
-    """One record per reported reference, with a parseable header."""
+    """Write the consensus sequences to a FASTA file and return its path.
+
+    One record per reported reference, with a parseable header.
+    """
 
     with open(path, "w") as handle:
         for record in records:
@@ -78,6 +84,8 @@ SUMMARY_COLUMNS = (
 
 
 def write_summary_tsv(path, records):
+    """Write the summary table, one row for each reference, and return its path."""
+
     with open(path, "w") as handle:
         # Comment lines before the header, so a spreadsheet or `cut` still
         # works but the file cannot be read without the constraint.
@@ -110,6 +118,8 @@ def write_summary_tsv(path, records):
 
 
 def write_results_json(path, payload):
+    """Write the results as a JSON file and return its path."""
+
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=2)
         handle.write("\n")
@@ -117,7 +127,10 @@ def write_results_json(path, payload):
 
 
 def write_hits_jsonl(path, hits):
-    """One JSON object per retained alignment, per DATA_CONTRACT.md section 2."""
+    """Write the alignments to a file, one JSON object on each line.
+
+    One JSON object per retained alignment, per docs/project/DATA_CONTRACT.md section 2.
+    """
 
     with open(path, "w", encoding="utf-8") as handle:
         for hit in hits:
@@ -126,8 +139,11 @@ def write_hits_jsonl(path, hits):
 
 
 def below_demarcation_note(record):
-    """The sentence that goes under a record whose identity is below the
-    species demarcation, or ``None``. One wording, used by every interface."""
+    """Return the note for a record below the species demarcation, or None.
+
+    The sentence that goes under a record whose identity is below the
+    species demarcation, or ``None``. One wording, used by every interface.
+    """
 
     if not record["identity"].get("below_species_demarcation"):
         return None
@@ -138,6 +154,44 @@ def below_demarcation_note(record):
             str(record["taxonomy"]["name"])[:40],
         )
     )
+
+
+def tied_note(record):
+    """Return the note for a record whose reads fit another reference too, or None.
+
+    The sentence that goes under a record when some of its reads fit another
+    reference equally well. One wording, used by every interface. A record
+    written before each read was counted once has no such figure, and no note.
+    """
+
+    reads = record.get("reads", {})
+    tied = reads.get("tied") or 0
+    if not tied:
+        return None
+    names = list(record.get("tied_with") or ())
+    return (
+        "{:,} of its {:,} reads fit {} equally well ({}). Which of these references "
+        "is in the sample is not decided here.".format(
+            tied, reads.get("total", tied),
+            "another reference" if len(names) == 1 else "other references",
+            ", ".join(names) if names else "not named",
+        )
+    )
+
+
+def _notes_under(record):
+    """Return the lines printed under the row of a record in the text report."""
+
+    lines = []
+    note = below_demarcation_note(record)
+    if note:
+        lines.append("%-14s   -> %s" % ("", note))
+    note = tied_note(record)
+    if note:
+        # A long sentence: it is broken so that it stays under its row.
+        for number, part in enumerate(constraints._wrap(note, 76)):
+            lines.append("%-14s   %s %s" % ("", "->" if number == 0 else "  ", part))
+    return lines
 
 
 def status_line(payload):
@@ -180,13 +234,44 @@ def host_line(run):
         host.get("reads_removed", 0), total, share, host.get("name", "?"))
 
 
-def render_text_report(payload):
+def _grouped(number):
+    """Return a whole number as text with commas between the thousands.
+
+    2400 as 2,400, so that a long count can be read at a glance.
+    """
+
+    if isinstance(number, bool) or not isinstance(number, int):
+        return str(number)
+    return "{:,}".format(number)
+
+
+def _text_row(record):
+    """Return one row of the text report for a record."""
+
+    identity = record["identity"]["mean_percent"]
+    return "%-14s %-30s %-16s %8s %10s %7.1f%% %6s%% %5.1f" % (
+        record["reference"],
+        str(record["taxonomy"]["name"])[:30],
+        record["call"],
+        record["reads"]["total"],
+        record["reads"]["rpm"],
+        100 * record["coverage"]["breadth_fraction"],
+        "n/a" if identity is None else ("%.1f" % identity),
+        record["confidence_percent"],
+    )
+
+
+def render_text_report(payload, full=False):
     """The plain-text summary the CLI prints. Deliberately unglamorous.
 
     The wording is neutral by design: a row says reads aligned to a reference,
     not that a plant is infected. The call, the mean identity and the flags are
     on the same line, because reading any one of them alone is how a divergent
     hit gets mistaken for the species named beside it.
+
+    A run that reports more than ``groups.SUMMARY_ABOVE`` references is
+    printed by name group, one row for each group's leading reference, and
+    says where every reference is. ``full`` prints a row for each instead.
     """
 
     lines = []
@@ -194,13 +279,13 @@ def render_text_report(payload):
         lines.append("! " + line)
     lines.append("")
     run = payload.get("run", {})
-    lines.append("VirusMAPPER run %s" % run.get("run_id", "?"))
+    lines.append("%s, run %s" % (DISPLAY_NAME, run.get("run_id", "?")))
     lines.append("sample: %s" % run.get("sample", "?"))
     catalogue = payload.get("catalogue", {})
     lines.append("catalogue: %s %s (%s references searched)" % (
         catalogue.get("catalogue_id", "?"),
         catalogue.get("version") or "(unversioned)",
-        catalogue.get("record_count", "?"),
+        _grouped(catalogue.get("record_count", "?")),
     ))
     # What kind of database stood behind this result is part of the result.
     catalogue_class = catalogue.get("catalogue_class")
@@ -211,41 +296,59 @@ def render_text_report(payload):
             for line in constraints._wrap(note, 75):
                 lines.append("  ! " + line)
     lines.append("reads: %s total, %s non-redundant" % (
-        run.get("total_reads", "?"), run.get("collapsed_reads", "?")))
+        _grouped(run.get("total_reads", "?")), _grouped(run.get("collapsed_reads", "?"))))
     lines.append(host_line(run))
     lines.append("")
 
     records = payload.get("viruses", [])
+    header = "%-14s %-30s %-16s %8s %10s %8s %7s %6s" % (
+        "ACCESSION", "CLOSEST REFERENCE", "CALL", "READS", "RPM", "BREADTH", "IDENT", "CONF")
     if not records:
         lines.append("No reference in this catalogue had a retained alignment.")
         lines.append(
             "A virus absent from the catalogue above cannot be reported, so this "
             "is not evidence that the sample is free of viruses."
         )
+    elif groups.is_long(records) and not full:
+        grouped = groups.groups_of(records)
+        calls = {}
+        for record in records:
+            calls[record.get("call")] = calls.get(record.get("call"), 0) + 1
+        lines.append("Reads aligned to %d references (%s) in %d name group%s." % (
+            len(records), groups.calls_text(calls), len(grouped),
+            "" if len(grouped) == 1 else "s"))
+        lines.append("This is sequence similarity, not a diagnosis.")
+        lines.append("")
+        lines.extend(constraints._wrap(groups.WHY_MANY % blast.MAX_TARGET_SEQS, 79))
+        lines.append("")
+        lines.extend(constraints._wrap(
+            "One row per name group: its leading reference, the one with the strongest "
+            "call, then the most reads. " + groups.RULE, 79))
+        lines.append("")
+        lines.append(header)
+        shown = grouped[:groups.GROUP_LIMIT]
+        for group in shown:
+            lines.append(_text_row(group["leader"]))
+            lines.append("%-14s   -> %s" % ("", groups.line(group)))
+            lines.extend(_notes_under(group["leader"]))
+        lines.append("")
+        if len(shown) < len(grouped):
+            lines.append("The %d strongest name groups of %d are printed."
+                         % (len(shown), len(grouped)))
+        lines.extend(constraints._wrap(
+            "Every one of the %d references has its own row in %s_summary.tsv, in the "
+            "results folder. `virusmapper report RUN --full` prints them all."
+            % (len(records), run.get("sample", "SAMPLE")), 79))
     else:
         lines.append(
             "Reads aligned to the following references. This is sequence "
             "similarity, not a diagnosis."
         )
         lines.append("")
-        lines.append("%-14s %-30s %-16s %8s %10s %8s %7s %6s" % (
-            "ACCESSION", "CLOSEST REFERENCE", "CALL", "READS", "RPM",
-            "BREADTH", "IDENT", "CONF"))
+        lines.append(header)
         for record in records:
-            identity = record["identity"]["mean_percent"]
-            lines.append("%-14s %-30s %-16s %8s %10s %7.1f%% %6s%% %5.1f" % (
-                record["reference"],
-                str(record["taxonomy"]["name"])[:30],
-                record["call"],
-                record["reads"]["total"],
-                record["reads"]["rpm"],
-                100 * record["coverage"]["breadth_fraction"],
-                "n/a" if identity is None else ("%.1f" % identity),
-                record["confidence_percent"],
-            ))
-            note = below_demarcation_note(record)
-            if note:
-                lines.append("%-14s   -> %s" % ("", note))
+            lines.append(_text_row(record))
+            lines.extend(_notes_under(record))
     lines.append("")
     flags = payload.get("flags", [])
     if flags:

@@ -26,6 +26,7 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
 
+from tests import test_groups  # noqa: E402
 from tests.test_constraints import claims_in  # noqa: E402
 from virusmapper import cli  # noqa: E402
 from virusmapper.core import constraints, pdfcanvas, pdfreport, pipeline, stages  # noqa: E402
@@ -72,6 +73,114 @@ class ProcessorLineTests(unittest.TestCase):
             "--threads 8, the search shared by database, the host step shared by query")
 
 
+class StructureGreenTests(unittest.TestCase):
+    """The university green marks the structure of a page and never a result.
+
+    On a result green reads as healthy, so no mark, call, score or word is
+    ever drawn in it. The window keeps the same rule.
+    """
+
+    @staticmethod
+    def luminance(colour):
+        parts = [int(colour[index:index + 2], 16) / 255.0 for index in (1, 3, 5)]
+        parts = [part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4
+                 for part in parts]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+    def contrast(self, one, other):
+        high, low = sorted((self.luminance(one), self.luminance(other)), reverse=True)
+        return (high + 0.05) / (low + 0.05)
+
+    @staticmethod
+    def blocks(page):
+        """The drawing calls of a page, each from its ``q`` to its ``Q``."""
+
+        found, current = [], None
+        for op in page._ops:
+            if op == "q":
+                current = []
+            elif op == "Q" and current is not None:
+                found.append(current)
+                current = None
+            elif current is not None:
+                current.append(op)
+        return found
+
+    def green_blocks(self, page, paper="dark"):
+        operand = pdfcanvas._rgb(pdfreport._PALETTES[paper]["structure"])
+        return [block for block in self.blocks(page)
+                if any(op in (operand + " rg", operand + " RG") for op in block)]
+
+    def a_document(self, paper="dark", records=None):
+        """A whole run report, kept as pages instead of being saved."""
+
+        from tests.test_groups import a_run_folder, many_isolates
+
+        kept = []
+        with tempfile.TemporaryDirectory() as work:
+            directory = a_run_folder(work, many_isolates() if records is None else records)
+            with mock.patch.object(pdfcanvas.Document, "save", autospec=True,
+                                   side_effect=lambda document, path: kept.append(document)):
+                pdfreport.write_run_pdf(directory, paper=paper, created=WHEN)
+        return kept[0]
+
+    def test_it_is_the_university_green_and_is_darkened_for_white_paper(self):
+        dark, light = pdfreport._PALETTES["dark"], pdfreport._PALETTES["light"]
+        self.assertEqual(pdfreport.STRUCTURE_GREEN, "#94b43b")
+        self.assertEqual(dark["structure"], pdfreport.STRUCTURE_GREEN)
+        # A thin line has to stand out from its page: three to one at least.
+        self.assertGreaterEqual(self.contrast(dark["structure"], dark["page"]), 3.0)
+        self.assertGreaterEqual(self.contrast(light["structure"], light["page"]), 3.0)
+        self.assertLess(self.contrast(pdfreport.STRUCTURE_GREEN, light["page"]), 3.0)
+
+    def test_every_page_has_it_in_the_header_the_footer_and_the_section_bars(self):
+        for paper in pdfreport.PAPERS:
+            with self.subTest(paper=paper):
+                document = self.a_document(paper)
+                for page in document.pages:
+                    green = self.green_blocks(page, paper)
+                    strokes = [block for block in green if any(op.endswith(" RG") for op in block)]
+                    fills = [block for block in green if any(op.endswith(" rg") for op in block)]
+                    self.assertGreaterEqual(len(strokes), 2)   # header line and footer line
+                    self.assertGreaterEqual(len(fills), 1)     # at least one section bar
+
+    def test_no_word_is_ever_written_in_it(self):
+        for paper in pdfreport.PAPERS:
+            document = self.a_document(paper)
+            for page in document.pages:
+                for block in self.green_blocks(page, paper):
+                    self.assertFalse(any(op == "BT" or op.startswith("BT ") for op in block),
+                                     "text drawn in the structure green: %r" % (block[:6],))
+
+    def test_no_figure_uses_it(self):
+        from tests.test_groups import many_isolates
+
+        records = many_isolates()[:9]
+        for paper in pdfreport.PAPERS:
+            c = pdfreport._PALETTES[paper]
+            document = pdfcanvas.Document("figures")
+            page = document.new_page(background=c["page"])
+            pdfreport._donut(page, c, 36, 60, 232,
+                             {"total": 4800, "aligned": 4000, "unaligned": 700, "host": 100})
+            pdfreport._scatter(page, c, 280, 60, 280, 186, records, 90.0)
+            pdfreport._scatter(page, c, 280, 300, 280, 186, records, 90.0,
+                               labels={record["reference"]: "A group (3)" for record in records})
+            pdfreport._strip(page, c, 36, 520, 220, 13, records[0]["position_bins"])
+            self.assertEqual(self.green_blocks(page, paper), [])
+
+    def test_a_table_uses_it_for_the_rule_under_its_header_and_for_no_row(self):
+        from tests.test_groups import many_isolates
+
+        c = pdfreport._PALETTES["dark"]
+        document = pdfcanvas.Document("table")
+        flow = pdfreport._Flow(document, c, "Run report", "sample")
+        before = len(self.green_blocks(flow.page))
+        pdfreport._table(flow, pdfreport.REFERENCE_COLUMNS,
+                         pdfreport._reference_rows(many_isolates()[:12]))
+        self.assertEqual(len(document.pages), 1)
+        self.assertEqual(len(self.green_blocks(flow.page)) - before, 1)
+
+
 class NamesTests(unittest.TestCase):
     """What needs no run to check."""
 
@@ -98,6 +207,197 @@ class NamesTests(unittest.TestCase):
         self.assertEqual([key for key, *_rest in stages.STAGES if _rest[1]], ["host"])
         self.assertEqual(stages.title("consensus"), "Score")
         self.assertEqual(stages.title("something_new"), "something_new")
+
+
+def strings(path):
+    """Every string drawn in a PDF, as it was drawn, in page order."""
+
+    return [text for page in pdfcanvas.text_of(path) for text in page]
+
+
+class SlotLabelTests(unittest.TestCase):
+    """One sample searched on several catalogues, then joined in one report.
+
+    Where the runs of a report did not all search the same catalogue, four
+    places that name a run by its number and its sample name its catalogue
+    too: the bars of where the reads went, the column heads of the "by run"
+    table, the first row of each run in the companion table, and the heading
+    over each run's figure. Where they all searched the same catalogue, those
+    places are exactly as they were.
+    """
+
+    LONG = "laboratorio-microbiologia-industrial-coleccion-papa-antioquia-con-un-nombre-largo"
+
+    def setUp(self):
+        self.work = tempfile.mkdtemp(prefix="vm_slots_")
+        self.addCleanup(shutil.rmtree, self.work, ignore_errors=True)
+        self.count = 0
+
+    def slot(self, catalogue, version, sample="plot_7_R1", records=None):
+        """A results folder of ``sample`` whose results say which catalogue was searched."""
+
+        self.count += 1
+        if records is None:
+            records = [test_groups.a_record("NC_001616.1", "Potato virus Y"),
+                       test_groups.a_record("NC_011620.1", "Potato virus X", call="weak",
+                                            reads=300)]
+        directory = test_groups.a_run_folder(
+            os.path.join(self.work, "runs"), records, sample=sample,
+            folder="results-RUN-%s-slot%d-20261230-01010%d-aaaaa%d" % (
+                sample, self.count, self.count, self.count))
+        path = os.path.join(directory, sample + "_results.json")
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        payload["catalogue"]["catalogue_id"] = catalogue
+        payload["catalogue"]["version"] = version
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+        return directory
+
+    def write(self, runs, paper="dark", name="joined"):
+        return pdfreport.write_consolidated(
+            runs, out_directory=os.path.join(self.work, "%s-%s" % (name, paper)), created=WHEN,
+            paper=paper)
+
+    def joined(self, runs, paper="dark"):
+        return strings(self.write(runs, paper)["pdf"])
+
+    def test_different_catalogues_are_named_in_the_four_places(self):
+        for paper in pdfreport.PAPERS:
+            drawn = self.joined([self.slot("mine", "20261230"), self.slot("lab-potato", "3")],
+                                paper)
+            for number, label in ((1, "mine 20261230"), (2, "lab-potato 3")):
+                # the bars, the column head, the companion table, the heading
+                self.assertIn("catalogue " + label, drawn, paper)
+                self.assertIn(label, drawn, paper)
+                self.assertIn("catalogue: " + label, drawn, paper)
+                self.assertIn("Run %d, plot_7_R1 (catalogue %s): where the alignments fall"
+                              % (number, label), drawn, paper)
+            self.assertTrue(any(text.startswith(pdfreport.CATALOGUE_UNDER_SAMPLE.strip())
+                                for text in drawn), paper)
+
+    def test_the_column_head_has_the_run_then_the_sample_then_the_catalogue(self):
+        drawn = self.joined([self.slot("mine", "20261230"), self.slot("lab-potato", "3")])
+        at = drawn.index("run 1")
+        self.assertEqual(drawn[at:at + 6], ["run 1", "plot_7_R1", "mine 20261230",
+                                            "run 2", "plot_7_R1", "lab-potato 3"])
+
+    def test_the_catalogue_is_written_once_for_each_run_in_the_companion_table(self):
+        drawn = self.joined([self.slot("mine", "20261230"), self.slot("lab-potato", "3")])
+        self.assertEqual(drawn.count("catalogue: mine 20261230"), 1)
+        self.assertEqual(drawn.count("catalogue: lab-potato 3"), 1)
+        # under the sample, before the flags of the run's first reference
+        at = drawn.index("catalogue: mine 20261230")
+        self.assertEqual(drawn[at + 1], "flags: none")
+
+    def test_one_catalogue_leaves_every_label_as_it_was(self):
+        runs = [self.slot("mine", "20261230", sample="plot_7_R1"),
+                self.slot("mine", "20261230", sample="plot_8_R1")]
+        self.assertEqual(
+            pdfreport.catalogue_labels([pdfreport.load_run(run) for run in runs]), [None, None])
+        drawn = self.joined(runs)
+        self.assertEqual([text for text in drawn if text.startswith("catalogue")], [])
+        self.assertEqual([text for text in drawn if "(catalogue" in text], [])
+        self.assertFalse(any("under its sample" in text for text in drawn))
+        at = drawn.index("run 1")
+        self.assertEqual(drawn[at:at + 4], ["run 1", "plot_7_R1", "run 2", "plot_8_R1"])
+        self.assertIn("1  plot_7_R1", drawn)
+        self.assertIn("Run 1, plot_7_R1: where the alignments fall", drawn)
+        self.assertIn("Run 2, plot_8_R1: where the alignments fall", drawn)
+
+    def test_the_labels_follow_the_note_that_the_catalogues_differ(self):
+        same = [pdfreport.load_run(self.slot("mine", "1")) for _ in range(2)]
+        mixed = same + [pdfreport.load_run(self.slot("mine", "2"))]
+        self.assertEqual(pdfreport.comparability_warnings(same), [])
+        self.assertEqual(pdfreport.catalogue_labels(same), [None, None])
+        self.assertTrue(any("different catalogues" in warning
+                            for warning in pdfreport.comparability_warnings(mixed)))
+        # Every run is labelled then, also the two that share a catalogue.
+        self.assertEqual(pdfreport.catalogue_labels(mixed),
+                         [("mine", "1", True), ("mine", "1", True), ("mine", "2", True)])
+
+    def test_a_long_name_is_cut_short_and_stays_inside_its_place(self):
+        long = self.write([self.slot(self.LONG, "20261230"), self.slot("mine", "20261230")])
+        drawn = strings(long["pdf"])
+        width = pdfcanvas.A4[0] - 2 * pdfreport.MARGIN
+        cell = (width - 140.0) / pdfreport.MATRIX_COLUMNS - 6
+        start = self.LONG[:12]
+        # under the bar of run 1
+        bar = [text for text in drawn if text.startswith("catalogue " + start)]
+        self.assertEqual(len(bar), 1, drawn)
+        self.assertTrue(bar[0].endswith("..."), bar)
+        self.assertLessEqual(pdfcanvas.text_width(bar[0], 6.4), 150.0)
+        # in the column head of run 1: the run, the sample, then the catalogue
+        head = drawn[drawn.index("run 1") + 2]
+        self.assertTrue(head.startswith(start) and head.endswith("..."), head)
+        self.assertLessEqual(pdfcanvas.text_width(head, 6.2), cell)
+        # in the heading over the figure of run 1, which is one line
+        heading = [text for text in drawn if text.startswith("Run 1, plot_7_R1 (catalogue ")]
+        self.assertEqual(len(heading), 1, drawn)
+        self.assertTrue(heading[0].endswith("...): where the alignments fall"), heading)
+        self.assertLessEqual(pdfcanvas.text_width(heading[0], 11.5, "bold"), width - 8.5)
+        # The companion table has the whole width, and writes the name whole.
+        self.assertIn("catalogue: %s 20261230" % self.LONG, drawn)
+        # The same two runs under short names take the same number of pages.
+        short = self.write([self.slot("a", "1"), self.slot("b", "1")], name="short")
+        self.assertEqual(len(pdfcanvas.text_of(long["pdf"])), len(pdfcanvas.text_of(short["pdf"])))
+
+    def test_a_version_that_tells_two_runs_apart_is_never_the_part_cut_off(self):
+        label = (self.LONG, "20200401", True)
+        for width in (60.0, 90.0, 150.0, 300.0):
+            text = pdfreport._catalogue_text(label, width, 6.2)
+            self.assertLessEqual(pdfcanvas.text_width(text, 6.2), width)
+            self.assertTrue(text.endswith(" 20200401"), text)
+        # Where the names tell the runs apart, the version is what goes first.
+        text = pdfreport._catalogue_text((self.LONG, "20200401", False), 150.0, 6.2)
+        self.assertLessEqual(pdfcanvas.text_width(text, 6.2), 150.0)
+        self.assertTrue(text.endswith("..."), text)
+        self.assertEqual(pdfreport._catalogue_text(("mine", "7", False), 150.0, 6.2), "mine 7")
+        self.assertEqual(pdfreport._catalogue_text(("mine", "", False), 150.0, 6.2), "mine")
+
+    def test_two_versions_of_one_catalogue_show_the_version_in_every_place(self):
+        drawn = self.joined([self.slot(self.LONG, "20261230"), self.slot(self.LONG, "20200401")])
+        for version in ("20261230", "20200401"):
+            self.assertTrue(any(text.startswith("catalogue ") and text.endswith("... " + version)
+                                for text in drawn), drawn)
+            self.assertTrue(any(text.endswith("... %s): where the alignments fall" % version)
+                                for text in drawn), drawn)
+
+    def test_a_sample_too_long_for_the_heading_gets_its_catalogue_in_a_note(self):
+        sample = "a_sample_with_a_very_long_name_that_fills_the_whole_heading_by_itself_R1"
+        drawn = self.joined([self.slot("mine", "1", sample=sample),
+                             self.slot("lab-potato", "3", sample=sample)])
+        width = pdfcanvas.A4[0] - 2 * pdfreport.MARGIN - 8.5
+        for number, catalogue in ((1, "mine 1"), (2, "lab-potato 3")):
+            heading = [text for text in drawn if text.startswith("Run %d, a_sample" % number)]
+            self.assertEqual(len(heading), 1, drawn)
+            self.assertTrue(heading[0].endswith("...: where the alignments fall"), heading)
+            self.assertLessEqual(pdfcanvas.text_width(heading[0], 11.5, "bold"), width)
+            # the note comes straight after its heading
+            self.assertEqual(drawn[drawn.index(heading[0]) + 1], "Catalogue: %s." % catalogue)
+
+    def test_long_runs_shown_by_name_group_get_the_catalogue_in_their_column_heads(self):
+        many = test_groups.many_isolates()
+        drawn = self.joined([self.slot("mine", "20261230", records=many),
+                             self.slot("lab-potato", "3", records=many[:3])])
+        at = drawn.index("run 1")
+        self.assertEqual(drawn[at - 1], "Name group")
+        self.assertEqual(drawn[at:at + 6], ["run 1", "plot_7_R1", "mine 20261230",
+                                            "run 2", "plot_7_R1", "lab-potato 3"])
+        self.assertIn("catalogue: mine 20261230", drawn)
+
+    def test_the_table_file_and_the_notices_are_untouched(self):
+        runs = [self.slot("mine", "20261230"), self.slot("lab-potato", "3")]
+        written = pdfreport.write_consolidated(
+            runs, out_directory=os.path.join(self.work, "joined"), created=WHEN)
+        with open(written["table_tsv"], encoding="utf-8") as handle:
+            rows = list(csv.DictReader(
+                (line for line in handle if not line.startswith("#")), delimiter="\t"))
+        self.assertEqual(sorted({(row["catalogue"], row["catalogue_version"]) for row in rows}),
+                         [("lab-potato", "3"), ("mine", "20261230")])
+        for page in words(written["pdf"]):
+            self.assertIn(constraints.CONFIRMATION, page)
+            self.assertEqual(claims_in(page), [])
 
 
 @unittest.skipUnless(has_blastn(), "BLAST+ not on PATH")
@@ -145,6 +445,8 @@ class ReportTests(unittest.TestCase):
                 manifest = self.manifest_of(sample)
                 self.assertEqual(manifest["report_pdf"]["written"], True)
                 self.assertEqual(manifest["report_pdf"]["name"], sample + "_R1_report.pdf")
+                # A handful of references: every one has its own row.
+                self.assertIs(manifest["report_pdf"]["summarised"], False)
                 kinds = [output["kind"] for output in manifest["outputs"]]
                 self.assertIn("report_pdf", kinds)
                 self.assertEqual(self.runs[sample].payload["outputs"]["report_pdf"],
@@ -409,7 +711,8 @@ class ReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as empty:
             code, _out, err = run_cli("consolidate", empty)
         self.assertEqual(code, 1)
-        self.assertIn("error:", err)
+        self.assertIn("Not done. ", err)
+        self.assertIn("What to do: ", err)
 
 
 if __name__ == "__main__":

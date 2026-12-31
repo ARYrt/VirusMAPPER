@@ -15,6 +15,9 @@ Reads are 90 nt exact tiles of those windows. A tile is kept only when it
 sorts before its own base-complement, because VirusMAPPER collapses each
 read to min(sequence, complement) before alignment. Tiles are split across
 testfile_1.fastq and testfile_2.fastq.
+
+Everything is written to tests/thesis_demo/: this is the thesis version's
+demonstration set, kept because tests of the current engine still read it.
 """
 
 import os
@@ -22,7 +25,8 @@ import subprocess
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-DATABASE_DIR = os.path.join(ROOT, "Databases")
+DEMO_DIR = os.path.join(ROOT, "tests", "thesis_demo")
+DATABASE_DIR = os.path.join(DEMO_DIR, "Databases")
 WINDOW = 360
 READ_LENGTH = 90
 STEP = 30
@@ -131,9 +135,9 @@ def main():
             else:
                 fastq_two.append(record_text)
 
-    with open(os.path.join(ROOT, "testfile_1.fastq"), "w") as handle:
+    with open(os.path.join(DEMO_DIR, "testfile_1.fastq"), "w") as handle:
         handle.writelines(fastq_one)
-    with open(os.path.join(ROOT, "testfile_2.fastq"), "w") as handle:
+    with open(os.path.join(DEMO_DIR, "testfile_2.fastq"), "w") as handle:
         handle.writelines(fastq_two)
 
     fasta_path = os.path.join(DATABASE_DIR, "viral_refseqs.fasta")

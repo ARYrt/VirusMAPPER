@@ -20,7 +20,7 @@ into `index.html`, so the page cannot drift from the tool:
 - the statements about what the tool may and may not claim, from
   `virusmapper/core/constraints.py` — the same module every report uses;
 - the version, from the package;
-- the terminal captures in `images/`, which `scripts/make_readme_images.py`
+- the terminal captures in `docs/images/`, which `scripts/make_readme_images.py`
   generates from real runs.
 
 `.github/workflows/pages.yml` runs the tests for the page, builds it and
@@ -29,9 +29,10 @@ from.
 
 ## Where the interface's pictures go
 
-Put files in `site/media/` with these names and the page picks them up on the
-next build. Nothing else needs editing. Until a file exists, its fallback is
-shown.
+Put files in `docs/images/window/` with these names and the page picks them up
+on the next build. They are the same files the README shows, kept once. The
+built page serves them under `media/`. Nothing else needs editing. Until a
+file exists, its fallback is shown.
 
 | File | Where it appears | Until then |
 | --- | --- | --- |

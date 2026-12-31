@@ -14,23 +14,41 @@ same information.
 """
 
 import os
-import subprocess
 
+from virusmapper.core import index as index_module
 from virusmapper.core import tools
+
+#: Said during a Magic-BLAST run on a masked catalogue. Magic-BLAST has the
+#: option that names a mask in the index, and in the one version it was tried
+#: with here (the 1.6.0 binary of bioconda's package) the option changed
+#: nothing: reads from inside a masked region aligned as before. So the option
+#: is not passed, and the run says that the mask is not in use.
+MASK_NOT_USED = (
+    "this catalogue is masked, and Magic-BLAST does not use the mask; only the "
+    "default search (dc-megablast) does"
+)
 
 
 class AlignerError(RuntimeError):
+    """The error raised when Magic-BLAST fails or writes no SAM file."""
+
     pass
 
 
 class MagicBlast:
+    """The Magic-BLAST search, which builds and runs the magicblast command."""
+
     name = "magicblast"
 
     def __init__(self, database, threads=None):
+        """Store the database and the number of threads."""
+
         self.database = database
         self.threads = threads
 
     def argv(self, query_fasta, out_sam):
+        """Build the magicblast command for one run, as a list of arguments."""
+
         argv = [
             "magicblast",
             "-db", self.database,
@@ -45,13 +63,17 @@ class MagicBlast:
             argv += ["-num_threads", str(self.threads)]
         return argv
 
-    def run(self, query_fasta, out_sam, progress=None):
+    def run(self, query_fasta, out_sam, progress=None, stop=None):
+        """Run Magic-BLAST and return the path of the SAM file it wrote."""
+
         tools.require("magicblast")
         os.makedirs(os.path.dirname(os.path.abspath(out_sam)), exist_ok=True)
         argv = self.argv(query_fasta, out_sam)
         if progress is not None:
             progress("aligning with magicblast")
-        completed = subprocess.run(argv, capture_output=True, text=True, check=False)
+            if index_module.soft_mask_id(self.database) or index_module.mask_owed(self.database):
+                progress(MASK_NOT_USED)
+        completed = tools.execute(argv, stop=stop)
         if completed.returncode != 0:
             raise AlignerError(
                 "magicblast exited with status %d: %s"

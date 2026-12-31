@@ -13,6 +13,7 @@ import os
 import time
 
 from virusmapper.core import (
+    assign,
     blast,
     constraints,
     dedup,
@@ -30,10 +31,15 @@ from virusmapper.core.evidence import Thresholds, build_record
 from virusmapper.core.flags import FlagSet
 from virusmapper.core.manifest import RunManifest
 from virusmapper.core.pileup import Pileup
+from virusmapper.core.tools import RunStopped
 
 
 class RunResult:
+    """The outcome of one finished run: its id, folder, results, manifest and flags."""
+
     def __init__(self, run_id, directory, payload, manifest, flags, depth=None):
+        """Store the id, folder, results, manifest, flags and depths of one run."""
+
         self.run_id = run_id
         self.directory = directory
         self.payload = payload
@@ -45,19 +51,43 @@ class RunResult:
 
     @property
     def detected(self):
+        """Return the virus records whose call is ``detected``."""
+
         return [r for r in self.payload["viruses"] if r["call"] == "detected"]
 
 
 def _noop(_message):
+    """Do nothing with the message, for a run with no progress function."""
+
     return None
 
 
 def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         aligner="dc-megablast", threads=None, host_db=None, progress=None,
-        interface="cli", keep_intermediates=False):
-    """Collapse, search, pile up, score, report. Returns a :class:`RunResult`."""
+        interface="cli", keep_intermediates=False, on_stage=None, stop=None):
+    """Collapse, search, pile up, score, report. Returns a :class:`RunResult`.
+
+    ``on_stage(name, fraction, counts)`` reports what has actually been done:
+    ``name`` is ``collapse``, ``search``, ``score`` or ``write``; ``fraction``
+    is 0 when a stage starts and 1 when it ends, and moves in between only
+    where the engine can measure it (BLAST reports nothing until it finishes).
+    Host subtraction is the first part of ``search``. ``counts`` carries what a
+    front end needs to say what the stage is doing and what it did: the
+    sequences a search starts with and the name of what it searches, the
+    alignments kept, the files written. ``stop()`` is polled, and ends the run
+    as ``cancelled`` once it is true.
+    """
 
     progress = progress or _noop
+
+    def stage(name, fraction, **counts):
+        """Stop the run if the user asked for it, and if not report one stage event."""
+
+        if stop is not None and stop():
+            raise RunStopped("stopped by the user")
+        if on_stage is not None:
+            on_stage(name, fraction, counts)
+
     thresholds = thresholds if thresholds is not None else Thresholds()
     flags = FlagSet()
 
@@ -73,7 +103,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
     if host_db is not None:
         # A host database that cannot be searched is a mistake in the command,
         # and is refused before anything is read rather than after the collapse.
-        hostfilter.resolve(host_db)
+        host_name = os.path.basename(hostfilter.resolve(host_db))
 
     run_id = paths.new_run_id()
     output_root = paths.ensure_writable(output_root or paths.default_output_root())
@@ -117,6 +147,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         manifest["catalogue"] = dict(catalogue.metadata)
         if index_if_missing:
             index_module.ensure(database, progress=progress)
+        manifest["catalogue_mask"] = _mask_in_search(blast_db, aligner)
         if aligner == "dc-megablast":
             # How BLAST+ shares the search between the threads: "one
             # processor", "by query" or "by database". Chosen by the size of
@@ -132,11 +163,14 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         # 1. collapse
         started = time.time()
         progress("collapsing reads")
+        stage("collapse", 0.0)
         nr_fasta = os.path.join(workspace, sample + "_nr.fasta")
         collapsed, written = dedup.collapse(
             inputs, nr_fasta, min_base_phred=thresholds["min_base_phred"],
             progress=progress, flags=flags,
+            on_fraction=lambda done, reads: stage("collapse", done, reads=reads),
         )
+        stage("collapse", 1.0, reads=collapsed.total_reads, unique=written)
         manifest.add_stage("dedup", time.time() - started,
                            inputs=collapsed.total_reads, outputs=written)
         manifest["inputs"][0]["reads"] = collapsed.total_reads
@@ -154,10 +188,11 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
             manifest["host_database"] = None
         else:
             started = time.time()
+            stage("search", 0.0, doing="host", sequences=written, host=host_name)
             search_fasta = os.path.join(workspace, sample + "_nr_nohost.fasta")
             host_record = hostfilter.subtract(
                 nr_fasta, host_db, search_fasta, multiplicities=multiplicities,
-                threads=threads, progress=progress,
+                threads=threads, progress=progress, stop=stop,
             )
             host_record["files"] = _host_files(host_record["path"])
             manifest["resources"]["threads_shared_host"] = tools.threading_used(threads)
@@ -174,28 +209,46 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
 
         # 3. search
         started = time.time()
+        stage("search", 0.0, doing="viruses",
+              host_reads_removed=host_record["reads_removed"] if host_record else None,
+              # What the search starts with once the host is out, and the
+              # name of what it searches: a front end says both.
+              sequences=searched,
+              catalogue=catalogue.metadata.get("catalogue_id") or database_name)
         if searched:
             hits, hit_records = _search(
                 aligner, blast_db, search_fasta, workspace, sample, threads,
-                multiplicities, phreds, thresholds, flags, progress,
+                multiplicities, phreds, thresholds, flags, progress, stop,
             )
         else:
             # Every read was host. There is nothing to search, and an empty
             # query file is an error to blastn rather than an empty result.
             hits, hit_records = [], []
+        stage("search", 1.0, hits=len(hits))
         manifest.add_stage("search", time.time() - started,
                            inputs=searched, outputs=len(hits))
 
         # 4. pile up and score
         started = time.time()
         progress("building consensus")
+        stage("score", 0.0)
+        # Each sequence is counted for one reference, the one it fits best.
+        # Every alignment stays in the hits file, marked counted or not.
+        assignment = assign.one_reference_each(hits)
+        for hit, record in zip(hits, hit_records):
+            record["counted"] = assignment.is_counted(hit)
         records, consensus_by_reference, depth_by_reference = _score(
-            hits, catalogue, collapsed.total_reads, thresholds, flags, progress
+            assignment, catalogue, collapsed.total_reads, thresholds, flags, progress,
+            on_scored=lambda done, total: stage(
+                "score", done / total, scored=done, references=total),
         )
+        stage("score", 1.0, scored=len(records), references=len(records))
         manifest.add_stage("consensus", time.time() - started,
-                           inputs=len(hits), outputs=len(records))
+                           inputs=len(hits), outputs=len(records),
+                           dropped=assignment.not_counted)
 
         # 5. write
+        stage("write", 0.0)
         reads_aligned = _reads_aligned(hits, multiplicities)
         reads_host = host_record["reads_removed"] if host_record else 0
         payload = {
@@ -249,9 +302,18 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
         manifest.finish("completed", flags=flags)
         manifest.write(workspace)
         _write_pdf_report(workspace, outputs, manifest, progress)
+        if on_stage is not None:
+            # Every file now in the folder, the manifest and the PDF included.
+            on_stage("write", 1.0, {"files": sum(
+                1 for name in os.listdir(workspace)
+                if os.path.isfile(os.path.join(workspace, name)))})
         return RunResult(run_id, workspace, payload, manifest.document, flags,
                          depth=depth_by_reference)
 
+    except RunStopped as error:
+        manifest.finish("cancelled", error=error, flags=flags)
+        manifest.write(workspace)
+        raise
     except Exception as error:
         manifest.finish("failed", error=error, flags=flags)
         manifest.write(workspace)
@@ -259,7 +321,7 @@ def run(r1, r2=None, database=None, output_root=None, thresholds=None,
 
 
 def _write_pdf_report(workspace, outputs, manifest, progress):
-    """One PDF report per run, in the run's own folder.
+    """Write one PDF report per run, in the run's own folder.
 
     Written last, and from the folder's own files exactly as ``virusmapper
     report RUN --pdf`` writes it later, so the two cannot differ. The results
@@ -286,13 +348,16 @@ def _write_pdf_report(workspace, outputs, manifest, progress):
             "written": True,
             "name": os.path.basename(path),
             "seconds": round(time.time() - started, 3),
+            # True when the run reports so many references that the pages show
+            # one row per name group; every reference is still in the tables.
+            "summarised": pdfreport.is_summarised(pdfreport.load_run(workspace)),
         }
         outputs["report_pdf"] = path
     manifest.write(workspace)
 
 
 def _host_files(stem):
-    """Name, size and checksum of the host database's sequence volumes.
+    """Return the name, size and checksum of the host database's sequence volumes.
 
     The host database decides which reads never reach the virus search, so a
     result has to be traceable to it in the same way as to the catalogue.
@@ -308,6 +373,15 @@ def _host_files(stem):
             files.append({"name": name, "bytes": os.path.getsize(path),
                           "sha256": file_sha256(path)})
     return files
+
+
+def load_catalogue(database, progress=None):
+    """Return the catalogue and its BLAST stem, with a missing index built."""
+
+    catalogue, stem, index_if_missing = _locate_catalogue(database)
+    if index_if_missing:
+        index_module.ensure(database, progress=progress)
+    return catalogue, stem
 
 
 def _locate_catalogue(database):
@@ -352,7 +426,7 @@ def _locate_catalogue(database):
 
 
 def _reads_aligned(hits, multiplicities):
-    """Reads with at least one retained alignment, each read counted once.
+    """Count the reads with at least one retained alignment, each read counted once.
 
     A non-redundant sequence that aligned to five references is one entry
     here, and stands for as many reads as were collapsed into it. Summing the
@@ -368,7 +442,7 @@ def _reads_aligned(hits, multiplicities):
 
 
 def _reads_unaligned(total_reads, reads_host, reads_aligned):
-    """What is left of the total once host reads and aligned reads are taken.
+    """Return what is left of the total once host reads and aligned reads are taken.
 
     Never below zero: a count that cannot be negative is not written as one.
     """
@@ -377,6 +451,8 @@ def _reads_unaligned(total_reads, reads_host, reads_aligned):
 
 
 def _query_metadata(collapsed):
+    """Return the read count and the mean quality of each collapsed sequence, by name."""
+
     multiplicities = {}
     phreds = {}
     for rank, key in enumerate(collapsed.ranked(), start=1):
@@ -386,12 +462,33 @@ def _query_metadata(collapsed):
     return multiplicities, phreds
 
 
+def _mask_in_search(blast_db, aligner):
+    """Say in one word pair whether the catalogue's own mask takes part in this search.
+
+    ``used``: the index holds the mask and the search asks for it.
+    ``not in the index``: the catalogue is masked and its index was built
+    without the mask, so the masked regions are searched too.
+    ``not used by magicblast``: the catalogue is masked and this search
+    program takes no notice of it. ``none``: the catalogue has no mask.
+    """
+
+    held = bool(index_module.soft_mask_id(blast_db))
+    owed = index_module.mask_owed(blast_db)
+    if not held and not owed:
+        return "none"
+    if aligner != "dc-megablast":
+        return "not used by %s" % aligner
+    return "used" if held else "not in the index"
+
+
 def _search(aligner, blast_db, nr_fasta, workspace, sample, threads,
-            multiplicities, phreds, thresholds, flags, progress):
+            multiplicities, phreds, thresholds, flags, progress, stop=None):
+    """Run the chosen search program and return its hits and their records."""
+
     if aligner == "dc-megablast":
         table = os.path.join(workspace, sample + "_hits.tsv")
         blast.DiscontiguousMegablast(blast_db, threads=threads).run(
-            nr_fasta, table, progress=progress
+            nr_fasta, table, progress=progress, stop=stop
         )
         hits = list(blast.parse_tabular(
             table, multiplicities=multiplicities, phreds=phreds,
@@ -403,7 +500,8 @@ def _search(aligner, blast_db, nr_fasta, workspace, sample, threads,
 
     if aligner == "magicblast":
         out_sam = os.path.join(workspace, sample + ".sam")
-        MagicBlast(blast_db, threads=threads).run(nr_fasta, out_sam, progress=progress)
+        MagicBlast(blast_db, threads=threads).run(
+            nr_fasta, out_sam, progress=progress, stop=stop)
         hits = list(sam_module.read_sam(out_sam, flags=flags))
         for hit in hits:
             hit.multiplicity = multiplicities.get(hit.query_id, hit.multiplicity)
@@ -414,6 +512,8 @@ def _search(aligner, blast_db, nr_fasta, workspace, sample, threads,
 
 
 def _hit_record(hit, aligner):
+    """Return one hit as a dictionary, ready to be written to the hits file."""
+
     return {
         "query_id": hit.query_id,
         "query_multiplicity": hit.multiplicity,
@@ -427,7 +527,10 @@ def _hit_record(hit, aligner):
     }
 
 
-def _score(hits, catalogue, total_reads, thresholds, flags, progress):
+def _score(assignment, catalogue, total_reads, thresholds, flags, progress, on_scored=None):
+    """Group the counted hits by reference and build the record, consensus and depth of each."""
+
+    hits = assignment.counted
     missing = catalogue.reconcile(hit.reference for hit in hits)
     if missing:
         raise KeyError(
@@ -459,6 +562,8 @@ def _score(hits, catalogue, total_reads, thresholds, flags, progress):
         record = build_record(
             reference, pileup, consensus, ties, identities, evalues,
             total_reads, thresholds, flags=reference_flags,
+            tied_reads=assignment.tied_reads.get(accession, 0),
+            tied_with=assignment.tied_with.get(accession, ()),
         )
         record["flags"] = reference_flags.names()
         for name in reference_flags.names():
@@ -469,7 +574,14 @@ def _score(hits, catalogue, total_reads, thresholds, flags, progress):
         records.append(record)
         consensus_by_reference[accession] = consensus
         depth_by_reference[accession] = list(pileup.depth)
-        progress("scored " + accession)
+        # One line for each reference is a flood on a large catalogue, where a
+        # run scores thousands. About twenty lines say as much, and the last
+        # one is always written.
+        done, total = len(records), len(by_reference)
+        if done == total or done % max(1, total // 20) == 0:
+            progress("scored %d of %d references" % (done, total))
+        if on_scored is not None:
+            on_scored(done, total)
 
     records.sort(key=lambda item: (-item["reads"]["total"], item["reference"]))
     return records, consensus_by_reference, depth_by_reference
@@ -477,6 +589,8 @@ def _score(hits, catalogue, total_reads, thresholds, flags, progress):
 
 def _write_outputs(workspace, sample, payload, records, consensus_by_reference,
                    hit_records, catalogue, manifest):
+    """Write the result files of a run and return their paths by kind."""
+
     outputs = {}
 
     summary = os.path.join(workspace, sample + "_summary.tsv")
@@ -507,6 +621,8 @@ def _write_outputs(workspace, sample, payload, records, consensus_by_reference,
 
 
 def _remove(path):
+    """Delete a file if it exists, and do not fail if it cannot be deleted."""
+
     if os.path.isfile(path):
         try:
             os.remove(path)

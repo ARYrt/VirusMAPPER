@@ -15,35 +15,33 @@ published method:
     potato viruses in Antioquia (Colombia)", Physiological and Molecular Plant
     Pathology 113:101604, section 2.4. doi:10.1016/j.pmpp.2021.101604
 
-No PVDP source code was used. The formulas are taken from the paper and
-implemented here independently.
+The formulas are implemented here from the paper; the code is not PVDP's. The
+three logistic coefficients are: their values, at full precision, come from
+PVDP's own `selectionOfPositives.py`, where the paper prints them rounded. PVDP
+is under the MIT licence, Copyright (c) 2020 Universidad Nacional de Colombia
+sede Medellin and Universidad CES, and is credited in ``NOTICE``.
 
-The paper underdetermines two details, which were settled on 2026-12-30 against
-the group's own `selectionOfPositives.py` (the paper names `outputTables.py`,
-a stale reference inside `PVDP.py`; the file does not exist). Both readings
-this implementation had already chosen are the ones the script uses:
+Two details that the paper leaves open were settled against the same script on
+2026-12-30, and both agree with what was already implemented here:
 
-* The cumulative sum is on a 0..100 scale, ``100 * cumsum(c) / sum(c)``. The
-  paper's ``1/N`` is a mis-transcription of ``100/N``.
+* The cumulative sum is on a 0..100 scale, ``100 * cumsum(c) / sum(c)``.
 * ``N`` is the hit count for the single virus being scored, over that species'
   own hundred-bin histogram. The dataset read total appears only in RPM.
 * The residual is ``CS_i - (i + 1)`` over a zero-based index, which is the
   paper's ``CS_i - i`` over a one-based one, so a uniform histogram gives
   exactly zero.
 
-The logistic coefficients are therefore carried at the script's full precision
-rather than the paper's rounded three figures. The script heads the column
-``Certainty``, not probability, which is the name this implementation already
-chose for its own reasons.
+The script heads the column ``Certainty``, not probability. This module calls
+it confidence.
 
-Three of PVDP's own thresholds -- ``-RPM``, ``-counts`` and ``-eveness`` -- are
-parsed by that pipeline and never applied, and ``counts`` is overwritten before
-use, so its only effective gates are probability and mean identity. The floors
-below are therefore an improvement on the published pipeline, not a
-reproduction of it, and are labelled that way wherever they are reported.
+VirusMAPPER also applies floors for reads per million, read count and evenness.
+They are this tool's own choice and not a reproduction of PVDP, so the two tools
+can call the same sample differently.
 """
 
 import math
+
+from virusmapper.core.assign import TIED_WITH_LIMIT
 
 BIN_COUNT = 100
 #: ln(100), the maximum Shannon index over one hundred bins.
@@ -81,7 +79,10 @@ def position_bins(midpoints, reference_length):
 
 
 def evenness(counts):
-    """E = -sum(p_i * ln p_i) / ln(100). One for uniform coverage, zero for a spike."""
+    """Return how evenly the hits are spread along the reference, from 0 to 1.
+
+    E = -sum(p_i * ln p_i) / ln(100). One for uniform coverage, zero for a spike.
+    """
 
     total = sum(counts)
     if total <= 0:
@@ -95,7 +96,9 @@ def evenness(counts):
 
 
 def dispersion(counts):
-    """D, the divergence of the cumulative-sum vector from the uniform case.
+    """Return how far the spread of the hits is from an even spread.
+
+    D, the divergence of the cumulative-sum vector from the uniform case.
 
     ``CS_i = 100 * cumsum(c)_i / sum(c)``, residual ``CS_i - (i + 1)`` over a
     zero-based index, so a uniform histogram gives exactly zero. ``sum(c)`` is
@@ -115,7 +118,9 @@ def dispersion(counts):
 
 
 def confidence_percent(evenness_value, dispersion_value):
-    """The paper's logistic, as a percentage.
+    """Return the confidence, a read-distribution score from 0 to 100.
+
+    The paper's logistic, as a percentage.
 
     This is a confidence that the distribution of hits along the reference
     looks like a true positive, fitted to twelve characterised datasets. It is
@@ -149,8 +154,8 @@ class Thresholds:
         "min_base_phred": 20,
         "min_confidence": 50.0,
         "species_demarcation": 90.0,
-        # PVDP parses -RPM, -counts and -eveness and then never applies them.
-        # These are its documented defaults, applied for real. min_reads is
+        # The reads-per-million and evenness floors are PVDP's documented
+        # defaults. min_reads is this tool's own choice, and is
         # deliberately stricter than PVDP's `counts` default of 1: a single
         # collapsed read is not evidence, and the audit found it was being
         # reported as a detection.
@@ -159,6 +164,8 @@ class Thresholds:
     }
 
     def __init__(self, **overrides):
+        """Start from the defaults and apply each value that was given."""
+
         self.values = dict(self.DEFAULTS)
         self.overridden = []
         for key, value in overrides.items():
@@ -173,6 +180,8 @@ class Thresholds:
             self.values[key] = value
 
     def __getitem__(self, key):
+        """Return the value of the threshold with this name."""
+
         return self.values[key]
 
     def warning(self):
@@ -185,11 +194,13 @@ class Thresholds:
 
 
 def build_record(reference, pileup, consensus_sequence, ties, identities, evalues,
-                 total_reads, thresholds, flags=None):
-    """The per-virus evidence record of DATA_CONTRACT.md section 4.
+                 total_reads, thresholds, flags=None, tied_reads=0, tied_with=()):
+    """The per-virus evidence record of docs/project/DATA_CONTRACT.md section 4.
 
-    A reference with any retained hit is always reported; the thresholds decide
-    its ``call``, never whether it is visible.
+    A reference with any counted hit is always reported; the thresholds decide
+    its ``call``, never whether it is visible. ``tied_reads`` is how many of
+    its reads fit another reference equally well, and ``tied_with`` names
+    those references (``core/assign.py``).
     """
 
     from virusmapper.core import pileup as pileup_module
@@ -227,7 +238,7 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
         ("mean_identity", round(mean_identity, 2) if mean_identity is not None else 0.0,
          thresholds["min_identity"],
          mean_identity is not None and mean_identity >= thresholds["min_identity"]),
-        # The next two are PVDP's own thresholds, which PVDP never applies.
+        # The next two use PVDP's documented defaults as floors.
         ("rpm", round(rpm, 2), thresholds["min_rpm"], rpm >= thresholds["min_rpm"]),
         ("evenness", round(evenness_value, 4), thresholds["min_evenness"],
          evenness_value >= thresholds["min_evenness"]),
@@ -256,8 +267,15 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
         if pileup.wrapped:
             flags.raise_flag("ref_circular_wrap", count=pileup.wrapped,
                              detail=reference.accession)
-        if evenness_value < 0.5 and pileup.reads:
+        # The same floor as the evenness check above. It was a fixed 0.5 here,
+        # so a run with another --min-evenness passed the check and still got
+        # the flag, or failed it without one.
+        if evenness_value < thresholds["min_evenness"] and pileup.reads:
             flags.raise_flag("ref_uneven_coverage", detail=reference.accession)
+        if tied_reads:
+            # Which of the tied references is in the sample is not decided by
+            # where the reads were placed, so the record says that they were.
+            flags.raise_flag("ref_reads_tied", count=tied_reads, detail=reference.accession)
 
     divergent = (
         mean_identity is not None and mean_identity < thresholds["species_demarcation"]
@@ -289,7 +307,13 @@ def build_record(reference, pileup, consensus_sequence, ties, identities, evalue
             "unique": pileup.alignments,
             "total": pileup.reads,
             "rpm": round(rpm, 2),
+            # Of `total`, the reads that fit another reference equally well
+            # and were placed here by the tie rule of core/assign.py.
+            "tied": tied_reads,
         },
+        # The references those reads fit equally well, the one with the most
+        # such reads first, at most `assign.TIED_WITH_LIMIT` of them.
+        "tied_with": list(tied_with)[:TIED_WITH_LIMIT],
         "coverage": {
             "breadth_fraction": round(breadth, 4),
             "depth_mean": round(depth["mean"], 2),

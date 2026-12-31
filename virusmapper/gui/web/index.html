@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VirusMAPPER 2.0</title>
+<link rel="icon" href="icon-small.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1f2738">
+<link rel="stylesheet" href="palette.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="loader/labwork.css">
+</head>
+<body>
+<nav class="sidebar" aria-label="Main">
+  <button class="brand" id="home" type="button" title="Go to New analysis"><img src="icon.svg" alt="" width="34" height="34"><b>VirusMAPPER 2.0</b></button>
+  <div class="nav-group" id="nav"></div>
+  <div id="launch"></div>
+  <div class="nav-foot">
+    <div class="engine" id="engine"></div>
+    <div class="storage-line" id="storage-line" hidden><button class="link storage-link" id="storage" type="button"></button></div>
+    <div class="foot-does"><button class="link storage-link" id="settings" type="button">Settings</button>
+      <button class="link storage-link" id="bug" type="button">Report a bug</button></div>
+    <div class="foot-does"><span class="version" id="version"></span>
+      <button class="link storage-link" id="quit" type="button">Quit</button></div>
+  </div>
+</nav>
+<main>
+  <header class="toolbar" id="toolbar"></header>
+  <section class="content" id="content" tabindex="-1"></section>
+  <footer class="notice" id="notice" role="note">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
+    <p>VirusMAPPER is a screening and triage tool, not a diagnostic. It reports sequence similarity between reads and a reference catalogue. High-throughput sequencing does not establish causality. <b>Confirm every reported record with an independent targeted assay (EPPO PM 7/151).</b></p>
+  </footer>
+</main>
+<div id="sheet-root"></div>
+<div id="panel-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="loader/labwork.js"></script>
+<script src="launch.js"></script>
+<script src="signature.js"></script>
+<script src="app.js"></script>
+<script src="reader.js"></script>
+<script src="files.js"></script>
+<script src="welcome.js"></script>
+</body>
+</html>

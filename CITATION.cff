@@ -1,0 +1,88 @@
+# How to cite VirusMAPPER. GitHub reads this file for "Cite this repository".
+# Format: Citation File Format 1.2.0, https://citation-file-format.github.io/
+cff-version: 1.2.0
+message: >-
+  If you use VirusMAPPER, please cite the software with the metadata in this
+  file, and cite the article that describes the method it reimplements (the
+  first entry under references).
+type: software
+title: "VirusMAPPER 2.0"
+abstract: >-
+  VirusMAPPER screens sequencing reads for similarity to a catalogue of plant
+  virus reference sequences. For each reference it reports read counts,
+  coverage, identity, a read-distribution score and quality flags. It is a
+  screening and triage tool, not a diagnostic: every reported record needs
+  confirmation by an independent targeted assay.
+authors:
+  - family-names: "Rivillas"
+    given-names: "Ary"
+    affiliation: "Biotecnologia Microbiana Research Group, Universidad Nacional de Colombia - Sede Medellín"
+version: "2.0.0"
+license: MIT
+repository-code: "https://github.com/ARYrt/VirusMAPPER"
+keywords:
+  - bioinformatics
+  - plant virology
+  - virus detection
+  - high-throughput sequencing
+  - BLAST
+references:
+  - type: article
+    title: >-
+      PVDP: A portable open source pipeline for detection of plant viruses in
+      RNAseq data. A case study on potato viruses in Antioquia (Colombia)
+    authors:
+      - family-names: "Gutiérrez"
+        given-names: "P."
+      - family-names: "Rivillas"
+        given-names: "A."
+      - family-names: "Tejada"
+        given-names: "D."
+      - family-names: "Giraldo"
+        given-names: "S."
+      - family-names: "Restrepo"
+        given-names: "A."
+      - family-names: "Ospina"
+        given-names: "M."
+      - family-names: "Cadavid"
+        given-names: "S."
+      - family-names: "Gallo"
+        given-names: "Y."
+      - family-names: "Marín"
+        given-names: "M."
+    journal: "Physiological and Molecular Plant Pathology"
+    volume: 113
+    start: 101604
+    year: 2021
+    doi: "10.1016/j.pmpp.2021.101604"
+    url: "https://doi.org/10.1016/j.pmpp.2021.101604"
+    notes: >-
+      The method VirusMAPPER reimplements. The MIT licence of this repository
+      covers its source code and does not replace the rights in this article.
+  - type: software
+    title: "Plant Virus Detection Pipeline (PVDP)"
+    authors:
+      - family-names: "Gutiérrez"
+        given-names: "P."
+      - family-names: "Rivillas"
+        given-names: "A."
+      - family-names: "Tejada"
+        given-names: "D."
+      - family-names: "Giraldo"
+        given-names: "S."
+      - family-names: "Restrepo"
+        given-names: "A."
+      - family-names: "Ospina"
+        given-names: "M."
+      - family-names: "Cadavid"
+        given-names: "S."
+      - family-names: "Gallo"
+        given-names: "Y."
+      - family-names: "Marín"
+        given-names: "M."
+    repository-code: "https://github.com/ARYrt/Plant-Virus-Detection-Pipeline"
+    year: 2020
+    notes: >-
+      The repository of the pipeline described in the article. It is referenced
+      here. No source file and no database of the pipeline is included in
+      VirusMAPPER.

@@ -74,6 +74,8 @@ def data_home():
 
 
 def cache_home():
+    """Return the system folder for cached files, or the one set in VIRUSMAPPER_CACHE."""
+
     override = os.environ.get("VIRUSMAPPER_CACHE")
     if override:
         return os.path.abspath(os.path.expanduser(override))
@@ -88,6 +90,8 @@ def cache_home():
 
 
 def default_output_root():
+    """Return the default folder for results, inside the data folder."""
+
     return os.path.join(data_home(), "results")
 
 
@@ -187,7 +191,9 @@ def parse_results_folder(name):
 
 
 def run_workspace(output_root, folder):
-    """Per-run directory. Temporary files are per run, never shared.
+    """Create the folder for one run and return its path.
+
+    Per-run directory. Temporary files are per run, never shared.
 
     The legacy temp files -- ``tempQuery.fasta``, ``tempSubject.fasta``,
     ``tempOut.txt`` -- were fixed paths in one shared directory, so two runs
@@ -199,8 +205,12 @@ def run_workspace(output_root, folder):
 
 
 def new_run_id():
+    """Return a new random run id of 12 hexadecimal characters."""
+
     return uuid.uuid4().hex[:12]
 
 
 def scratch_dir(prefix="virusmapper-"):
+    """Create a new temporary folder and return its path."""
+
     return tempfile.mkdtemp(prefix=prefix)

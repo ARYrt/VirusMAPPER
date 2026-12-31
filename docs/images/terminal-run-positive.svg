@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 811" width="1010" height="811" role="img" aria-label="virusmapper run on the bundled positive sample">
+<title>virusmapper run on the bundled positive sample</title>
+<rect x="0.5" y="0.5" width="1009" height="810" rx="8" fill="#0f131c" stroke="#313b50"/>
+<path d="M0.5 34 V8.5 a8 8 0 0 1 8 -8 H1001 a8 8 0 0 1 8 8 V34 Z" fill="#1e2533" stroke="#313b50"/>
+<circle cx="20" cy="17" r="5.5" fill="#ff5f57"/>
+<circle cx="38" cy="17" r="5.5" fill="#febc2e"/>
+<circle cx="56" cy="17" r="5.5" fill="#28c840"/>
+<text x="505" y="22" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12" fill="#909db5">virusmapper run on the bundled positive sample</text>
+<g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="14">
+<text x="18" y="66" fill="#5ac8fa" font-weight="600" textLength="974.4" lengthAdjust="spacing">$ virusmapper run --r1 testdata/reads/demo_positive_R1.fastq.gz --r2 testdata/reads/demo_positive_R2.fastq.gz --db t</text>
+<text x="18" y="85" fill="#5ac8fa" font-weight="600" textLength="260.4" lengthAdjust="spacing">estdata/catalogue --out results</text>
+<text x="18" y="104" fill="#edf2fc" textLength="193.2" lengthAdjust="spacing">VirusMAPPER 2.0, v2.0.0</text>
+<text x="18" y="123" fill="#edf2fc" textLength="319.2" lengthAdjust="spacing">Screening and triage. Not a diagnosis.</text>
+<text x="18" y="161" fill="#edf2fc" textLength="453.6" lengthAdjust="spacing">  reads       testdata/reads/demo_positive_R1.fastq.gz</text>
+<text x="18" y="180" fill="#edf2fc" textLength="453.6" lengthAdjust="spacing">              testdata/reads/demo_positive_R2.fastq.gz</text>
+<text x="18" y="199" fill="#edf2fc" textLength="268.8" lengthAdjust="spacing">  catalogue   testdata/catalogue</text>
+<text x="18" y="218" fill="#edf2fc" textLength="411.6" lengthAdjust="spacing">  host        none given, so no reads are removed</text>
+<text x="18" y="237" fill="#edf2fc" textLength="176.4" lengthAdjust="spacing">  results     results</text>
+<text x="18" y="275" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [1/5] Grouping identical reads ....... 4,800 reads, 4,097 different    0.05 s</text>
+<text x="18" y="294" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [2/5] Removing host reads ............ skipped (no host database)           -</text>
+<text x="18" y="313" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [3/5] Searching the catalogue ........ 4,097 alignments kept           0.56 s</text>
+<text x="18" y="332" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [4/5] Scoring each reference ......... 2 references                    0.12 s</text>
+<text x="18" y="351" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  [5/5] Writing the files .............. 7 files                         0.02 s</text>
+<text x="18" y="389" fill="#edf2fc" textLength="168.0" lengthAdjust="spacing">  Finished in 0.79 s</text>
+<text x="18" y="427" fill="#edf2fc" textLength="621.6" lengthAdjust="spacing">! VirusMAPPER is a screening and triage tool, not a diagnostic. It reports</text>
+<text x="18" y="446" fill="#edf2fc" textLength="655.2" lengthAdjust="spacing">! sequence similarity between reads and a reference catalogue. High-throughput</text>
+<text x="18" y="465" fill="#edf2fc" textLength="672.0" lengthAdjust="spacing">! sequencing does not establish causality. Confirm every reported record with an</text>
+<text x="18" y="484" fill="#edf2fc" textLength="378.0" lengthAdjust="spacing">! independent targeted assay (EPPO PM 7/151).</text>
+<text x="18" y="522" fill="#edf2fc" textLength="277.2" lengthAdjust="spacing">VirusMAPPER 2.0, run c35b48702c82</text>
+<text x="18" y="541" fill="#edf2fc" textLength="201.6" lengthAdjust="spacing">sample: demo_positive_R1</text>
+<text x="18" y="560" fill="#edf2fc" textLength="445.2" lengthAdjust="spacing">catalogue: virusmapper-demo 1 (5 references searched)</text>
+<text x="18" y="579" fill="#edf2fc" textLength="176.4" lengthAdjust="spacing">catalogue class: demo</text>
+<text x="18" y="598" fill="#edf2fc" textLength="663.6" lengthAdjust="spacing">  ! The five-genome demo catalogue shipped for the walkthrough. Not a screening</text>
+<text x="18" y="617" fill="#edf2fc" textLength="109.2" lengthAdjust="spacing">  ! database.</text>
+<text x="18" y="636" fill="#edf2fc" textLength="327.6" lengthAdjust="spacing">reads: 4,800 total, 4,097 non-redundant</text>
+<text x="18" y="655" fill="#edf2fc" textLength="361.2" lengthAdjust="spacing">host subtraction: none (no --host-db given)</text>
+<text x="18" y="693" fill="#edf2fc" textLength="739.2" lengthAdjust="spacing">Reads aligned to the following references. This is sequence similarity, not a diagnosis.</text>
+<text x="18" y="731" fill="#edf2fc" textLength="890.4" lengthAdjust="spacing">ACCESSION      CLOSEST REFERENCE              CALL                READS        RPM  BREADTH   IDENT   CONF</text>
+<text x="18" y="750" fill="#edf2fc" textLength="882.0" lengthAdjust="spacing">NC_001616.1    Potato virus Y                 detected             2400   500000.0    99.7%   97.2% 100.0</text>
+<text x="18" y="769" fill="#edf2fc" textLength="882.0" lengthAdjust="spacing">NC_011620.1    Potato virus X                 detected             2400   500000.0   100.0%   97.1% 100.0</text>
+<text x="18" y="788" fill="#909db5" textLength="42.0" lengthAdjust="spacing">[...]</text>
+</g>
+</svg>

@@ -13,6 +13,7 @@
 # entry point appends their folder to PATH, so a user who already has BLAST+
 # installed is not overridden by surprise. See packaging/entrypoint.py.
 
+import importlib.util
 import os
 import sys
 
@@ -41,24 +42,25 @@ datas = []
 if os.path.isdir(VENDOR):
     datas.append((os.path.join(VENDOR, "BLAST_VERSION.txt"), "blast"))
 
+# The page the window shows, at the path virusmapper.gui.server looks for it.
+datas.append((os.path.join(ROOT, "virusmapper", "gui", "web"), "virusmapper/gui/web"))
+
+# Imported lazily by `virusmapper gui`, so the analysis does not see them.
+hidden = ["virusmapper.app", "virusmapper.gui.window", "virusmapper.gui.server"]
+# Optional, and only where it is installed when the bundle is built. Without
+# it the window opens in Edge, Chrome or the default browser.
+if importlib.util.find_spec("webview"):
+    hidden.append("webview")
+
 analysis = Analysis(  # noqa: F821
     [os.path.join(ROOT, "packaging", "entrypoint.py")],
     pathex=[ROOT],
     binaries=binaries,
     datas=datas,
-    # tkinter is imported lazily by `virusmapper gui` and must be collected, but
-    # matplotlib is genuinely optional: the coverage figures are skipped when it
-    # is absent, and including it triples the bundle.
-    hiddenimports=[
-        "tkinter", "tkinter.filedialog", "tkinter.messagebox", "tkinter.ttk",
-        # Imported lazily by `virusmapper gui`, so the analysis does not see them.
-        "virusmapper.app", "virusmapper.ui", "virusmapper.guiconfig",
-        "virusmapper.workflow",
-    ],
-    # The window needs only tkinter. Pillow was imported by the first version
-    # of the window and excluded here, so `virusmapper gui` could not have
-    # started from a bundle.
-    excludes=["matplotlib", "seaborn", "numpy", "pandas", "PIL", "pytest"],
+    hiddenimports=hidden,
+    # The window is a page, so no UI toolkit is collected, and the engine is
+    # standard library only.
+    excludes=["tkinter", "matplotlib", "seaborn", "numpy", "pandas", "PIL", "pytest"],
     noarchive=False,
 )
 pyz = PYZ(analysis.pure)  # noqa: F821
@@ -81,8 +83,24 @@ executable = EXE(  # noqa: F821
     entitlements_file=None,
 )
 
+# The same program without a console, for the people who double-click. The entry
+# point opens the window when it is started under this name. It is not called
+# `VirusMAPPER`, which is the same file as `virusmapper` on Windows and macOS.
+window = EXE(  # noqa: F821
+    pyz,
+    analysis.scripts,
+    [],
+    exclude_binaries=True,
+    name="virusmapper-window",
+    console=False,
+    icon=os.path.join(ROOT, "virusmapper", "gui", "web", "icon.ico") if PLATFORM == "windows" else None,
+    codesign_identity=None,
+    entitlements_file=None,
+)
+
 collected = COLLECT(  # noqa: F821
     executable,
+    window,
     analysis.binaries,
     analysis.datas,
     name="VirusMAPPER",
@@ -105,5 +123,9 @@ for folder in ("testdata", "docs"):
         os.path.join(ROOT, folder), target,
         ignore=shutil.ignore_patterns("sequences.n??", "__pycache__"),
     )
-for document in ("README.md", "CHANGELOG.md"):
+# The licence travels with every copy, and the notice with it.
+for document in ("README.md", "LICENSE", "NOTICE"):
     shutil.copy(os.path.join(ROOT, document), os.path.join(collected.name, document))
+# For a menu entry on Linux or macOS. Windows has the icon inside the .exe.
+shutil.copy(os.path.join(ROOT, "virusmapper", "gui", "web", "icon.svg"),
+            os.path.join(collected.name, "virusmapper.svg"))

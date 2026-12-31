@@ -1,4 +1,4 @@
-# VirusMAPPER on Windows 11 — first run
+# VirusMAPPER 2.0 on Windows 11 — first run
 
 Everything here uses the test files that come with the download. Nothing is
 sent anywhere. No internet connection is needed after the download.
@@ -9,6 +9,11 @@ sent anywhere. No internet connection is needed after the download.
 > independent targeted assay, as EPPO PM 7/151 asks. No sensitivity, false
 > positive rate or limit of detection is stated for it, because none has been
 > measured.
+
+> **Only want the window?** No release has been published yet, so the short way
+> is the one in the [README](../README.md#start-here): download the ZIP and
+> double-click **Start VirusMAPPER** in the unpacked folder. This page is the
+> longer way, for the packaged download and the command line.
 
 About fifteen minutes, most of it reading. Read section 1 before you start,
 because Windows will interrupt you and it helps to know why.
@@ -44,7 +49,7 @@ PC". Click **More info**, then **Run anyway**. The publisher will show as
 flagged by heuristics, because malware uses the same packer. If your antivirus
 quarantines `virusmapper.exe`, that is a false positive from the packing
 method, not a detection of anything in the code. You can add an exclusion for
-the folder, or build from source instead (see `PACKAGING.md`).
+the folder, or build from source instead (see `docs/project/PACKAGING.md`).
 
 ### What to check instead of a signature
 
@@ -83,8 +88,8 @@ cd "$env:USERPROFILE\VirusMAPPER\virusmapper-<version>-windows-x64"
 ```
 
 Everything after this is typed into that window. A double-click does not run
-this program usefully — it is a command line tool, and it will tell you so and
-close.
+`virusmapper.exe` usefully — it is a command line tool, and it will tell you so
+and close. `virusmapper-window.exe` is the one to double-click; see section 9.
 
 ## 3. Check that it works
 
@@ -157,8 +162,47 @@ NC_001616.1    Potato virus Y                 detected             2400   500000
 NC_011620.1    Potato virus X                 detected             2400   500000.0   100.0%   97.1% 100.0
 ```
 
-The report opens with a four-line notice saying what the tool is, and closes
-with the same constraints in full. The table sits between them.
+The table is the middle of what the program prints. Before it, the program
+says what it is going to work on, and then writes one short line for each of
+its five steps:
+
+```
+VirusMAPPER 2.0, v2.0.0
+Screening and triage. Not a diagnosis.
+
+  reads       testdata\reads\demo_positive_R1.fastq.gz
+              testdata\reads\demo_positive_R2.fastq.gz
+  catalogue   testdata\catalogue
+  host        none given, so no reads are removed
+  results     .\my-first-run
+
+  [1/5] Grouping identical reads ....... 4,800 reads, 4,097 different    0.05 s
+  [2/5] Removing host reads ............ skipped (no host database)           -
+  [3/5] Searching the catalogue ........ 4,097 alignments kept           0.58 s
+  [4/5] Scoring each reference ......... 2 references                    0.13 s
+  [5/5] Writing the files .............. 7 files                         0.02 s
+
+  Finished in 0.82 s
+```
+
+The first lines repeat what you typed, so a wrong file is seen before the work
+starts. The name of a step appears when the step starts, and its result and its
+time when it ends, so you can always see which step is running. Step 3 is the
+search and is usually the longest. Removing host reads is always a line, also
+when you gave no host database, so that you can see it was left out and not
+forgotten. Your times will differ from these.
+
+After the steps comes the report: a four-line notice saying what the tool is,
+the table, the QC flags, and the same constraints in full. The last lines say
+where your files are and which one to open first. All of it is plain text with
+no colour, so you can paste it into a mail.
+
+A run that reached its end says `Done. The run finished without errors.` just
+above the lines about your files. If a step fails, its line ends with `stopped`
+and three short lines follow: `Not done.` says what happened, `What to do:`
+gives one thing to do, and `Detail:` keeps the exact message for whoever helps
+you. No report is printed then, because an empty list would look like a sample
+in which nothing was found.
 
 Reads aligned to two references, and the other three in the catalogue are not
 reported at all. That is the expected answer: this sample was simulated from
@@ -170,7 +214,7 @@ a row is the reference the reads sit closest to. Whether that species is what
 is in the sample is a judgement made from `CALL`, `IDENT` and the flags
 together, which is why they are printed on the same row.
 
-Look in the folder the last line of the output names. It is inside
+Look in the folder the output names under `Your files are in`. It is inside
 `.\my-first-run\` and is called
 `results-{kind}-{sample}-{database}-{date}-{time}-{id}`, for example
 `results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3`: `TEST`
@@ -258,6 +302,18 @@ catalogue, the first page is marked INCLUDES TEST RUNS.
 To write one run's PDF again, or a copy on white for printing, give its folder
 to `report` with `--pdf`, and add `--paper light` for the printing copy.
 
+Each read is counted for one reference: the one it fits best. When some reads
+of a reference fit another reference equally well, a line under its row says
+how many and names the other references; which of them is in the sample is not
+decided there. With a catalogue of your own the list can still get long,
+because one virus with many isolates in the catalogue has reads that fit
+different isolates best. When a run reports more than 20 references, the report
+and the PDF show one row per *name group* (references whose names start the
+same, such as every "Potato virus Y" record) and say how many references each
+group has. Nothing is dropped: every reference keeps its row in
+`SAMPLE_summary.tsv`, and `report` with `--full` shows them all. A name group
+is a way to read a long list, not a species assignment.
+
 ## 7. The arguments
 
 Every option is written down in **[docs\arguments.md](arguments.md)**, which is
@@ -287,18 +343,10 @@ Close and reopen the terminal. Then `virusmapper doctor` works from anywhere.
 Do not move `virusmapper.exe` out of its folder on its own — it needs the files
 beside it.
 
-**A Start menu shortcut for the window.** Right-click `virusmapper.exe`, *Send
-to → Desktop (create shortcut)*, then open the shortcut's **Properties** and
-add ` gui` to the end of the Target box, after the closing quote:
-
-```
-"C:\Users\<you>\VirusMAPPER\...\virusmapper.exe" gui
-```
-
-That opens the desktop window instead of closing immediately. Move the
-shortcut into
+**An icon for the window.** `virusmapper-window.exe`, in the same folder, opens
+the window with a double-click and no terminal. Right-click it, *Send to →
+Desktop (create shortcut)*. Move the shortcut into
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs` to get it in the Start menu.
-You can set an icon in the same Properties dialog.
 
 The command line is the real interface and the window is a convenience;
 anything the window can do, `run` can do.
@@ -309,20 +357,73 @@ anything the window can do, `run` can do.
 .\virusmapper.exe gui
 ```
 
-The window is a front end over the same engine. It shows the database it will
-search before you run anything, with a **Choose...** button to pick another
-catalogue folder, and it starts on the demo catalogue so that it works straight
-away. That demo catalogue is five genomes and the window says so. Choose your
-own before using it on real material; see [own-database.md](own-database.md).
+The window is a front end over the same engine. It names the database it will
+search before you run anything, with its class and size, and lets you choose or
+build another. It starts on the demo catalogue so that it works straight away.
+That demo catalogue is five genomes and the window says so. Choose your own
+before using it on real material; see [own-database.md](own-database.md).
 
-When a run finishes, the window opens the same text report the command line
-prints, word for word: the notice at the top, the table with `CALL`, `IDENT`
-and `CONF` on one row, the line under any record below the species
-demarcation, the QC flags, and the constraints at the foot. Coverage figures
-appear if `matplotlib` is installed and are skipped if it is not.
+The first start shows a short **welcome**. It has a switch for each of the two
+actions that are done by dragging, the rocket and the databases. With a switch
+off, a plain button or a click does the job. **Settings**, at the foot of the
+side panel, has the same switches and shows the welcome again.
+
+1. **New analysis.** Choose the read files, or take one of the bundled samples,
+   and choose a database.
+   The arrow beside **Databases** opens the list of databases: drag one into a
+   slot, or click it. One is enough. With two, three or four, the same reads are
+   searched once for each database, one after the other. You get one result for
+   each and one report that puts them side by side.
+   Then pull the rocket in the side panel up and let go: it lifts off and the
+   analysis starts. Your files stay on this computer. A short pull starts
+   nothing. *Start without dragging*, or Enter with the rocket selected, does
+   the same. If something is missing, the rocket is grey: press it and the
+   window shows what to choose.
+2. **While it runs**, a robot prepares, extracts, loads and reads
+   samples, following the steps of the run: collapse, search, score, write. A
+   tube in the rack fills for each tenth of the work. *Stop* ends the search.
+3. **The result** shows the call, the closest reference, the identity and the
+   flags in the same row, always. Choose a row for its depth along the genome
+   and what each flag means. *Below species level* means the reads are evidence
+   for the genus, not for the species named.
+4. **History** keeps every run, including runs made from the command line in
+   the same results folder. Search it, or filter it by result, database, date
+   and kind. **Calendar** shows one day, or a range with a second click. Tick two or more and press *One report of…* for a
+   single PDF and table over all of them. The **Report** tab of a
+   result shows its PDF inside the window, with zoom, and *Open PDF* opens it in
+   your PDF program. *Print version* is the same report on white.
+5. **Databases** adds or builds a catalogue. For a first one, *Build new* has
+   ready-made NCBI searches, with the steps in a small panel you can move and
+   leave open. Each question has a recommended answer, chosen already. With
+   FASTA files it is a table of names, and *Get a template* writes that table.
+6. **Disk space**, at the foot of the side panel, shows what the program, its
+   results and its databases take. `virusmapper storage` prints the same.
+   **Free up space** lists results and databases not used for 6 months,
+   1 year or 2 years. What you tick goes to the bin. Emptying the bin frees the
+   space.
+7. **Files** has VirusMAPPER's own folders and no others: results, databases, and
+   **My files** for what you want to keep beside them. Make folders, rename,
+   and drag things into a folder or press **Move…**. A result and a database
+   move whole. Nothing is written over, and **Undo** takes back the last move.
+   What you remove goes to the **Bin**, where **Put back** returns it to its
+   place. Files are deleted only when you empty the bin and type DELETE.
+8. **Report a bug**, at the foot of the side panel, writes the report for you to
+   send. It leaves file names and folders out.
+9. **About** shows how a run works, as a diagram, and has the credits.
+10. **Quit**, at the foot of the side panel, closes the program. It asks first, and
+    tells you if something is still running.
+
+The notice at the foot of the window never goes away: every record needs an
+independent targeted assay, as EPPO PM 7/151 asks. *Copy*, over a result, gives the
+text report the command line prints, word for word.
+
+The window runs on this computer only. Your reads and results never leave it,
+and no installation is needed: it uses the web view, Edge or Chrome the computer already has, and
+otherwise your default browser. `virusmapper gui --mode browser` asks for the
+browser directly.
 
 The command line is the real interface and the window is a convenience;
-anything the window can do, `run` can do.
+anything the window can do, the command line can do.
 
 ## Installing from source instead
 
@@ -342,8 +443,7 @@ py -m venv .venv
 .\.venv\Scripts\python -m pip install -e .
 ```
 
-No licence has been granted yet, so reading and trying the code is fine and
-redistributing it is not. Nothing else is installed with it, because
+The code is under the MIT licence (the `LICENSE` file). Nothing else is installed with it, because
 the engine uses only the standard library.
 
 BLAST+ does not come with a source install. Fetch NCBI's own build into the
@@ -360,10 +460,21 @@ and Windows reports that only as exit status 3221225781. The script finishes
 by starting `blastn` with nothing else on `PATH` to lean on, and stops with an
 error if it does not start.
 
-Put both folders on `PATH` for this terminal:
+VirusMAPPER looks in the `blast` folder of the checkout by itself, so BLAST+
+needs no `PATH` step. If you skip the download above, the first command that
+needs BLAST+ offers to make it for you.
+
+If the download cannot be made, the command says why in plain words and what
+to do. It tries three times before it gives up. On a computer that has no
+internet, copy the folder `blast` from a VirusMAPPER folder on another computer
+with the same system into this one, and run `doctor`: it starts each program
+and says whether it works here.
+
+Put the environment's folder on `PATH` for this terminal, so that `virusmapper`
+is found:
 
 ```powershell
-$env:Path = "$PWD\.venv\Scripts;$PWD\blast;$env:Path"
+$env:Path = "$PWD\.venv\Scripts;$env:Path"
 ```
 
 Then check it, from the top of the checkout:
@@ -376,11 +487,11 @@ From here on, **type `virusmapper` wherever this page says
 `.\virusmapper.exe`**. Every step from section 3 onward is otherwise the same,
 and `testdata\` is at the top of the checkout. The `$env:Path` line lasts
 until you close the terminal; section 8 shows how to make a `PATH` change
-permanent, using these two folders instead of the download's.
+permanent, using this folder instead of the download's.
 
-The window needs `tkinter`, which the python.org installer includes. Coverage
-figures need `matplotlib`:
-`.\.venv\Scripts\python -m pip install -e ".[report]"`.
+The window needs nothing more: it opens in Edge, which Windows has. For a native
+window with the Windows file dialogs, add
+`.\.venv\Scripts\python -m pip install -e ".[gui]"`.
 
 ## If something goes wrong
 
@@ -393,7 +504,7 @@ figures need `matplotlib`:
 | `[FAIL] blastn` in `doctor`, or `blastn exited with status 3221225781` | `blastn.exe` is there but its `.dll` files are not beside it. In the download they are in `_internal\blast`; from source, run `fetch_blast.py` again |
 | a message about an index it cannot read | `db index --force` on that catalogue |
 | very long paths failing | move the folder closer to `C:\`, or enable long paths |
-| the window closes instantly | you double-clicked it. Use a terminal, or add ` gui` |
+| the window closes instantly | you double-clicked it. Use a terminal, or double-click `virusmapper-window.exe` |
 
 ## What this tool does not tell you
 
@@ -418,6 +529,6 @@ every output is chosen so that it cannot be mistaken for one.
 - **An empty table is not a clean bill of health.** A virus that is not in the
   catalogue cannot be reported.
 
-The derivation of the score is in `DATA_CONTRACT.md` section 4.2. The limits
+The derivation of the score is in `docs/project/DATA_CONTRACT.md` section 4.2. The limits
 above are written once, in `virusmapper/core/constraints.py`, and every output
 takes its wording from there.

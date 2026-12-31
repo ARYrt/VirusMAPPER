@@ -1,12 +1,16 @@
 [build-system]
-requires = ["setuptools>=68"]
+# 77 is the first setuptools that reads `license` as an SPDX name and knows
+# `license-files`, which is what puts LICENSE and NOTICE inside every wheel.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "virusmapper"
-version = "2.0.0.dev0"
+version = "2.0.0"
 description = "Reference-guided detection of plant viruses in sequencing reads"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.9"
 authors = [{ name = "Ary Rivillas", email = "amrivillast@unal.edu.co" }]
 keywords = ["bioinformatics", "plant virology", "virus detection", "BLAST"]
@@ -22,12 +26,10 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-# Coverage plots. matplotlib only; seaborn was listed and is imported nowhere.
-report = ["matplotlib>=3.6,<4"]
-# The optional desktop window needs only tkinter, which comes with Python.
-# matplotlib adds the coverage figures and is skipped when absent. Pillow was
-# listed here and is no longer imported: Tk reads PNG by itself.
-gui = ["matplotlib>=3.6,<4"]
+# The optional window needs nothing from here: without it the page opens in Edge,
+# Chrome or the default browser. pywebview gives it a native window and the
+# operating system's own file dialogs.
+gui = ["pywebview>=5,<7"]
 dev = ["pytest>=7", "ruff>=0.4"]
 
 [project.scripts]
@@ -36,7 +38,10 @@ virusmapper = "virusmapper.cli:main"
 [tool.setuptools]
 # virusmapper.simulate was missing, so an installed copy had no
 # `virusmapper simulate` and could not regenerate the test files.
-packages = ["virusmapper", "virusmapper.core", "virusmapper.simulate"]
+packages = ["virusmapper", "virusmapper.core", "virusmapper.gui", "virusmapper.simulate"]
+
+[tool.setuptools.package-data]
+"virusmapper.gui" = ["web/*", "web/fonts/*", "web/loader/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -51,8 +56,3 @@ target-version = "py39"
 # the thesis version, so UP031 is not selected.
 select = ["E", "F", "W", "I", "B", "A"]
 ignore = ["E741"]
-
-[tool.ruff.lint.per-file-ignores]
-# The About tab carries the funding acknowledgement verbatim from the thesis
-# version; rewrapping it would change the text users see.
-"virusmapper/ui.py" = ["E501"]
