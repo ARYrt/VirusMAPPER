@@ -79,6 +79,7 @@ class FilesTests(unittest.TestCase):
 
         self.assertEqual(offered(183), ["databases/idle", "results/old", "results/sorted/older"])
         self.assertEqual(offered(365), ["databases/idle", "results/sorted/older"])
+        self.assertEqual(offered(730), [])
         self.files.restore(self.files.discard(offered(183)))
         self.assertEqual(offered(365), ["databases/idle", "results/sorted/older"])
 

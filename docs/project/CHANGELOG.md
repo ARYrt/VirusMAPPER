@@ -133,8 +133,8 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 ### A tool to free disk space
 
 - *Disk space* has **Free up space**. It lists results and databases that nobody
-  has used for 6 months or for 1 year, with their size. Nothing is ticked for
-  you. What you tick goes to the bin, and only emptying the bin deletes it.
+  has used for 6 months, 1 year or 2 years, with their size. Nothing is ticked
+  for you. What you tick goes to the bin, and only emptying the bin deletes it.
 - A database counts from the last result made with it. The demo database, *My
   files* and folders of your own are never listed.
 
