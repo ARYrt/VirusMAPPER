@@ -93,7 +93,7 @@ window = EXE(  # noqa: F821
     exclude_binaries=True,
     name="virusmapper-window",
     console=False,
-    icon=os.path.join(ROOT, "packaging", "virusmapper.ico") if PLATFORM == "windows" else None,
+    icon=os.path.join(ROOT, "virusmapper", "gui", "web", "icon.ico") if PLATFORM == "windows" else None,
     codesign_identity=None,
     entitlements_file=None,
 )
