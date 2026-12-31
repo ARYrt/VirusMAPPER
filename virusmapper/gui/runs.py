@@ -188,8 +188,9 @@ def load(directory):
     payload = _read_json(results)
     manifest = _read_json(os.path.join(directory, MANIFEST))
     for record in payload["viruses"]:
-        # The sentence every other interface prints, in the same words.
+        # The sentences every other interface prints, in the same words.
         record["note"] = report.below_demarcation_note(record)
+        record["tied_note"] = report.tied_note(record)
     files = [
         {"name": name, "bytes": os.path.getsize(os.path.join(directory, name))}
         for name in sorted(os.listdir(directory))

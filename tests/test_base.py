@@ -69,13 +69,7 @@ BLAST_PROGRAMS = frozenset(tools.REQUIRED + tools.OPTIONAL)
 #: Real cases that break a base rule today, in files that this piece of work
 #: did not change. A test that meets one of them passes while the case is
 #: still broken and fails when it is mended, so that its line is taken out.
-KNOWN_UNTIL_FIXED = {
-    # virusmapper/gui/window.py, line 57, in open_window(): one line of its own
-    # ("No window could be opened. Try `virusmapper gui --mode browser`.") and
-    # the exit code 1. It is not the plain form: no "Not done.", no "What to do:".
-    "gui --mode window, when no window can be opened":
-        "virusmapper/gui/window.py:57",
-}
+KNOWN_UNTIL_FIXED = {}
 
 
 def check(test, case, holds, message):

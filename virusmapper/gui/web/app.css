@@ -318,3 +318,34 @@ details > summary::before { border-color: var(--unal); }
 @media (max-width: 1040px) { .file-date { display: none; } }
 /* a low window: every page of the program stays in sight */
 @media (max-height: 700px) { .nav-item { padding-block: 5px; } .brand { padding-bottom: 10px; } .launch { padding-top: 8px; } .launch-pad { flex-basis: 84px; min-height: 84px; } }
+
+/* A question whose recommended answer comes first and is already chosen. */
+.options { gap: 8px; }
+.option { border: 1px solid var(--line); border-radius: 11px; padding: 10px 13px; }
+.option.on { border-color: var(--accent); background: var(--accent-soft); }
+.option > label { display: flex; gap: 10px; align-items: flex-start; }
+.option input { margin-top: 3px; accent-color: var(--accent); }
+.option label .small { display: block; }
+.option em { font-style: normal; font-size: 11px; font-weight: 600; margin-left: 8px; padding: 1px 8px; border-radius: 9px; background: var(--accent-deep); color: #fff; }
+.option-more { margin: 8px 0 2px 24px; } .option-more[hidden] { display: none; }
+.option-more li .button { margin-right: 8px; } .option-more ol { margin: 0; padding-left: 18px; display: grid; gap: 7px; }
+.beside-link { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.notes { border: 1px solid var(--line); border-radius: 11px; } .notes > summary { padding: 10px 13px; }
+.notes-body { display: grid; gap: 12px; padding: 2px 13px 13px; }
+.old { display: flex; gap: 11px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line-soft); } .old:first-child { border-top: 0; }
+.old .grow { flex: 1; min-width: 0; } .old .grow > * { display: block; } #old-list { max-height: 330px; overflow: auto; }
+.beside-link .grow { flex: 1; }
+
+/* The calendar in History, and the slot number on a chosen database. */
+.calendar { position: relative; } .calendar > .button { display: flex; gap: 8px; align-items: center; height: 100%; } .calendar > .button.chosen { border-color: var(--accent); }
+.calendar-panel { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: 268px; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 13px; box-shadow: var(--lift); }
+.calendar-panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; } .calendar-panel header .button { padding: 2px 11px; } .calendar-panel p { margin: 8px 0 0; text-align: center; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; text-align: center; } .days i { font-style: normal; font-size: 11px; color: var(--ink-3); padding-bottom: 3px; }
+.days button { position: relative; border: 0; background: none; height: 32px; border-radius: 8px; color: var(--ink); } .days button:disabled { color: var(--ink-3); opacity: .45; } .days button:not(:disabled):not(.inside):hover { background: var(--mute-soft); }
+.days .has-runs::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--accent-2); }
+.days button.inside { background: var(--accent-soft); border-radius: 0; } .days button.edge { background: var(--accent-deep); color: #fff; border-radius: 8px; } .days .edge.has-runs::after { background: #fff; }
+.shelf-item em { margin-left: auto; flex: none; min-width: 18px; height: 18px; border-radius: 9px; font-style: normal; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; background: var(--accent-deep); color: #fff; }
+.shelf-item[aria-pressed="true"] { background: var(--accent-soft); }
+.calendar-panel.rightwards { right: auto; left: 0; } .filters[role="search"] { gap: 8px; } .filters[role="search"] > input { flex-basis: 130px; }
+.goodbye { min-height: 100vh; width: 100vw; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; } .goodbye h1, .goodbye p { margin: 0; }
+.foot-does .version { flex-basis: auto; border: 0; padding: 0; margin: 0; }

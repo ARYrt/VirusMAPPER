@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -279,6 +280,35 @@ class OpeningTests(GuiTestCase):
             self.assertEqual(window.open_window(mode="window"), 1)
             self.assertEqual(tab.call_count, 1)
 
+    def test_quit_ends_the_window_and_the_program(self):
+        application = server.Application()
+        browser = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(browser.wait)
+        self.addCleanup(browser.kill)
+        waiting = mock.patch.object(browser, "wait", side_effect=subprocess.TimeoutExpired("", 3))
+        self.assertEqual(application.api_quit({}), {})
+        with waiting:
+            window._until_it_ends(application, browser)
+        self.assertIsNotNone(browser.wait(10), "the window outlived Quit")
+        window._until_the_page_leaves(application)
+
+    def test_the_x_is_held_back_only_while_something_runs(self):
+        application, shown = server.Application(), mock.MagicMock()
+        handlers = []
+        shown.events.closing.__iadd__.side_effect = lambda one: handlers.append(one)
+        asked = threading.Event()
+        shown.evaluate_js.side_effect = lambda _text: asked.set()
+        gone = threading.Event()
+        shown.destroy.side_effect = gone.set
+        window._ask_before_closing(application, shown)
+        self.assertTrue(handlers[0](), "an idle window did not close")
+        with mock.patch.object(type(application.runner), "busy", True):
+            self.assertFalse(handlers[0]())
+            self.assertTrue(asked.wait(5), "the question was not shown")
+            application.api_quit({})
+            self.assertTrue(handlers[0]())
+        self.assertTrue(gone.wait(5), "Quit left the window open")
+
 
 @unittest.skipUnless(HAS_BLAST, "BLAST+ is not installed")
 class RunTests(GuiTestCase):
@@ -307,6 +337,21 @@ class RunTests(GuiTestCase):
         self.assertEqual(call["count"], 1)
         self.assertAlmostEqual(call["identity"][0], record["identity"]["mean_percent"])
         self.assertIn("ref_below_species_demarcation", call["flags"])
+
+    def test_reads_that_fit_two_references_are_said_in_the_words_of_the_report(self):
+        self.start("positive")
+        directory = self.finish(self.runner)["result"]["directory"]
+        self.assertIsNone(runs.load(directory)["payload"]["viruses"][0]["tied_note"])
+        path = runs._results_file(directory)
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        payload["viruses"][0]["reads"]["tied"] = 7
+        payload["viruses"][0]["tied_with"] = ["NC_000001.1"]
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+        record = runs.load(directory)["payload"]["viruses"][0]
+        self.assertEqual(record["tied_note"], report.tied_note(record))
+        self.assertIn("fit another reference equally well (NC_000001.1)", record["tied_note"])
 
     def test_the_drawn_depth_agrees_with_the_engine(self):
         result = pipeline.run(r1=reads("positive", 1), r2=reads("positive", 2),

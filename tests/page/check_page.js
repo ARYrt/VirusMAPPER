@@ -117,6 +117,9 @@ const [address, shots] = process.argv.slice(2);
   assert(await drag([700, 400]), "a dragged database was not taken");
   assert.strictEqual(await drag([100, 700]), null, "a database let go elsewhere was taken");
   await page.locator(".shelf-item").first().click(); assert(await chosen(), "a click did not take the database");
+  // A second click takes it out again.
+  await page.locator(".shelf-item").first().click(); assert.strictEqual(await chosen(), null, "a second click left the database in"); assert.strictEqual(await page.locator(".shelf-item").first().getAttribute("aria-pressed"), "false");
+  await page.locator(".shelf-item").first().click(); assert(await chosen());
   // A long list: a search box beside it, and only the chosen one on the analysis.
   const real = await page.evaluate(() => { const kept = app.state.databases; app.state.databases = [...kept, ...Array.from({ length: 24 }, (_x, i) => ({ ...kept[0], kind: "custom", name: "Potato set " + (i + 1), path: "/sets/" + (i + 1), built_at: "2026-11-05T10:00:00Z" }))]; navigation(); viewNew(); return kept; });
   assert.strictEqual(await page.locator("#databases-card .slot.filled").count(), 1); assert.strictEqual(await page.locator(".shelf-item:visible").count(), 25);
@@ -243,6 +246,17 @@ const [address, shots] = process.argv.slice(2);
   await page.fill("#history-words", "no such run"); await page.waitForSelector("text=No run matches");
   await page.click("#history-clear");
   await page.selectOption("#history-kind", "TEST"); assert.strictEqual(await rows(), all - 2, "the runs on the demo database are tests, the two on other databases are not"); await page.click("#history-clear");
+  // The calendar: one click is a day, two are a range, and it takes the place of the list of periods.
+  const dayBefore = (days) => page.evaluate((n) => { const day = new Date(); day.setDate(day.getDate() - n); return dayOf(day); }, days);
+  const [thisDay, dayAgo] = [await dayBefore(0), await dayBefore(1)], pressed = () => page.locator(".days .inside").count();
+  await page.selectOption("#history-since", "7"); await page.click("#history-calendar"); await page.click(`[data-day="${thisDay}"]`);
+  assert.strictEqual(await page.inputValue("#history-since"), ""); assert(await rows() > 0, "today's runs"); assert(await page.locator(".days .has-runs").count() > 0);
+  if (dayAgo.slice(0, 7) === thisDay.slice(0, 7)) {
+    await page.click(`[data-day="${dayAgo}"]`); assert.strictEqual(await pressed(), 2, "no range"); assert.strictEqual(await rows(), all); await page.waitForTimeout(150); await shot("window-calendar");
+    await page.click(`[data-day="${dayAgo}"]`); assert.strictEqual(await rows(), 0, "a day without runs shows some");
+  }
+  await page.click("#month-before"); assert(await page.locator("#month-after").isEnabled()); await page.keyboard.press("Escape"); assert.strictEqual(await page.locator(".calendar-panel").count(), 0);
+  await page.selectOption("#history-since", "7"); assert.strictEqual(await page.locator("#history-calendar").innerText(), "Calendar"); await page.click("#history-clear"); assert.strictEqual(await rows(), all);
   assert(await page.locator("#together").isDisabled(), "a joint report was offered over nothing");
   const ticks = page.locator(".run input[type=checkbox]");
   await ticks.nth(1).check(); await ticks.nth(2).check();
@@ -280,7 +294,10 @@ const [address, shots] = process.argv.slice(2);
   // The steps are out of the way until asked for, then stay beside the form.
   assert.strictEqual(await page.locator(".sheet ol").count(), 0, "the steps lengthen the form");
   const form = await page.locator(".sheet .inside").evaluate((node) => node.scrollHeight - node.clientHeight);
-  await page.fill('.sheet input[type="text"] >> nth=0', "first");
+  const needed = () => page.locator("#still-needed").innerText(), ready = () => page.locator('.sheet footer button:has-text("Build")').isEnabled();
+  assert.strictEqual(await needed(), "Give it a name."); assert.strictEqual(await page.locator(".option").count(), 0, "questions come before the files");
+  await page.fill('.sheet input[type="text"] >> nth=0', "first"); assert.strictEqual(await needed(), "Choose the sequence files.");
+  await page.click(".notes > summary");
   await page.click("#ncbi-link");
   await page.click("#ncbi-open");
   assert(await page.locator("#ncbi-steps ol li").count() > 4, "the steps for a first database are missing");
@@ -315,11 +332,25 @@ const [address, shots] = process.argv.slice(2);
   };
   const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vm-template-")));
   await page.click('button:has-text("Choose files")'); await choose(path.resolve("testdata", "catalogue"), "sequences.fasta");
-  await page.click("#make-template"); await choose(folder);
+  // For FASTA the table is recommended, and the build waits for it or for the other answer.
+  await page.waitForSelector("#options-names");
+  assert.deepStrictEqual(await page.locator(".option:has(em) b").allInnerTexts(), ["Add a table with the names"]);
+  assert(!(await ready()) && /^Choose the table/.test(await needed()));
+  await page.check('input[name="names"][value="files"]'); assert(await ready(), "the build waits for a table nobody wants"); assert(!(await page.locator("#make-template").isVisible()));
+  await page.check('input[name="names"][value="table"]'); await page.click("#make-template"); await choose(folder);
   await page.waitForSelector('#toast:has-text("metadata_template.csv is ready, with 5 rows")');
   await page.waitForTimeout(300); await shot("window-build-form");
   await page.click('button:has-text("Choose table")'); await choose(folder, "metadata_template.csv");
-  await page.waitForSelector('.sheet :text("Chosen: metadata_template.csv")');
+  await page.waitForSelector('.sheet :text("Chosen: metadata_template.csv")'); assert(await ready());
+  // A file that is neither kind is refused, and the answers so far stay.
+  fs.writeFileSync(path.join(folder, "wrong.fasta"), "hello\n"); await page.click('button:has-text("Change files")'); await choose(folder, "wrong.fasta");
+  await page.waitForSelector(".sheet :text(\"Chosen: metadata_template.csv\")"); assert(await ready(), "a wrong file emptied the form");
+  assert(problems.length === 1 && /status of 400/.test(problems[0]), problems.join()); problems.length = 0;
+  // For GenBank there is nothing to do, and the marked records stay out.
+  const records = path.join(folder, "records.gb"); fs.writeFileSync(records, "LOCUS       X 4 bp DNA linear VRL\n//\n");
+  await page.click('button:has-text("Change files")'); await choose(folder, "records.gb"); await page.waitForSelector("#options-unverified");
+  assert.deepStrictEqual(await page.locator(".option.on b").allInnerTexts(), ["Take them from the GenBank files", "Leave them out"]); assert(await ready());
+  await page.waitForTimeout(300); await shot("window-build-genbank");
   await page.click("#ncbi-link");
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
   assert.strictEqual(await page.locator("#ncbi-steps, .sheet").count(), 0);
@@ -365,7 +396,20 @@ const [address, shots] = process.argv.slice(2);
   await shot("window-disk-info");
   await page.click("#storage"); await page.waitForSelector(".storage-total");
   assert(/Databases and their search indexes/.test(await page.locator(".sheet").innerText()));
-  await page.waitForTimeout(250); await shot("window-storage"); await page.click('.sheet footer button:has-text("Close")');
+  await page.waitForTimeout(250); await shot("window-storage");
+  // Old results go to the bin by hand, and come back.
+  const home = await page.evaluate(() => app.storage.data_folder);
+  for (const [name, days, size] of [["results-RUN-greenhouse_4-local_potato", 240, 180000], ["results-RUN-field_12-local_potato", 500, 420000]]) {
+    const old = path.join(home, "results", name), at = Date.now() / 1000 - days * 86400; fs.mkdirSync(old, { recursive: true });
+    fs.writeFileSync(path.join(old, "run_manifest.json"), '{"status": "completed"}'); fs.writeFileSync(path.join(old, "report.pdf"), "x".repeat(size));
+    for (const file of fs.readdirSync(old)) fs.utimesSync(path.join(old, file), at, at);
+  }
+  await page.click("#free-space"); await page.waitForSelector("#old-list .old");
+  assert.strictEqual(await page.locator("#old-list .old").count(), 2); assert(await page.locator("#old-go").isDisabled(), "old results are chosen for the person");
+  await page.click("#old-12"); assert.strictEqual(await page.locator("#old-list .old").count(), 1); await page.click("#old-6");
+  await page.click("#old-all"); assert(/^2 items, /.test(await page.locator("#old-said").innerText())); await page.waitForTimeout(250); await shot("window-free-space");
+  await page.click("#old-go"); await page.waitForSelector("#old-bin"); assert(!fs.existsSync(path.join(home, "results", "results-RUN-field_12-local_potato"))); await page.waitForTimeout(250); await shot("window-free-space-bin");
+  await page.click("#old-undo"); await page.waitForSelector('#toast:has-text("back in its place")'); assert(fs.existsSync(path.join(home, "results", "results-RUN-field_12-local_potato")));
 
   // The robot moves smoothly: nothing jumps between two frames, in place or in speed.
   for (const scene of ["leaf", "vortex", "pipette", "reader", "store"]) {
@@ -385,6 +429,13 @@ const [address, shots] = process.argv.slice(2);
     }, scene);
     assert(fastest[0] < 900 && fastest[1] < 260, scene + ": something jumps, at " + fastest.map(Math.round));
   }
+
+  // Quit asks first, and says more when something is running.
+  await page.evaluate(() => { window.close = () => { window.closed_by_quit = true; }; app.job = { state: "running" }; });
+  await page.click("#quit"); assert(/still running/.test(await page.locator(".sheet").innerText())); await page.waitForTimeout(250); await shot("window-quit-running"); await page.click("#quit-stay");
+  assert(await page.evaluate(() => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; }), "the X closes a running analysis without a question");
+  await page.evaluate(() => { app.job = null; }); await page.click("#quit"); assert(/are saved/.test(await page.locator(".sheet").innerText())); await page.waitForTimeout(250); await shot("window-quit");
+  await page.click("#quit-go"); await page.waitForSelector("text=VirusMAPPER is closed"); assert(await page.evaluate(() => window.closed_by_quit));
 
   assert.deepStrictEqual(problems, []);
   await browser.close();

@@ -8,7 +8,7 @@ if (token) sessionStorage.setItem("vm-token", token);
 history.replaceState(null, "", location.pathname);
 
 const MANY_DATABASES = 6;
-const NO_FILTER = { words: "", outcome: "", database: "", since: "", kind: "" };
+const NO_FILTER = { words: "", outcome: "", database: "", since: "", kind: "", from: "", to: "" };
 const app = {
   state: null, view: "new", job: null, result: null, chosen: null, picked: new Set(), filter: { ...NO_FILTER }, bug: { doing: "", happened: "" }, loader: null, timer: null,
   form: { paired: true, r1: null, r2: null, slots: [null, null, null, null], thresholds: {}, accepted: false, threads: "", host: null, open: false },
@@ -51,7 +51,7 @@ const ICONS = {
   result: "M4 19h16M6.5 15.5V11M12 15.5V5M17.5 15.5V8.5",
   folder: "M3.5 7c0-1 .7-1.7 1.7-1.7h4L11.300 7.500h7.500c1 0 1.700.7 1.700 1.700v8c0 1-.7 1.700-1.700 1.700H5.200c-1 0-1.700-.7-1.700-1.700z", file: "M7 3.500h7l4 4v13H7zM14 3.500v4h4",
   copy: "M9 9h10v11H9zM15 9V4H5v11h4", print: "M7 9V4h10v5M7 17H4.500V9h15v8H17M7 14h10v6H7z",
-  bin: "M5 7h14M9.5 7V4.500h5V7M7 7l1 12.500h8L17 7M10.500 10.500v5.500M13.500 10.500v5.500", caret: "M7 10l5 5 5-5",
+  calendar: "M5 6.500h14v13H5zM5 10.500h14M8.500 4v4M15.500 4v4", bin: "M5 7h14M9.5 7V4.500h5V7M7 7l1 12.500h8L17 7M10.500 10.500v5.500M13.500 10.500v5.500", caret: "M7 10l5 5 5-5",
   up: "M12 19V5M6 11l6-6 6 6", detected: "M5 12.500h3l2.500-7 3.500 13 2.500-6H20", weak: "M4 13c3 0 3-3 5.300-3s2.700 5 5.400 5S17 12 20 12", below_threshold: "M5 12h14",
 };
 function icon(name, size) {
@@ -83,7 +83,7 @@ const attempt = (action) => async (...rest) => { try { return await action(...re
 
 const CALLS = { detected: "Signal detected", weak: "Weak signal", below_threshold: "Below threshold" };
 const FLAG_NAMES = {
-  ref_below_species_demarcation: "Below species level", ref_low_breadth: "Low breadth", ref_low_depth: "Low depth",
+  ref_below_species_demarcation: "Below species level", ref_reads_tied: "Reads fit two references", ref_low_breadth: "Low breadth", ref_low_depth: "Low depth",
   ref_single_read: "Single read", ref_tie_position: "Tied positions", ref_uneven_coverage: "Uneven coverage",
   ref_terminal_reads_clipped: "Clipped at ends", ref_circular_wrap: "Wraps origin", host_filter_skipped: "Host reads not removed", host_reads_subtracted: "Host reads removed",
   threshold_overridden: "Threshold changed", dedup_strand_collapsed: "Duplicate reads merged", input_ambiguous_bases: "Ambiguous bases",
@@ -551,6 +551,7 @@ function detail(record) {
   $("detail").replaceChildren(...[
     el("div", { class: "detail-head" }, el("div", { class: "grow" }, el("h2", {}, title(record)), el("p", { class: "quiet selectable" }, subtitle(record) + (record.taxonomy.family ? ", " + record.taxonomy.family.trim() : ""))), el("div", {}, callBadge(record))),
     divergent(record) ? el("div", { class: "callout" }, "Identity is " + identity(record) + ", " + record.note) : null,
+    record.tied_note ? el("p", { class: "callout info" }, record.tied_note) : null,
     el("div", { class: "metrics" }, metric("Identity", identity(record)), el("div", { class: "metric wide" }, el("span", {}, "Flags"), el("div", { style: "margin-top:5px" }, flagTags(record.flags || []))),
       metric("Breadth", (100 * record.coverage.breadth_fraction).toFixed(1) + "%", "of " + count(record.consensus.reference_length) + " bases"), metric("Median depth", count(record.coverage.depth_median)), metric("Reads", count(record.reads.total), count(Math.round(record.reads.rpm)) + " per million"),
       metric("Read-distribution score", record.confidence_percent.toFixed(1), CONFIDENCE, true)),
@@ -584,12 +585,53 @@ const SINCE = { "": "Any date", 1: "Last 24 hours", 7: "Last 7 days", 30: "Last 
 const KINDS = { "": "Samples and tests", RUN: "Samples only", TEST: "Tests only" };
 const PAGE = 60;
 const plain = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// A day as 2026-12-30, on this computer's clock, so that days compare as text.
+const dayOf = (at) => { const day = new Date(at); return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, "0")).join("-"); };
+const dayText = (day, form) => new Date(day + "T12:00").toLocaleDateString([], form || { dateStyle: "medium" });
+// A month to click in. One click is one day, a second click makes it a range.
+// A dot marks the days that have runs.
+function calendar(filter, runs, changed) {
+  const busyDays = new Set(runs.filter((run) => run.started_at).map((run) => dayOf(run.started_at))), today = dayOf(Date.now());
+  const label = el("span"), root = el("div", { class: "calendar" });
+  const button = el("button", { class: "button", type: "button", id: "history-calendar", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => root.contains(panel) ? close() : open() }, icon("calendar", 16), label);
+  const panel = el("div", { class: "calendar-panel", role: "dialog", "aria-label": "Choose a day or a range of days" }); let shown = null;
+  const outside = (event) => { if (!root.isConnected) return close(); if (!root.contains(event.target)) close(); };
+  const onKey = (event) => { if (event.key === "Escape") { close(); button.focus(); } };
+  const close = () => { panel.remove(); button.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", onKey); };
+  const open = () => {
+    const start = new Date((filter.to || today) + "T12:00"); shown = new Date(start.getFullYear(), start.getMonth(), 1, 12);
+    // To the side that has room.
+    root.append(panel); panel.classList.toggle("rightwards", button.getBoundingClientRect().right - 268 < $("content").getBoundingClientRect().left + 8); draw(); button.setAttribute("aria-expanded", "true"); document.addEventListener("pointerdown", outside); document.addEventListener("keydown", onKey);
+  };
+  const choose = (day) => {
+    if (filter.from && filter.from === filter.to && day !== filter.from) [filter.from, filter.to] = [filter.from, day].sort();
+    else filter.from = filter.to = day;
+    tell(); draw(); changed(); const again = panel.querySelector(`[data-day="${day}"]`); if (again) again.focus();
+  };
+  const turn = (by) => { shown = new Date(shown.getFullYear(), shown.getMonth() + by, 1, 12); draw(); };
+  const draw = () => {
+    const year = shown.getFullYear(), month = shown.getMonth(), blank = (shown.getDay() + 6) % 7, days = new Date(year, month + 1, 0).getDate();
+    const names = [1, 2, 3, 4, 5, 6, 7].map((n) => new Date(2024, 0, n, 12).toLocaleDateString([], { weekday: "narrow" }));
+    panel.replaceChildren(el("header", {}, el("button", { class: "button", type: "button", id: "month-before", "aria-label": "Month before", onclick: () => turn(-1) }, "‹"), el("b", { role: "status" }, shown.toLocaleDateString([], { month: "long", year: "numeric" })), el("button", { class: "button", type: "button", id: "month-after", "aria-label": "Month after", disabled: dayOf(new Date(year, month + 1, 1, 12)) > today, onclick: () => turn(1) }, "›")),
+      el("div", { class: "days" }, names.map((name) => el("i", { "aria-hidden": "true" }, name)), Array.from({ length: blank }, () => el("span")), Array.from({ length: days }, (_none, at) => {
+        const day = dayOf(new Date(year, month, at + 1, 12)), inside = filter.from && day >= filter.from && day <= filter.to;
+        return el("button", { type: "button", "data-day": day, class: (busyDays.has(day) ? "has-runs" : "") + (inside ? " inside" : "") + (day === filter.from || day === filter.to ? " edge" : ""), disabled: day > today, "aria-pressed": String(Boolean(inside)), "aria-label": dayText(day) + (busyDays.has(day) ? ", has runs" : ""), onclick: () => choose(day) }, String(at + 1));
+      })), el("p", { class: "quiet small" }, !filter.from ? "Click a day. Click another for a range." : filter.from === filter.to ? "Click another day for a range." : "Click a day to start again."));
+  };
+  const tell = () => {
+    label.textContent = !filter.from ? "Calendar" : filter.from === filter.to ? dayText(filter.from) : dayText(filter.from, { month: "short", day: "numeric" }) + " to " + dayText(filter.to);
+    button.classList.toggle("chosen", Boolean(filter.from));
+  };
+  tell(); root.append(button);
+  return { root, tell };
+}
 function chosenRuns(runs, filter) {
   const words = plain(filter.words).split(/\s+/).filter(Boolean), oldest = filter.since ? Date.now() - filter.since * 864e5 : 0;
   return runs.filter((run) => {
     const calls = run.calls, unfinished = ["failed", "cancelled", "running"].includes(run.status);
     const outcome = { "": true, detected: Boolean(calls.detected), weak: Boolean(calls.weak), none: !unfinished && !calls.detected && !calls.weak, unfinished }[filter.outcome];
     return outcome && (!filter.kind || run.kind === filter.kind) && (!filter.database || run.database === filter.database) && (!oldest || new Date(run.started_at) >= oldest)
+      && (!filter.from || (Boolean(run.started_at) && dayOf(run.started_at) >= filter.from && dayOf(run.started_at) <= filter.to))
       && words.every((word) => plain([run.sample, run.database, baseName(run.directory)].join(" ")).includes(word));
   });
 }
@@ -619,11 +661,13 @@ const viewHistory = attempt(async () => {
   const list = el("div", { class: "history-list" }), told = el("p", { class: "quiet small", id: "history-count", role: "status" });
   const words = el("input", { type: "search", id: "history-words", placeholder: "Search sample or database", "aria-label": "Search sample or database", value: filter.words, oninput: () => { filter.words = words.value; fill(); } });
   const choices = (key, heading, entries) => {
-    const box = el("select", { id: "history-" + key, "aria-label": heading, onchange: () => { filter[key] = box.value; fill(); } }, entries.map(([value, label]) => el("option", { value, selected: String(filter[key]) === value }, label)));
+    const box = el("select", { id: "history-" + key, "aria-label": heading, onchange: () => { filter[key] = box.value; if (key === "since") { filter.from = filter.to = ""; days.tell(); } fill(); } }, entries.map(([value, label]) => el("option", { value, selected: String(filter[key]) === value }, label)));
     return box;
   };
   const pickers = [choices("outcome", "Result", Object.entries(OUTCOMES)), choices("database", "Database", [["", "Any database"], ...databases.map((name) => [name, name])]), choices("since", "Date", [["", SINCE[""]], ...Object.entries(SINCE).filter(([value]) => value)]), choices("kind", "Kind", Object.entries(KINDS))];
-  const clear = el("button", { class: "link", id: "history-clear", onclick: () => { Object.assign(filter, NO_FILTER); words.value = ""; for (const box of pickers) box.value = ""; fill(); words.focus(); } }, "Clear");
+  // The list of periods and the calendar ask the same thing, so one replaces the other.
+  const days = calendar(filter, data.runs, () => { filter.since = ""; $("history-since").value = ""; fill(); });
+  const clear = el("button", { class: "link", id: "history-clear", onclick: () => { Object.assign(filter, NO_FILTER); words.value = ""; for (const box of pickers) box.value = ""; days.tell(); fill(); words.focus(); } }, "Clear");
   // Rows are drawn as they are scrolled to, a page at a time, under their month.
   let found = [], drawn = 0, month = "", card = null;
   const month_of = (run) => run.started_at ? new Date(run.started_at).toLocaleDateString([], { month: "long", year: "numeric" }) : "No date";
@@ -642,7 +686,7 @@ const viewHistory = attempt(async () => {
     clear.hidden = !narrowed; list.replaceChildren(end); more();
     if (!found.length) list.append(el("div", { class: "card empty" }, el("h2", {}, "No run matches"), el("p", {}, "Change the search or a filter, or clear them all.")));
   };
-  frame("History", where, [together], el("div", { class: "stack" }, el("div", { class: "filters", role: "search" }, words, pickers, el("div", { class: "filters-foot" }, told, clear)), list));
+  frame("History", where, [together], el("div", { class: "stack" }, el("div", { class: "filters", role: "search" }, words, pickers.slice(0, 3), days.root, pickers[3], el("div", { class: "filters-foot" }, told, clear)), list));
   fill();
   const nearEnd = new IntersectionObserver((seen) => { if (!end.isConnected && !list.isConnected) nearEnd.disconnect(); else if (seen.some((one) => one.isIntersecting) && !end.hidden) more(); }, { root: $("content"), rootMargin: "400px" });
   nearEnd.observe(end);
@@ -714,6 +758,19 @@ function ncbiSteps(searched, closed) {
   return floating("ncbi-steps", "Sequences from NCBI", el("div", { class: "guide-body" }, el("p", { class: "quiet small" }, "Ready-made searches on NCBI's own pages. Nothing is fetched by this program, and no account is needed."),
     el("label", { class: "field" }, el("span", {}, "What are you looking for?"), choice), steps), closed);
 }
+// A question with a few answers. The first is the one we recommend, and it is
+// chosen already. The long explanation is behind the small i.
+function options(id, question, meaning, answers, value, changed) {
+  const state = { value: answers.some(([key]) => key === value) ? value : answers[0][0] };
+  const rows = answers.map(([key, label, line, more], index) => {
+    const input = el("input", { type: "radio", name: id, value: key, checked: key === state.value, onchange: () => { state.value = key; tell(); changed(); } });
+    return { key, more, row: el("div", { class: "option" }, el("label", {}, input, el("span", {}, el("b", {}, label), index ? null : el("em", {}, "Recommended"), el("span", { class: "quiet small" }, line))), more || null) };
+  });
+  const tell = () => rows.forEach((one) => { one.row.classList.toggle("on", one.key === state.value); if (one.more) one.more.hidden = one.key !== state.value; });
+  tell();
+  state.field = el("div", { class: "field options", id: "options-" + id, role: "radiogroup", "aria-label": question }, el("span", {}, question, info(question, meaning)), ...rows.map((one) => one.row));
+  return state;
+}
 const template = attempt(async (files) => {
   const folder = await pick("folder", "Where should the template go?");
   if (!folder) return;
@@ -722,7 +779,7 @@ const template = attempt(async (files) => {
 });
 const buildDatabase = attempt(async () => {
   if (busy()) throw new Error("Another job is running. Wait for it to finish, or stop it.");
-  let draft = { name: "", description: "", query: "", files: [], metadata: null, include_unverified: false };
+  let draft = { name: "", description: "", query: "", files: [], metadata: null, names: null, include_unverified: false };
   // The steps live outside the sheet, so they stay open while files are chosen.
   let queryField = null, closeSteps = null;
   const searched = (one) => {
@@ -733,24 +790,36 @@ const buildDatabase = attempt(async () => {
   try { for (;;) {
     // Choosing files opens another sheet, so the answers so far are carried over.
     const reply = await sheet("Build a database", (inside, footer, close) => {
-      const now = () => ({ ...draft, name: name.value, description: description.value, query: query.value, include_unverified: unverified.checked });
-      const refresh = () => { go.disabled = !(name.value.trim() && draft.files.length); };
+      const now = () => ({ ...draft, name: name.value, description: description.value, query: query.value, names: names.value, include_unverified: unverified.value === "use" });
+      const refresh = () => { const missing = !name.value.trim() ? "Give it a name." : !draft.files.length ? "Choose the sequence files." : own() && !draft.metadata ? "Choose the table, or pick the other option." : ""; go.disabled = Boolean(missing); $("still-needed").textContent = missing; };
       const go = el("button", { class: "button primary", onclick: () => close({ draft: now() }) }, "Build");
       const [name, nameField] = TEXT_FIELD("Name", "", { placeholder: "potato-colombia-2026", value: draft.name, oninput: refresh });
       const [description, descriptionField] = TEXT_FIELD("What it is for", "", { placeholder: "Potato viruses, Antioquia, RefSeq plus our isolates", value: draft.description });
-      const [query, queryLabel] = TEXT_FIELD("How the sequences were chosen", "For example the NCBI search. In two years this is the only record of it.", { value: draft.query });
-      const unverified = el("input", { type: "checkbox", checked: draft.include_unverified });
-      const chooser = (kind, heading, text, label) => el("div", { class: "field" }, el("span", {}, heading), el("p", { class: "quiet small" }, text), el("div", {}, el("button", { class: "button", onclick: () => close({ draft: now(), pick: kind }) }, label)));
+      const [query, queryLabel] = TEXT_FIELD("Where the sequences came from", "", { placeholder: "NCBI search, date, who chose them", value: draft.query });
+      const leave = (kind) => () => close({ draft: now(), pick: kind });
+      const chosen = draft.files.length > 0;
+      const table = el("div", { class: "option-more" }, draft.metadata
+        ? el("p", { class: "small" }, "Chosen: " + baseName(draft.metadata) + " ", el("button", { class: "link", onclick: () => close({ draft: { ...now(), metadata: null }, pick: "none" }) }, "Clear"))
+        : el("ol", { class: "small" }, el("li", {}, el("button", { class: "button", id: "make-template", onclick: leave("template") }, "Get a template…"), " Fill it in with Excel or LibreOffice."), el("li", {}, el("button", { class: "button", onclick: leave("table") }, "Choose table…"), " Save it as CSV, then choose it.")));
+      const own = () => names.value === "table";
+      const names = options("names", "Virus names", "A FASTA file holds only a title and the sequence. A table adds the virus name, genus, family, host, country, and whether the genome is linear or circular. A GenBank file usually states these already.",
+        draft.fasta
+          ? [["table", "Add a table with the names", "One row for each sequence.", table], ["files", "Use the FASTA titles", "Genus and family stay empty. Every genome counts as linear."]]
+          : [["files", "Take them from the GenBank files", "Nothing to do."], ["table", "Correct them with a table", "Only if a name in the files is wrong or missing.", table]],
+        draft.names, () => refresh());
+      const unverified = options("unverified", "Records NCBI marks UNVERIFIED", "NCBI adds this mark when it could not confirm a sequence or its annotation. The mark is read from GenBank files only. The database keeps a list of every record left out.",
+        [["leave", "Leave them out", "Safer: a wrong reference can give a misleading match."], ["use", "Use them too", "Only if you need one of these records."]],
+        draft.include_unverified ? "use" : "leave", () => {});
       queryField = query;
-      inside.append(nameField, chooser("sequences", "Sequence files", draft.files.length ? draft.files.map(baseName).join(", ") : "GenBank or FASTA. On NCBI Nucleotide: Send to, File, GenBank. This program fetches nothing.", "Choose files…"), el("p", { class: "small", id: "ncbi-offer" }, "No sequences yet? ", el("button", { class: "link", id: "ncbi-link", onclick: openSteps }, "Get them from NCBI, step by step")), descriptionField, queryLabel,
-        el("div", { class: "field" }, el("span", {}, "Facts about each sequence (metadata table), optional"),
-          el("p", { class: "quiet small" }, "Useful for FASTA files, which hold only a title and the sequence. The table adds the virus name, genus, family, host, country, and whether the genome is linear or circular. Without it, every FASTA genome counts as linear. GenBank files usually state most of this already."),
-          draft.metadata ? el("p", { class: "small" }, "Chosen: " + baseName(draft.metadata)) : null,
-          el("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, el("button", { class: "button", id: "make-template", onclick: () => close({ draft: now(), pick: "template" }) }, "Get a template…"), el("button", { class: "button", onclick: () => close({ draft: now(), pick: "table" }) }, "Choose table…"),
-            draft.metadata ? el("button", { class: "link", onclick: () => close({ draft: { ...now(), metadata: null }, pick: "none" }) }, "Clear") : null),
-          el("p", { class: "quiet small" }, draft.files.length ? "The template has a row for each sequence you chose, with its accession filled in. Fill it in with Excel or LibreOffice, save it as CSV, then choose it here." : "Choose your sequence files first, and the template comes with a row for each sequence.")),
-        el("label", { class: "check" }, unverified, el("span", {}, "Also use records marked UNVERIFIED", el("span", { class: "quiet small", style: "display:block" }, "NCBI adds this mark when it could not confirm a sequence. Leave this off unless you need one of those records, because a wrong reference can give a misleading match. The mark is read from GenBank files only. The database lists every record left out."))));
-      footer.append(el("button", { class: "button", onclick: () => close(null) }, "Cancel"), go); refresh();
+      const notes = el("details", { class: "notes" }, el("summary", {}, "Notes for later, optional"), el("div", { class: "notes-body" }, descriptionField, queryLabel));
+      notes.open = Boolean(draft.notes); notes.addEventListener("toggle", () => { draft.notes = notes.open; });
+      inside.append(nameField,
+        el("div", { class: "field" }, el("span", {}, "Sequence files", info("Sequence files", "One or more GenBank or FASTA files that you already have. This program does not download sequences.")),
+          el("p", { class: "quiet small" }, chosen ? draft.files.map(baseName).join(", ") : "GenBank is best: it carries the virus names. FASTA works too."),
+          el("div", { class: "beside-link" }, el("button", { class: "button", onclick: leave("sequences") }, chosen ? "Change files…" : "Choose files…"),
+            el("span", { class: "small", id: "ncbi-offer" }, chosen ? null : "None yet? ", el("button", { class: "link", id: "ncbi-link", onclick: openSteps }, chosen ? "Get more from NCBI" : "Get them from NCBI, step by step")))),
+        ...(chosen ? [names.field, draft.genbank ? unverified.field : null] : []).filter(Boolean), notes);
+      footer.append(el("button", { class: "button", onclick: () => close(null) }, "Cancel"), go); footer.prepend(el("span", { class: "quiet small grow", id: "still-needed", role: "status" })); refresh();
     });
     if (!reply) return;
     draft = reply.draft;
@@ -758,9 +827,9 @@ const buildDatabase = attempt(async () => {
     if (reply.pick === "none") continue;
     if (reply.pick === "template") { await template(draft.files); continue; }
     const paths = await pick(reply.pick, reply.pick === "table" ? "Choose the metadata table" : "Choose sequence files");
-    if (paths) { if (reply.pick === "table") draft.metadata = paths[0]; else draft.files = paths; }
+    if (paths) { if (reply.pick === "table") draft.metadata = paths[0]; else await attempt(async () => { const kinds = await call("sequence-kinds", { files: paths }); draft = { ...draft, files: paths, ...kinds, names: null, metadata: null }; })(); }
   } } finally { if (closeSteps) closeSteps(); }
-  app.job = await call("database-build", draft); show("running"); poll();
+  app.job = await call("database-build", { ...draft, metadata: draft.names === "table" ? draft.metadata : null }); show("running"); poll();
 });
 function viewDatabases() {
   const thesis = app.state.databases.some((entry) => entry.kind === "thesis_test");
@@ -799,12 +868,28 @@ const showStorage = attempt(async () => {
       el("div", { class: "card" }, s.kinds.map((one) => el("div", { class: "row" }, el("i", { class: "storage-key s-" + one.kind, "aria-hidden": "true" }), el("div", { class: "grow" }, one.label), el("span", { class: "quiet small num" }, plural(one.files, "file")), el("b", { class: "num" }, bytes(one.bytes))))),
       el("p", {}, "Sequence files take " + bytes(s.sequence_bytes) + " of this."),
       el("p", { class: "quiet small selectable", style: "overflow-wrap:anywhere" }, "Counted: " + s.data_folder + " and " + s.program_folder + ". Reads, databases and results you keep in folders of your own are not counted."));
-    footer.append(el("button", { class: "button", onclick: attempt(() => call("storage-open")) }, "Open folder"), el("button", { class: "button primary", onclick: () => close(null) }, "Close"));
+    footer.append(el("button", { class: "button", id: "free-space", onclick: () => { close(null); freeSpace(); } }, "Free up space…"), el("span", { class: "grow" }), el("button", { class: "button", onclick: attempt(() => call("storage-open")) }, "Open folder"), el("button", { class: "button primary", onclick: () => close(null) }, "Close"));
   });
 });
 
 /* ---------- start ---------- */
 
+// Quit is asked here, in our own words. The X of a browser window can only show
+// the browser's own question, so it does that when there is something to lose.
+let asking = false;
+async function askToQuit() {
+  if (asking || app.quitting) return; asking = true;
+  const running = busy();
+  const sure = await sheet("Quit VirusMAPPER?", (inside, footer, close) => {
+    inside.append(running ? el("p", { class: "callout" }, "Something is still running. If you quit now, it stops and is not finished.") : el("p", {}, "Your results and databases are saved."));
+    footer.append(el("button", { class: "button", id: "quit-stay", onclick: () => close(false) }, running ? "Keep it running" : "Stay"), el("button", { class: "button " + (running ? "danger" : "primary"), id: "quit-go", onclick: () => close(true) }, running ? "Stop and quit" : "Quit"));
+  }).finally(() => { asking = false; });
+  if (!sure) return;
+  await call("quit"); app.quitting = true; clearTimeout(app.timer);
+  document.body.replaceChildren(el("div", { class: "goodbye" }, el("img", { src: "icon.svg", alt: "", width: "72", height: "72" }), el("h1", {}, "VirusMAPPER is closed"), el("p", { class: "quiet" }, "You can close this window.")));
+  window.close();
+}
+window.addEventListener("beforeunload", (event) => { if (busy() && !app.quitting) event.preventDefault(); });
 window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + encodeURIComponent(token)));
 let resizing;
 window.addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { if (app.view === "result" && app.result && app.chosen) detail(app.result.payload.viruses.find((r) => r.reference === app.chosen)); }, 200); });
@@ -821,6 +906,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   app.job = app.state.job;
   window.VMSignature.listen(() => !busy() && !["running", "result"].includes(app.view) && !$("sheet-root").firstChild ? $("content") : null);
   app.launch = window.VMLaunch.mount($("launch"), { start: startRun, explain: showMissing });
+  $("quit").addEventListener("click", attempt(askToQuit));
   $("storage").addEventListener("click", showStorage); measureStorage();
   $("storage-line").append(info("Disk space", "How much room VirusMAPPER takes on this computer: the program, your results, your databases and what is in the bin. Files you keep in other folders are not counted. Press the number to see each part."));
   $("bug").addEventListener("click", reportBug);
