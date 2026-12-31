@@ -27,7 +27,7 @@ DOWNLOAD = {
 #: In the repository, and left out of the download.
 DEVELOPER = {
     ".github", ".gitattributes", ".gitignore", "CITATION.cff",
-    "benchmarks", "scripts", "site", "tests",
+    "benchmarks", "online_beta", "scripts", "site", "tests",
 }
 
 LINK = re.compile(

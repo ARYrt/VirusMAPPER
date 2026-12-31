@@ -2,9 +2,8 @@
 """What a month can cost, worked out before anything is deployed.
 
 deploy.sh refuses settings whose worst case passes the ceiling, and
-tests/test_online_beta_infra.py checks the defaults in infra/beta.yaml. The
-prices, and where each one was read, are in infra/PRICES.md. US dollars,
-us-east-1, 30 December 2026, before tax.
+tests/test_online_beta_infra.py checks the arithmetic. The prices are the ones
+AWS publishes for us-east-1, in US dollars, read on 30 December 2026, before tax.
 """
 
 import argparse
@@ -13,9 +12,6 @@ import sys
 VCPU_HOUR = 0.04048        # Fargate, Linux on x86
 GB_HOUR = 0.004445
 IPV4_HOUR = 0.005          # each job holds a public address while it runs
-
-#: The most a month may cost, whatever happens. Set by the owner.
-CEILING = 20.0
 
 #: Billed minutes beyond a run's time limit: AWS bills from the start of the
 #: image download, and the limit counts from the start of the container.
@@ -46,7 +42,7 @@ def one_day(vcpu, memory_mb):
     return 24 * per_hour(vcpu, memory_mb)
 
 
-def problems(vcpu, memory_mb, minutes, runs, stop_at, ceiling=CEILING):
+def problems(vcpu, memory_mb, minutes, runs, stop_at, ceiling):
     found = []
     if vcpu not in MEMORY_GB or memory_mb % 1024 or memory_mb // 1024 not in MEMORY_GB[vcpu]:
         found.append("Fargate does not offer %s vCPU with %s MB" % (vcpu, memory_mb))
@@ -68,9 +64,12 @@ def main():
     parser.add_argument("--memory-mb", type=int, default=8192)
     parser.add_argument("--minutes", type=int, default=60)
     parser.add_argument("--runs", type=int, default=60)
-    parser.add_argument("--stop-at", type=float, default=15)
+    parser.add_argument("--stop-at", type=float, required=True)
+    parser.add_argument("--ceiling", type=float, required=True,
+                        help="the most a month may cost")
     args = parser.parse_args()
-    found = problems(args.vcpu, args.memory_mb, args.minutes, args.runs, args.stop_at)
+    found = problems(args.vcpu, args.memory_mb, args.minutes, args.runs, args.stop_at,
+                     args.ceiling)
     for problem in found:
         sys.stderr.write("REFUSED: %s\n" % problem)
     if found:
@@ -81,7 +80,7 @@ def main():
              month(args.vcpu, args.memory_mb, args.minutes, args.runs)))
     print("Budget stop, arriving a day late: $%.2f"
           % (args.stop_at + one_day(args.vcpu, args.memory_mb)))
-    print("Ceiling:                          $%.2f" % CEILING)
+    print("Ceiling:                          $%.2f" % args.ceiling)
     return 0
 
 

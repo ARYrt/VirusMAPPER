@@ -14,10 +14,10 @@ esac
 [[ $skip_image == yes ]] || need docker
 
 [[ -f $CONFIG ]] || die "copy $HERE/beta.env.example to $CONFIG and fill it in first"
-VCPU=4 MEMORY_MB=8192 MAX_MINUTES=60 RUNS_PER_MONTH=60 STOP_AT_USD=15 BUDGET_SCOPE=account
+VCPU=4 MEMORY_MB=8192 MAX_MINUTES=60 RUNS_PER_MONTH=60 BUDGET_SCOPE=account
 # shellcheck source=/dev/null
 source "$CONFIG"
-for name in PAGE_HOST ACCESS_TEAM_DOMAIN ACCESS_AUD INVITED_EMAILS ALERT_EMAIL; do
+for name in PAGE_HOST ACCESS_TEAM_DOMAIN ACCESS_AUD INVITED_EMAILS ALERT_EMAIL CEILING_USD STOP_AT_USD; do
   [[ -n ${!name:-} ]] || die "$name is empty in $CONFIG"
 done
 [[ $PAGE_HOST != *example.org ]] || die "PAGE_HOST is still the example"
@@ -26,7 +26,7 @@ IFS=, read -ra people <<<"$INVITED_EMAILS"
 
 echo "== What a month can cost"
 python3 "$HERE/cost.py" --vcpu "$VCPU" --memory-mb "$MEMORY_MB" --minutes "$MAX_MINUTES" \
-  --runs "$RUNS_PER_MONTH" --stop-at "$STOP_AT_USD"
+  --runs "$RUNS_PER_MONTH" --stop-at "$STOP_AT_USD" --ceiling "$CEILING_USD"
 
 echo
 echo "This creates paid resources in AWS account $(account_id), us-east-1."

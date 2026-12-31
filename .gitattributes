@@ -10,6 +10,7 @@
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /benchmarks export-ignore
+/online_beta export-ignore
 /scripts export-ignore
 /site export-ignore
 /tests export-ignore

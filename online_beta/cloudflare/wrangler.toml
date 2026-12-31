@@ -1,5 +1,5 @@
 # Only for deploying the Worker with wrangler. Pasting worker.js into the
-# dashboard, as RUNBOOK.md describes, does the same. Set both values below first.
+# dashboard does the same. Set both values below first.
 name = "virusmapper-beta"
 main = "worker.js"
 compatibility_date = "2026-12-01"

@@ -7,10 +7,10 @@
 //
 // Set one plain-text variable, ORIGIN: https://<id>.lambda-url.<region>.on.aws
 
-const TOKEN = "cf-access-jwt-assertion";
+const IDENTITY_HEADER = "cf-access-jwt-assertion";
 // The only request headers that travel. Everything else, including any other
 // header claiming an identity and the Access cookies, stays here.
-const FORWARDED = [TOKEN, "content-type", "accept", "x-virusmapper"];
+const FORWARDED = [IDENTITY_HEADER, "content-type", "accept", "x-virusmapper"];
 
 function refuse(status, code, message) {
   return new Response(JSON.stringify({ error: { code, message } }), {
@@ -21,7 +21,7 @@ function refuse(status, code, message) {
 
 export default {
   async fetch(request, env) {
-    if (!request.headers.get(TOKEN)) {
+    if (!request.headers.get(IDENTITY_HEADER)) {
       return refuse(403, "sign_in", "Sign in again: open the page's usual address.");
     }
     if (!/^https:\/\/[a-z0-9]+\.lambda-url\.[a-z0-9-]+\.on\.aws\/?$/.test(env.ORIGIN || "")) {

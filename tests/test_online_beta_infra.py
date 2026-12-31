@@ -1,9 +1,9 @@
 """The beta's infrastructure, checked without an AWS account.
 
 What matters most here is the arithmetic: the monthly number of runs times the
-longest a run may take has to stay under the ceiling the owner set. That is
-checked against the defaults written in the template, so changing a default
-fails here before it reaches a bill.
+longest a run may take has to stay under the ceiling. That is
+checked with the defaults written in the template and an invented ceiling: the
+real one is a setting, and deploy.sh refuses to run without it.
 """
 
 import importlib.util
@@ -50,31 +50,45 @@ def resource(name):
 
 
 class SpendingTests(unittest.TestCase):
+    #: Invented for these tests.
+    CEILING = 100.0
+
     def setUp(self):
         self.vcpu = int(default("Vcpu"))
         self.memory = int(default("MemoryMb"))
         self.minutes = int(default("MaxMinutes"))
         self.runs = int(default("RunsPerMonth"))
-        self.stop_at = float(default("StopAtUsd"))
+        self.stop_at = 50.0
 
-    def test_the_ceiling_is_twenty_dollars(self):
-        self.assertEqual(cost.CEILING, 20.0)
+    def problems(self, memory=None, runs=None, stop_at=None):
+        return cost.problems(self.vcpu, memory or self.memory, self.minutes, runs or self.runs,
+                             stop_at or self.stop_at, self.CEILING)
 
-    def test_every_run_at_its_limit_stays_under_the_ceiling(self):
-        worst = cost.month(self.vcpu, self.memory, self.minutes, self.runs)
-        self.assertLess(worst, 20)
-        # And under the budget stop, so that ordinary use never trips it.
-        self.assertLess(worst, 0.99 * self.stop_at)
+    def test_the_ceiling_and_the_stop_are_settings_with_no_default(self):
+        example = read("scripts", "beta.env.example")
+        deploy = read("scripts", "deploy.sh")
+        required = re.search(r"(?m)^for name in (.*); do$", deploy).group(1).split()
+        for name in ("CEILING_USD", "STOP_AT_USD"):
+            self.assertRegex(example, r"(?m)^%s=$" % name)
+            self.assertIn(name, required)
+        self.assertIn('--ceiling "$CEILING_USD"', deploy)
+        block = re.search(r"(?m)^  StopAtUsd:\n((?:    .*\n)+)", TEMPLATE).group(1)
+        self.assertNotIn("Default:", block)
 
-    def test_a_budget_stop_a_day_late_stays_under_the_ceiling(self):
-        self.assertLessEqual(self.stop_at + cost.one_day(self.vcpu, self.memory), 20)
+    def test_a_month_under_the_ceiling_is_accepted(self):
+        self.assertEqual(self.problems(), [])
 
-    def test_the_default_settings_are_accepted_and_worse_ones_are_not(self):
-        settings = (self.vcpu, self.memory, self.minutes, self.runs, self.stop_at)
-        self.assertEqual(cost.problems(*settings), [])
-        self.assertTrue(cost.problems(self.vcpu, self.memory, self.minutes, 200, self.stop_at))
-        self.assertTrue(cost.problems(self.vcpu, self.memory, self.minutes, self.runs, 19))
-        self.assertTrue(cost.problems(4, 2048, self.minutes, self.runs, self.stop_at))
+    def test_too_many_runs_are_refused(self):
+        hour = cost.per_hour(self.vcpu, self.memory)
+        self.assertTrue(self.problems(runs=int(self.CEILING / hour)))
+
+    def test_a_budget_stop_that_a_day_of_delay_takes_past_the_ceiling_is_refused(self):
+        late = self.CEILING - cost.one_day(self.vcpu, self.memory)
+        self.assertEqual(self.problems(stop_at=late - 0.01), [])
+        self.assertTrue(self.problems(stop_at=late + 0.01))
+
+    def test_a_machine_that_is_not_offered_is_refused(self):
+        self.assertTrue(self.problems(memory=2048))
 
     def test_the_time_limit_defaults_agree(self):
         self.assertEqual(int(default("TimeoutSeconds")), self.minutes * 60)
@@ -82,7 +96,7 @@ class SpendingTests(unittest.TestCase):
     def test_the_example_settings_match_the_template(self):
         example = dict(re.findall(r"(?m)^([A-Z_]+)=(.*)$", read("scripts", "beta.env.example")))
         for name, parameter in (("VCPU", "Vcpu"), ("MEMORY_MB", "MemoryMb"),
-                                ("MAX_MINUTES", "MaxMinutes"), ("STOP_AT_USD", "StopAtUsd"),
+                                ("MAX_MINUTES", "MaxMinutes"),
                                 ("RUNS_PER_MONTH", "RunsPerMonth"),
                                 ("BUDGET_SCOPE", "BudgetScope")):
             self.assertEqual(example[name], default(parameter), name)

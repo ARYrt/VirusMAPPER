@@ -159,7 +159,7 @@ class Site(Quiet):
             today = datetime.date.today()
             following = (today.replace(day=1) + datetime.timedelta(days=32)).replace(day=1)
             return self.reply(200, {
-                "email": "friend@example.org", "notices": notices(),
+                "email": "someone@example.org", "notices": notices(),
                 "limits": {"max_total_bytes": 200 * MEGABYTE, "max_minutes": 60},
                 "usage": {"used": SETTINGS["used"], "limit": SETTINGS["limit"],
                           "resets_on": following.isoformat()}})

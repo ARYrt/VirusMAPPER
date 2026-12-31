@@ -1,13 +1,12 @@
-# VirusMAPPER closed online beta
+# VirusMAPPER online page
 
-A private page where three invited people can run VirusMAPPER on their own
-reads without installing it. It wraps the command line tool and changes nothing
-in the engine. To deploy, operate or remove it, read [RUNBOOK.md](RUNBOOK.md).
+A page that runs the VirusMAPPER command line tool on reads a signed-in person
+uploads. It changes nothing in the engine.
 
-**Status: written and tested locally, not deployed.**
+**It is not deployed, and it is not part of VirusMAPPER 2.0**, which runs on your
+own computer and uploads nothing (ADR-024).
 
-It is not for laboratory material. The laboratory's sequence data never leaves
-the laboratory's computers (ADR-030), and the page says so above the upload
+It is not for laboratory material, and the page says so above the upload
 control. Everything `virusmapper/core/constraints.py` says about results applies
 here, and the page takes its wording from that file.
 
@@ -82,11 +81,12 @@ The table is DynamoDB, one string key `pk` (`run#{id}` or `month#YYYY-MM`), with
 
 ## What holds the spending down
 
-1. **A count.** Each run is counted before its files are accepted, and the
-   monthly number of runs times the longest a run may take times the price of
-   the machine is below the ceiling. This one needs no billing data.
+1. **A count.** Each run is counted before its files are accepted, and
+   `scripts/cost.py` refuses settings where the monthly number of runs times the
+   longest a run may take times the price of the machine passes the ceiling in
+   `beta.env`. This one needs no billing data.
 2. **One job at a time**, with a time limit AWS enforces.
-3. **An AWS budget with an action.** Below 20 dollars it attaches a deny policy to
+3. **An AWS budget with an action.** At `STOP_AT_USD` it attaches a deny policy to
    the API's role and calls the stop function, which cancels jobs, disables the
    queue, switches the API off and deletes uploads. Billing data arrives hours
    late, which is why it is set below the ceiling and is not the only control.

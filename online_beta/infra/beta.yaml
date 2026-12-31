@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  VirusMAPPER closed online beta, part 2 of 2. Everything that runs, and the
-  controls that stop it. See online_beta/RUNBOOK.md.
+  VirusMAPPER online page, part 2 of 2. Everything that runs, and the
+  controls that stop it. See online_beta/README.md.
 
 Parameters:
   ImageUri:
@@ -59,10 +59,8 @@ Parameters:
     Default: 200000000
   StopAtUsd:
     Type: Number
-    Default: 15
-    Description: The month's spend at which AWS stops the service
+    Description: The month's spend at which AWS stops the service. deploy.sh fills this in.
     MinValue: 1
-    MaxValue: 19
   BudgetScope:
     Type: String
     Default: account
