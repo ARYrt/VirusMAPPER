@@ -55,10 +55,11 @@ const discard = attempt(async (places) => {
 // bin still takes room, so the last step says so and leads there.
 const freeSpace = attempt(async () => {
   if (busy()) throw new Error("Wait until the analysis or the build has finished.");
-  const lists = { 6: (await call("files-old", { months: 6 })).entries, 12: (await call("files-old", { months: 12 })).entries };
+  const AGES = [[6, "6 months"], [12, "1 year"], [24, "2 years"]]; const lists = {};
+  for (const [age] of AGES) lists[age] = (await call("files-old", { months: age })).entries;
   const chosen = await sheet("Free up space", (inside, footer, close) => {
     let months = 6; const ticks = new Set(); const list = el("div", { class: "card file-list", id: "old-list" });
-    const ages = [[6, "6 months"], [12, "1 year"]].map(([value, label]) => el("button", { id: "old-" + value, onclick: () => { months = value; ticks.clear(); draw(); } }, label));
+    const ages = AGES.map(([value, label]) => el("button", { id: "old-" + value, onclick: () => { months = value; ticks.clear(); draw(); } }, label));
     const all = el("button", { class: "link", id: "old-all", onclick: () => { const every = ticks.size === lists[months].length; ticks.clear(); if (!every) lists[months].forEach((one) => ticks.add(one)); draw(); } });
     const said = el("span", { class: "quiet small grow", id: "old-said", role: "status" });
     const go = el("button", { class: "button primary", id: "old-go", onclick: () => close([...ticks]) }, "Move to the bin");
@@ -67,7 +68,7 @@ const freeSpace = attempt(async () => {
       said.textContent = ticks.size ? plural(ticks.size, "item") + ", " + bytes([...ticks].reduce((sum, one) => sum + one.bytes, 0)) : "";
     };
     const draw = () => {
-      ages.forEach((button, i) => button.setAttribute("aria-pressed", String(months === [6, 12][i])));
+      ages.forEach((button, i) => button.setAttribute("aria-pressed", String(months === AGES[i][0])));
       list.replaceChildren(...(lists[months].length ? lists[months].map((one) => {
         const box = el("input", { type: "checkbox", checked: ticks.has(one), onchange: () => { if (box.checked) ticks.add(one); else ticks.delete(one); tell(); } });
         return el("label", { class: "old" }, box, icon(one.kind === "database" ? "database" : "result"), el("span", { class: "grow" }, el("b", { class: "ellipsis", title: one.name }, one.name), el("span", { class: "quiet small" }, KIND_WORDS[one.kind] + (one.kind === "database" ? ", last used " : ", from ") + new Date(one.last * 1000).toLocaleDateString([], { dateStyle: "medium" }))), el("b", { class: "num" }, bytes(one.bytes)));

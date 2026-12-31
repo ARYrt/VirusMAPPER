@@ -802,7 +802,7 @@ const buildDatabase = attempt(async () => {
         ? el("p", { class: "small" }, "Chosen: " + baseName(draft.metadata) + " ", el("button", { class: "link", onclick: () => close({ draft: { ...now(), metadata: null }, pick: "none" }) }, "Clear"))
         : el("ol", { class: "small" }, el("li", {}, el("button", { class: "button", id: "make-template", onclick: leave("template") }, "Get a template…"), " Fill it in with Excel or LibreOffice."), el("li", {}, el("button", { class: "button", onclick: leave("table") }, "Choose table…"), " Save it as CSV, then choose it.")));
       const own = () => names.value === "table";
-      const names = options("names", "Virus names", "A FASTA file holds only a title and the sequence. A table adds the virus name, genus, family, host, country, and whether the genome is linear or circular. A GenBank file usually states these already.",
+      const names = options("names", "Virus names (annotation, metadata)", "A FASTA file holds only a title and the sequence. A table adds the virus name, genus, family, host, country, and whether the genome is linear or circular. A GenBank file usually states these already.",
         draft.fasta
           ? [["table", "Add a table with the names", "One row for each sequence.", table], ["files", "Use the FASTA titles", "Genus and family stay empty. Every genome counts as linear."]]
           : [["files", "Take them from the GenBank files", "Nothing to do."], ["table", "Correct them with a table", "Only if a name in the files is wrong or missing.", table]],

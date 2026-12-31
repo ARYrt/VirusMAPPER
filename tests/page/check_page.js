@@ -406,7 +406,8 @@ const [address, shots] = process.argv.slice(2);
   }
   await page.click("#free-space"); await page.waitForSelector("#old-list .old");
   assert.strictEqual(await page.locator("#old-list .old").count(), 2); assert(await page.locator("#old-go").isDisabled(), "old results are chosen for the person");
-  await page.click("#old-12"); assert.strictEqual(await page.locator("#old-list .old").count(), 1); await page.click("#old-6");
+  await page.click("#old-12"); assert.strictEqual(await page.locator("#old-list .old").count(), 1);
+  await page.click("#old-24"); assert.strictEqual(await page.locator("#old-list .old").count(), 0); await page.click("#old-6");
   await page.click("#old-all"); assert(/^2 items, /.test(await page.locator("#old-said").innerText())); await page.waitForTimeout(250); await shot("window-free-space");
   await page.click("#old-go"); await page.waitForSelector("#old-bin"); assert(!fs.existsSync(path.join(home, "results", "results-RUN-field_12-local_potato"))); await page.waitForTimeout(250); await shot("window-free-space-bin");
   await page.click("#old-undo"); await page.waitForSelector('#toast:has-text("back in its place")'); assert(fs.existsSync(path.join(home, "results", "results-RUN-field_12-local_potato")));

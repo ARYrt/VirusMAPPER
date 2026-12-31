@@ -353,14 +353,14 @@ class Application:
         """Old results and databases, offered for the bin. Nothing is moved here."""
 
         months = query["months"]
-        if months not in (6, 12):
-            raise ValueError("choose 6 months or 1 year")
+        if months not in (6, 12, 24):
+            raise ValueError("choose 6 months, 1 year or 2 years")
         used = {}
         for run in runs.history(runs.default_roots(self.output_root)):
             if run["started_at"]:
                 at = datetime.fromisoformat(run["started_at"]).timestamp()
                 used[run["database"]] = max(at, used.get(run["database"], 0))
-        return {"entries": self.files.old(183 if months == 6 else 365, used)}
+        return {"entries": self.files.old({6: 183, 12: 365, 24: 730}[months], used)}
 
     def api_files_change(self, query):
         """One change, by name. Refused while a job may be using the files."""

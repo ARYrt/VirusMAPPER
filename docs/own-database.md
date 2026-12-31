@@ -207,7 +207,8 @@ virusmapper db template local-isolates.fasta --out local-isolates.csv
 
 Excel and LibreOffice open it. Save it as CSV: tabs, commas and semicolons are
 all read, and lines that start with `#` are ignored. In the window, *Build new*
-has the same thing under *Virus names*, **Get a template**. Filled in, it holds:
+has the same thing under *Virus names (annotation, metadata)*, **Get a
+template**. Filled in, it holds:
 
 ```
 accession	name	family	genus	topology	host	country
