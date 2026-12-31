@@ -12,10 +12,13 @@ is set, which CI does so that it cannot skip there by accident.
 """
 
 import http.client
+import io
 import json
 import os
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -271,6 +274,43 @@ class OpeningTests(GuiTestCase):
         with mock.patch("socket.getfqdn", side_effect=AssertionError("asked the network")):
             server.Server(server.Application()).server_close()
 
+    def test_a_dropped_connection_prints_nothing_and_a_real_error_does(self):
+        running = server.Server(server.Application())
+        self.addCleanup(running.server_close)
+        for error, printed in ((ConnectionResetError(54, "reset"), False),
+                               (BrokenPipeError(32, "pipe"), False),
+                               (ValueError("a real fault"), True)):
+            with mock.patch("sys.stderr", io.StringIO()) as terminal:
+                try:
+                    raise error
+                except Exception:
+                    running.handle_error(None, ("127.0.0.1", 1))
+            self.assertEqual("Traceback" in terminal.getvalue(), printed, repr(error))
+            self.assertEqual(bool(terminal.getvalue()), printed, repr(error))
+
+    def test_the_server_goes_on_after_a_browser_resets_a_connection(self):
+        running = server.Server(server.Application()).start()
+        self.addCleanup(running.server_close)
+        self.addCleanup(running.shutdown)
+        with mock.patch("sys.stderr", io.StringIO()) as terminal:
+            with mock.patch.object(running, "shutdown_request",
+                                   side_effect=running.shutdown_request) as ended:
+                browser = socket.create_connection(running.server_address)
+                # Closed this way, the system sends a reset and not a goodbye.
+                browser.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack(
+                    "hh" if sys.platform == "win32" else "ii", 1, 0))
+                browser.sendall(b"GET / HT")
+                browser.close()
+                deadline = time.monotonic() + 10
+                while not ended.called and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(ended.called)
+            again = http.client.HTTPConnection(*running.server_address, timeout=10)
+            self.addCleanup(again.close)
+            again.request("GET", "/")
+            self.assertEqual(again.getresponse().status, 200)
+        self.assertEqual(terminal.getvalue(), "")
+
     def test_it_falls_back_when_there_is_no_native_window(self):
         with mock.patch.dict(sys.modules, {"webview": None}), \
                 mock.patch.object(window.desktop, "app_browser", return_value=None), \
@@ -291,6 +331,41 @@ class OpeningTests(GuiTestCase):
             window._until_it_ends(application, browser)
         self.assertIsNotNone(browser.wait(10), "the window outlived Quit")
         window._until_the_page_leaves(application)
+
+    def test_on_a_mac_the_browser_ends_with_its_window(self):
+        for system, ends in (("Darwin", True), ("Linux", False)):
+            application, browser = server.Application(), mock.MagicMock()
+            application.left_at = time.monotonic() - 60
+            browser.poll.side_effect = [None, None, None, 0, 0]
+            browser.wait.side_effect = subprocess.TimeoutExpired("", 3)
+            with mock.patch.object(window.platform, "system", return_value=system):
+                window._until_it_ends(application, browser)
+            self.assertEqual(browser.terminate.called, ends, system)
+
+    def test_a_mac_opens_the_browser_another_way_when_the_dock_program_fails(self):
+        application, tried = server.Application(), []
+
+        def one(_application, start, _command):
+            """Fail with the first way of starting, and note both."""
+
+            tried.append(start)
+            return len(tried) > 1
+
+        with mock.patch.object(window.platform, "system", return_value="Darwin"), \
+                mock.patch.object(window.desktop, "app_browser", return_value="/browser"), \
+                mock.patch.object(window, "_one_browser", side_effect=one):
+            self.assertTrue(window._app_mode(application, "http://127.0.0.1/"))
+        self.assertEqual(tried, [window.icons.DockProgram, subprocess.Popen])
+
+    def test_a_browser_that_shows_nothing_is_ended_and_left(self):
+        application, browser = server.Application(), mock.MagicMock()
+        browser.poll.return_value = None
+        with mock.patch.object(window, "ARRIVAL_SECONDS", 0.3), \
+                mock.patch.object(window.icons, "DockProgram", return_value=browser) as start:
+            self.assertFalse(window._one_browser(application, start, ["/browser"]))
+            self.assertTrue(browser.kill.called)
+            application.arrived.set()
+            self.assertTrue(window._the_page_arrives(application, browser))
 
     def test_the_x_is_held_back_only_while_something_runs(self):
         application, shown = server.Application(), mock.MagicMock()

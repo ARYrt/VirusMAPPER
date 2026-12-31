@@ -117,10 +117,24 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - The window draws the pages itself from the PDF, in `gui/preview.py`. No package
   is added, and it works offline.
 
-### Its own icon on the Windows taskbar
+### A click on the name goes to New analysis
 
-- The window is one of Edge or Chrome, which could show a globe on the taskbar
-  and in the preview. Now it always has VirusMAPPER's icon there.
+- **VirusMAPPER 2.0**, at the top of the side panel, is a button now. From any
+  page it leads to *New analysis*.
+
+### No Python errors in the terminal when a browser drops a connection
+
+- Safari often ends a connection early. The terminal behind the window then
+  showed a long Python error, although nothing was wrong. Now it stays quiet.
+  Any other error is still printed.
+
+### Its own icon on the taskbar and in the Dock
+
+- The window is one of Edge or Chrome, which could show a globe or their own
+  icon. Now it has VirusMAPPER's icon on the Windows taskbar, on the taskbar of
+  a Linux desktop, and in the Dock of a Mac, where its name stands too.
+- On a Mac, closing the window ends the program, as on the other systems.
+- On a Linux desktop that uses Wayland for the window, the browser's icon stays.
 
 ### A Quit button
 

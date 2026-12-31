@@ -19,7 +19,8 @@ code, .mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "
 /* sidebar */
 .sidebar { background: linear-gradient(180deg, var(--side-a), var(--side-b)); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; padding: 18px 12px 12px; min-height: 0; }
-.brand { display: flex; gap: 10px; align-items: center; padding: 0 6px 20px; }
+.brand { display: flex; gap: 10px; align-items: center; margin: -5px 0 15px; padding: 5px 6px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; }
+.brand:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .brand b { display: block; font-size: 15.5px; line-height: 1.25; letter-spacing: -.01em; }
 .nav-group { display: flex; flex-direction: column; gap: 2px; flex: 0 1 auto; overflow: auto; }
 .nav-item { display: flex; gap: 9px; align-items: center; border: 0; background: none; border-radius: 8px; padding: 7px 9px; text-align: left; width: 100%; }
@@ -317,7 +318,7 @@ details > summary::before { border-color: var(--unal); }
 .s-files { background: var(--accent-deep); } .s-bin { background: var(--bad); }
 @media (max-width: 1040px) { .file-date { display: none; } }
 /* a low window: every page of the program stays in sight */
-@media (max-height: 700px) { .nav-item { padding-block: 5px; } .brand { padding-bottom: 10px; } .launch { padding-top: 8px; } .launch-pad { flex-basis: 84px; min-height: 84px; } }
+@media (max-height: 700px) { .nav-item { padding-block: 5px; } .brand { margin-bottom: 5px; } .launch { padding-top: 8px; } .launch-pad { flex-basis: 84px; min-height: 84px; } }
 
 /* A question whose recommended answer comes first and is already chosen. */
 .options { gap: 8px; }

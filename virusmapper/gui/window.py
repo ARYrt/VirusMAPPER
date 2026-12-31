@@ -8,7 +8,9 @@ All three show the same page. Only the first can open the system's own file
 dialog; the other two use the picker built into the page.
 """
 
+import inspect
 import os
+import platform
 import subprocess
 import sys
 import threading
@@ -17,7 +19,7 @@ import webbrowser
 
 from virusmapper import DISPLAY_NAME
 from virusmapper.core import paths, tools
-from virusmapper.gui import desktop
+from virusmapper.gui import desktop, icons
 from virusmapper.gui.server import Application, Server
 
 TITLE = DISPLAY_NAME
@@ -25,6 +27,8 @@ SIZE = (1200, 820)
 MINIMUM = (900, 640)
 #: A reload says goodbye too, then comes straight back.
 GRACE_SECONDS = 6
+#: For the browser to show the page, before a Mac tries the other way to start it.
+ARRIVAL_SECONDS = 30
 #: Between Quit and the end, so that the page gets its answer.
 GOODBYE_SECONDS = 0.3
 
@@ -98,9 +102,11 @@ def _native(application, url):
             background_color="#151A25", text_select=True)
         application.dialogs = _dialogs(webview, window)
         _ask_before_closing(application, window)
-        desktop.own_taskbar_button()
+        icons.own_taskbar_button()
         _keep_icon(os.getpid())
-        webview.start()
+        # Older versions cannot be told which icon to show.
+        can = "icon" in inspect.signature(webview.start).parameters
+        webview.start(**({"icon": icons.ICON} if can else {}))
         return True
     except Exception as error:  # a missing system web view is not fatal
         application.dialogs = None
@@ -163,15 +169,26 @@ def _app_mode(application, url):
     # Its own profile, so the process lives exactly as long as the window and
     # the user's own tabs and extensions are left out of it.
     profile = os.path.join(paths.data_home(), "window")
+    options = ["--app=" + url, "--user-data-dir=" + profile, "--no-first-run",
+               "--no-default-browser-check", "--disable-background-networking",
+               "--disable-component-update", "--disable-sync", "--force-dark-mode",
+               "--window-size=%d,%d" % SIZE]
+    starters = [subprocess.Popen]
+    if platform.system() == "Darwin":
+        starters.insert(0, icons.DockProgram)
+    return any(_one_browser(application, start, [browser] + options) for start in starters)
+
+
+def _one_browser(application, start, command):
+    """Start the browser one way, and stay until its window is closed."""
+
     started = time.monotonic()
     try:
-        process = subprocess.Popen(
-            [browser, "--app=" + url, "--user-data-dir=" + profile, "--no-first-run",
-             "--no-default-browser-check", "--disable-background-networking",
-             "--disable-component-update", "--disable-sync", "--force-dark-mode",
-             "--window-size=%d,%d" % SIZE],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        process = start(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
+        return False
+    if start is icons.DockProgram and not _the_page_arrives(application, process):
+        process.kill()
         return False
     _keep_icon(process.pid)
     status = _until_it_ends(application, process)
@@ -184,18 +201,33 @@ def _app_mode(application, url):
     return True
 
 
+def _the_page_arrives(application, process):
+    """Whether the page is there within half a minute, as long as its browser runs."""
+
+    deadline = time.monotonic() + ARRIVAL_SECONDS
+    while time.monotonic() < deadline and process.poll() is None:
+        if application.arrived.wait(0.2) or application.quitting.is_set():
+            return True
+    return application.arrived.is_set()
+
+
 def _keep_icon(pid):
     """Put VirusMAPPER's icon on the window, beside the rest of the work."""
 
-    threading.Thread(target=desktop.keep_icon, args=(pid,), daemon=True).start()
+    threading.Thread(target=icons.keep_icon, args=(pid,), daemon=True).start()
 
 
 def _until_it_ends(application, process):
-    """Wait for the window's own browser, and close it after Quit."""
+    """Wait for the window's own browser, and close it after Quit.
 
+    On a Mac a browser goes on without a window, so there it also ends when the
+    page has been closed.
+    """
+
+    mac = platform.system() == "Darwin"
     try:
         while process.poll() is None:
-            if application.quitting.wait(0.2):
+            if application.quitting.wait(0.2) or (mac and _the_page_left(application)):
                 # The page closes itself. This is for a browser that did not let it.
                 try:
                     process.wait(3)
@@ -221,8 +253,13 @@ def _browser_tab(application, url):
 def _until_the_page_leaves(application):
     """Wait until the page is closed."""
 
-    while not application.quitting.wait(0.5):
-        left = application.left_at
-        if (left is not None and not application.runner.busy
-                and time.monotonic() - left > GRACE_SECONDS):
-            return
+    while not application.quitting.wait(0.5) and not _the_page_left(application):
+        pass
+
+
+def _the_page_left(application):
+    """Whether the page is closed for good, and nothing is running."""
+
+    left = application.left_at
+    return (left is not None and not application.runner.busy
+            and time.monotonic() - left > GRACE_SECONDS)
