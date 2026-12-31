@@ -98,6 +98,8 @@ def _native(application, url):
             background_color="#151A25", text_select=True)
         application.dialogs = _dialogs(webview, window)
         _ask_before_closing(application, window)
+        desktop.own_taskbar_button()
+        _keep_icon(os.getpid())
         webview.start()
         return True
     except Exception as error:  # a missing system web view is not fatal
@@ -171,6 +173,7 @@ def _app_mode(application, url):
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return False
+    _keep_icon(process.pid)
     status = _until_it_ends(application, process)
     if application.quitting.is_set() or time.monotonic() - started > 3:
         return True
@@ -179,6 +182,12 @@ def _app_mode(application, url):
     # It handed the page to a window that was already open, and left.
     _until_the_page_leaves(application)
     return True
+
+
+def _keep_icon(pid):
+    """Put VirusMAPPER's icon on the window, beside the rest of the work."""
+
+    threading.Thread(target=desktop.keep_icon, args=(pid,), daemon=True).start()
 
 
 def _until_it_ends(application, process):

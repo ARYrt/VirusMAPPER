@@ -117,6 +117,11 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - The window draws the pages itself from the PDF, in `gui/preview.py`. No package
   is added, and it works offline.
 
+### Its own icon on the Windows taskbar
+
+- The window is one of Edge or Chrome, which could show a globe on the taskbar
+  and in the preview. Now it always has VirusMAPPER's icon there.
+
 ### A Quit button
 
 - **Quit**, at the foot of the side panel, asks and then ends the program. While
