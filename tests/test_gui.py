@@ -12,10 +12,13 @@ is set, which CI does so that it cannot skip there by accident.
 """
 
 import http.client
+import io
 import json
 import os
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -270,6 +273,43 @@ class OpeningTests(GuiTestCase):
     def test_starting_does_not_ask_the_network_for_a_name(self):
         with mock.patch("socket.getfqdn", side_effect=AssertionError("asked the network")):
             server.Server(server.Application()).server_close()
+
+    def test_a_dropped_connection_prints_nothing_and_a_real_error_does(self):
+        running = server.Server(server.Application())
+        self.addCleanup(running.server_close)
+        for error, printed in ((ConnectionResetError(54, "reset"), False),
+                               (BrokenPipeError(32, "pipe"), False),
+                               (ValueError("a real fault"), True)):
+            with mock.patch("sys.stderr", io.StringIO()) as terminal:
+                try:
+                    raise error
+                except Exception:
+                    running.handle_error(None, ("127.0.0.1", 1))
+            self.assertEqual("Traceback" in terminal.getvalue(), printed, repr(error))
+            self.assertEqual(bool(terminal.getvalue()), printed, repr(error))
+
+    def test_the_server_goes_on_after_a_browser_resets_a_connection(self):
+        running = server.Server(server.Application()).start()
+        self.addCleanup(running.server_close)
+        self.addCleanup(running.shutdown)
+        with mock.patch("sys.stderr", io.StringIO()) as terminal:
+            with mock.patch.object(running, "shutdown_request",
+                                   side_effect=running.shutdown_request) as ended:
+                browser = socket.create_connection(running.server_address)
+                # Closed this way, the system sends a reset and not a goodbye.
+                browser.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack(
+                    "hh" if sys.platform == "win32" else "ii", 1, 0))
+                browser.sendall(b"GET / HT")
+                browser.close()
+                deadline = time.monotonic() + 10
+                while not ended.called and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(ended.called)
+            again = http.client.HTTPConnection(*running.server_address, timeout=10)
+            self.addCleanup(again.close)
+            again.request("GET", "/")
+            self.assertEqual(again.getresponse().status, 200)
+        self.assertEqual(terminal.getvalue(), "")
 
     def test_it_falls_back_when_there_is_no_native_window(self):
         with mock.patch.dict(sys.modules, {"webview": None}), \

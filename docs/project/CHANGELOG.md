@@ -117,6 +117,12 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - The window draws the pages itself from the PDF, in `gui/preview.py`. No package
   is added, and it works offline.
 
+### No Python errors in the terminal when a browser drops a connection
+
+- Safari often ends a connection early. The terminal behind the window then
+  showed a long Python error, although nothing was wrong. Now it stays quiet.
+  Any other error is still printed.
+
 ### Its own icon on the taskbar and in the Dock
 
 - The window is one of Edge or Chrome, which could show a globe or their own

@@ -11,6 +11,7 @@ import mimetypes
 import os
 import secrets
 import socketserver
+import sys
 import threading
 import time
 import urllib.parse
@@ -608,6 +609,13 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
         # take many seconds on a Mac or with no network. Nothing uses the name.
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
+
+    def handle_error(self, request, client_address):
+        """Say nothing when a browser drops a connection, and print any other error."""
+
+        # Safari does it often, and nothing is lost: it asks again when it needs to.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
     @property
     def url(self):
