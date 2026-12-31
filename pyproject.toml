@@ -12,7 +12,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.9"
-authors = [{ name = "Ary Rivillas-Torres", email = "amrivillast@unal.edu.co" }]
+authors = [{ name = "Ary Rivillas", email = "amrivillast@unal.edu.co" }]
 keywords = ["bioinformatics", "plant virology", "virus detection", "BLAST"]
 classifiers = [
   "Intended Audience :: Science/Research",

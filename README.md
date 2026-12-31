@@ -871,7 +871,7 @@ the thesis version's source has declared since 2020, and the
 copyright lines. The first is the one the thesis
 source has always declared: the Biotecnología Microbiana research group of the
 Universidad Nacional de Colombia, Sede Medellín, 2020. The second is Ary
-Rivillas-Torres, 2026, for this version. [`NOTICE`](NOTICE) says where each part of
+Rivillas, 2026, for this version. [`NOTICE`](NOTICE) says where each part of
 the code comes from, and
 [`CITATION.cff`](CITATION.cff) says how to cite the tool.
 
@@ -999,7 +999,7 @@ For anything else, open an issue on this repository.
 
 ## Acknowledgements and references
 
-**Where this code comes from.** VirusMAPPER is the code of Ary Rivillas-Torres's
+**Where this code comes from.** VirusMAPPER is the code of Ary Rivillas's
 degree work in the Biotecnología Microbiana research group, Universidad
 Nacional de Colombia, Sede Medellín. That is version 1.0, of 2020, kept
 unchanged on the branch
