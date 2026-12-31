@@ -59,6 +59,8 @@ class Application:
         self.dialogs = dialogs
         self.token = secrets.token_urlsafe(24)
         self.left_at = None
+        #: Set by the first question of the page, so it is really on the screen.
+        self.arrived = threading.Event()
         #: Set when Quit was confirmed on the page.
         self.quitting = threading.Event()
         self._tools = None
@@ -579,6 +581,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if name != "bye":
             self.application.left_at = None
+            self.application.arrived.set()
         try:
             self._json(200, method(json.loads(body) if body else {}))
         except Exception as error:  # every failure reaches the page as text

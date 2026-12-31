@@ -292,6 +292,41 @@ class OpeningTests(GuiTestCase):
         self.assertIsNotNone(browser.wait(10), "the window outlived Quit")
         window._until_the_page_leaves(application)
 
+    def test_on_a_mac_the_browser_ends_with_its_window(self):
+        for system, ends in (("Darwin", True), ("Linux", False)):
+            application, browser = server.Application(), mock.MagicMock()
+            application.left_at = time.monotonic() - 60
+            browser.poll.side_effect = [None, None, None, 0, 0]
+            browser.wait.side_effect = subprocess.TimeoutExpired("", 3)
+            with mock.patch.object(window.platform, "system", return_value=system):
+                window._until_it_ends(application, browser)
+            self.assertEqual(browser.terminate.called, ends, system)
+
+    def test_a_mac_opens_the_browser_another_way_when_the_dock_program_fails(self):
+        application, tried = server.Application(), []
+
+        def one(_application, start, _command):
+            """Fail with the first way of starting, and note both."""
+
+            tried.append(start)
+            return len(tried) > 1
+
+        with mock.patch.object(window.platform, "system", return_value="Darwin"), \
+                mock.patch.object(window.desktop, "app_browser", return_value="/browser"), \
+                mock.patch.object(window, "_one_browser", side_effect=one):
+            self.assertTrue(window._app_mode(application, "http://127.0.0.1/"))
+        self.assertEqual(tried, [window.icons.DockProgram, subprocess.Popen])
+
+    def test_a_browser_that_shows_nothing_is_ended_and_left(self):
+        application, browser = server.Application(), mock.MagicMock()
+        browser.poll.return_value = None
+        with mock.patch.object(window, "ARRIVAL_SECONDS", 0.3), \
+                mock.patch.object(window.icons, "DockProgram", return_value=browser) as start:
+            self.assertFalse(window._one_browser(application, start, ["/browser"]))
+            self.assertTrue(browser.kill.called)
+            application.arrived.set()
+            self.assertTrue(window._the_page_arrives(application, browser))
+
     def test_the_x_is_held_back_only_while_something_runs(self):
         application, shown = server.Application(), mock.MagicMock()
         handlers = []
