@@ -910,6 +910,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("storage").addEventListener("click", showStorage); measureStorage();
   $("storage-line").append(info("Disk space", "How much room VirusMAPPER takes on this computer: the program, your results, your databases and what is in the bin. Files you keep in other folders are not counted. Press the number to see each part."));
   $("bug").addEventListener("click", reportBug);
+  $("home").addEventListener("click", () => show("new"));
   $("settings").addEventListener("click", showSettings);
   if (busy()) { show("running"); poll(); } else { show("new"); if (!app.state.settings.welcomed) showWelcome(); }
 });

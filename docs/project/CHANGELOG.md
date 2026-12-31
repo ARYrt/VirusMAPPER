@@ -117,6 +117,11 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - The window draws the pages itself from the PDF, in `gui/preview.py`. No package
   is added, and it works offline.
 
+### A click on the name goes to New analysis
+
+- **VirusMAPPER 2.0**, at the top of the side panel, is a button now. From any
+  page it leads to *New analysis*.
+
 ### No Python errors in the terminal when a browser drops a connection
 
 - Safari often ends a connection early. The terminal behind the window then

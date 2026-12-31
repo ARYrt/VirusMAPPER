@@ -103,6 +103,11 @@ const [address, shots] = process.argv.slice(2);
   assert.strictEqual(await page.locator("#welcome-next").count(), 0, "the welcome came twice");
 
   // A database is dragged from the side panel, or clicked.
+  // The program's name leads to New analysis, by mouse and by keyboard.
+  const at = () => page.locator('.nav-item[aria-current="page"]').innerText();
+  await page.click('.nav-item:has-text("About")'); await page.hover("#home"); await shot("window-home");
+  await page.click("#home"); assert.strictEqual((await at()).trim(), "New analysis");
+  await page.click('.nav-item:has-text("Files")'); await page.focus("#home"); await page.keyboard.press("Enter"); assert.strictEqual((await at()).trim(), "New analysis");
   await page.click('.nav-item:has-text("About")'); await page.click("#shelf-toggle");
   const chosen = () => page.evaluate(() => app.form.slots.find(Boolean) || null);
   const forget = () => page.evaluate(() => { app.form.slots = [null, null, null, null]; navigation(); if (app.view === "new") viewNew(); });
