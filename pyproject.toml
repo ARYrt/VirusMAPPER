@@ -32,6 +32,11 @@ dependencies = []
 gui = ["pywebview>=5,<7"]
 dev = ["pytest>=7", "ruff>=0.4"]
 
+[project.urls]
+Repository = "https://github.com/ARYrt/VirusMAPPER"
+Issues = "https://github.com/ARYrt/VirusMAPPER/issues"
+Changelog = "https://github.com/ARYrt/VirusMAPPER/blob/master/docs/project/CHANGELOG.md"
+
 [project.scripts]
 virusmapper = "virusmapper.cli:main"
 
