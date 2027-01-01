@@ -3,7 +3,7 @@ name: Pages
 # Builds the project page from site/ and deploys it to GitHub Pages, at
 # https://aryrt.github.io/VirusMAPPER/.
 #
-# The page describes a project that is in review and not released. It offers no
+# The page describes a development version that is not released. It offers no
 # download and runs nothing; tests/test_site.py holds it to that, and this
 # workflow does not deploy a page that fails those tests. See site/README.md
 # and ADR-023.
@@ -19,7 +19,7 @@ on:
     branches: [dev]
     paths:
       - "site/**"
-      - "images/**"
+      - "docs/images/**"
       - "scripts/build_site.py"
       - "tests/test_site.py"
       - "virusmapper/__init__.py"

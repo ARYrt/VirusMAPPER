@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Download the official BLAST+ binaries for one platform and verify them.
 
-VirusMAPPER needs ``blastn`` and ``makeblastdb``, the database build needs
-``dustmasker`` and ``windowmasker``, and importing an existing BLAST database
-needs ``blastdbcmd``. BLAST+ is in the public domain -- NCBI
+VirusMAPPER needs ``blastn`` and ``makeblastdb``, a masked database needs
+``dustmasker``, ``windowmasker`` and ``convert2blastmask``, and importing an
+existing BLAST database needs ``blastdbcmd``. BLAST+ is in the public domain -- NCBI
 states this in the BLAST+ release notes and on its software page -- so the
 binaries can be redistributed inside a bundle. That is what makes a one-file
 download possible at all: without it the first step of every walkthrough would
@@ -26,6 +26,11 @@ something unrelated on its ``PATH``; a laboratory PC has nothing of the kind.
 This script needs network access to ftp.ncbi.nlm.nih.gov, which the
 development container used to write it does not have. It is exercised in CI on
 the hosted runners, not there.
+
+When it cannot do its work it says so in the plain form of the program: what
+happened, one thing to do, and the exact detail. No Python error is printed. It
+then ends with a code that is not 0, so whoever started it knows that the
+reason is already on the screen and need not explain it a second time.
 """
 
 import argparse
@@ -37,6 +42,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import textwrap
+import time
 import urllib.request
 import zipfile
 
@@ -55,13 +62,143 @@ ARCHIVES = {
 #: Only these executables are shipped, plus on Windows the DLLs beside them.
 #: The full release is over 200 MB and most of it is protein search, which this
 #: tool does not do.
-WANTED = ("blastn", "makeblastdb", "dustmasker", "windowmasker", "blastdbcmd")
+WANTED = ("blastn", "makeblastdb", "dustmasker", "windowmasker",
+          "convert2blastmask", "blastdbcmd")
 
 
-def download(url, destination):
+#: How the script ends. Any code but DONE means that the reason was printed.
+DONE = 0
+UNEXPECTED = 1       # an error nobody foresaw; its name and text are the detail
+NOT_REACHED = 3      # NCBI was not reached: no connection, no such name, no answer
+REFUSED = 4          # NCBI answered, and not with the file
+NOT_AS_PUBLISHED = 5  # the file is not the one NCBI published, or not all of it
+NOT_USABLE = 6       # the programs were written and do not start
+NOT_WRITTEN = 7      # the folder for the programs could not be written
+
+#: A connection is tried this many times, with these waits in between.
+TRIES = 3
+WAITS_S = (2, 4)
+#: The longest wait for one answer of the server.
+TIMEOUT_S = 60
+#: Answers of a server that is busy and may give the file the next time.
+BUSY = (429, 500, 502, 503, 504)
+
+#: NCBI's folder of BLAST+ installers, for a person to open in a browser.
+FOLDER = "https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/LATEST/"
+
+#: Said at the end of every failure that a second try may not mend.
+WITHOUT_INTERNET = (
+    "No internet on this computer? Copy the folder `blast` from a VirusMAPPER folder on "
+    "another computer with the same system into VirusMAPPER's folder here."
+)
+
+TRY_AGAIN = "check that this computer is connected to the internet, then try again. " \
+            "To test the connection, open this address in a browser:\n    " + FOLDER
+
+
+class Failed(SystemExit):
+    """A fetch that did not work: its exit code, what happened, what to do, the detail."""
+
+    def __init__(self, code, what, action, detail=None, also=None):
+        """Keep the parts of the message. The text of the exception is what happened."""
+
+        super().__init__(what if detail is None else "%s %s" % (what, detail))
+        self.exit_code = code
+        self.what = what
+        self.action = action
+        self.detail = detail
+        self.also = also
+
+    def lines(self):
+        """Return the lines to print: what happened, one thing to do, the detail."""
+
+        printed = textwrap.wrap("Not done. " + self.what, 79)
+        first, _, command = self.action.partition("\n")
+        printed.extend(textwrap.wrap("What to do: " + first, 79))
+        if command:
+            # An address or a command to copy is never wrapped.
+            printed.extend(command.split("\n"))
+        if self.detail:
+            printed.append("Detail: " + " ".join(str(self.detail).split()))
+        if self.also:
+            printed.extend(textwrap.wrap(self.also, 79))
+        return printed
+
+
+def report_command():
+    """Return the command that writes a bug report, as it is typed in a copy."""
+
+    python = os.path.basename(sys.executable or "python")
+    python = python[:-4] if python.lower().endswith(".exe") else python
+    return "%s -m virusmapper bug" % python
+
+
+def not_reached(url, error):
+    """Return the :class:`Failed` for a server that was not reached, by the kind of error."""
+
+    host = urllib.request.urlparse(url).hostname or "ftp.ncbi.nlm.nih.gov"
+    reason = getattr(error, "reason", error)
+    kind = type(reason).__name__
+    detail = "%s: %s" % (type(error).__name__, error)
+    if kind == "gaierror":
+        # The name of the server could not be turned into an address.
+        return Failed(
+            NOT_REACHED,
+            "BLAST+ could not be downloaded: this computer could not find NCBI's download "
+            "server (%s). It is probably not connected to the internet right now." % host,
+            TRY_AGAIN, detail, WITHOUT_INTERNET)
+    if "SSL" in kind or "Certificate" in kind:
+        return Failed(
+            NOT_REACHED,
+            "BLAST+ could not be downloaded: this computer could not check that the "
+            "server it reached is NCBI's (%s)." % host,
+            "check that the date and the time of this computer are right, then try again.",
+            detail, WITHOUT_INTERNET)
+    return Failed(
+        NOT_REACHED,
+        "BLAST+ could not be downloaded: NCBI's download server (%s) did not answer, or "
+        "the connection broke off." % host,
+        TRY_AGAIN, detail, WITHOUT_INTERNET)
+
+
+def download(url, destination, opener=None, wait=time.sleep):
+    """Download one file, trying again after a short wait when the server is not reached.
+
+    ``opener`` and ``wait`` stand in for the network and the clock in the tests.
+    """
+
+    opener = opener or urllib.request.urlopen
+    network = (urllib.request.URLError, urllib.request.http.client.HTTPException, OSError)
     sys.stderr.write("fetching %s\n" % url)
-    with urllib.request.urlopen(url) as response, open(destination, "wb") as handle:
-        shutil.copyfileobj(response, handle)
+    with open(destination, "wb") as handle:
+        for attempt in range(1, TRIES + 1):
+            handle.seek(0)
+            handle.truncate()
+            try:
+                with opener(url, timeout=TIMEOUT_S) as response:
+                    while True:
+                        block = response.read(1 << 16)
+                        if not block:
+                            return destination
+                        handle.write(block)
+            except urllib.request.HTTPError as error:
+                if error.code not in BUSY or attempt == TRIES:
+                    raise Failed(
+                        REFUSED,
+                        "BLAST+ could not be downloaded: NCBI's server answered with an "
+                        "error (%d) and not with the file." % error.code,
+                        "try again later. If it stays like this, report it:\n    "
+                        + report_command(),
+                        "%s for %s" % (error, url)) from None
+                said = "NCBI's server is busy (%d)" % error.code
+            except network as error:
+                if attempt == TRIES:
+                    raise not_reached(url, error) from None
+                said = "no answer from NCBI's server"
+            pause = WAITS_S[attempt - 1]
+            sys.stderr.write("%s. Trying again in %d seconds (try %d of %d).\n"
+                             % (said, pause, attempt + 1, TRIES))
+            wait(pause)
     return destination
 
 
@@ -80,10 +217,13 @@ def verify(archive, md5_file):
         expected = handle.read().split()[0].strip()
     actual = md5_of(archive)
     if actual != expected:
-        raise SystemExit(
-            "error: md5 mismatch for %s\n  expected %s\n  got      %s"
-            % (os.path.basename(archive), expected, actual)
-        )
+        raise Failed(
+            NOT_AS_PUBLISHED,
+            "BLAST+ was downloaded, and the file is not the one NCBI published: its "
+            "checksum is different. The download was probably cut short.",
+            "try again.",
+            "md5 mismatch for %s: expected %s, got %s"
+            % (os.path.basename(archive), expected, actual))
     sys.stderr.write("md5 ok: %s\n" % expected)
     return expected
 
@@ -140,7 +280,11 @@ def extract(archive, out_dir):
 
     missing = sorted(set(WANTED) - set(found))
     if missing:
-        raise SystemExit("error: not in the archive: %s" % ", ".join(missing))
+        raise Failed(
+            NOT_AS_PUBLISHED,
+            "NCBI's archive does not hold every program that VirusMAPPER needs.",
+            "report it:\n    " + report_command(),
+            "not in the archive: %s" % ", ".join(missing))
     return sorted(set(found)), sorted(set(libraries))
 
 
@@ -188,18 +332,53 @@ def verify_starts(out_dir, names=("blastn", "makeblastdb")):
                 check=False, env=environment,
             )
         except OSError as error:
-            raise SystemExit("error: %s could not be run: %s" % (binary, error)) from error
+            raise Failed(
+                NOT_USABLE,
+                "BLAST+ was downloaded, and it cannot be started on this computer.",
+                "report it:\n    " + report_command(),
+                "%s could not be run: %s" % (binary, error)) from error
         if completed.returncode != 0 or not (completed.stdout or "").strip():
-            raise SystemExit(
-                "error: %s does not start on its own (exit status %d, 0x%08X). "
-                "Something it needs is not in %s.\n%s"
+            raise Failed(
+                NOT_USABLE,
+                "BLAST+ was downloaded, and it does not start on this computer.",
+                "report it:\n    " + report_command(),
+                "%s does not start on its own (exit status %d, 0x%08X). "
+                "Something it needs is not in %s. %s"
                 % (binary, completed.returncode, completed.returncode & 0xFFFFFFFF,
-                   out_dir, (completed.stderr or "").strip())
-            )
+                   out_dir, (completed.stderr or "").strip()))
         sys.stderr.write("starts on its own: %s\n" % completed.stdout.strip().splitlines()[0])
 
 
 def main(argv=None):
+    """Do the fetch, and say in plain words why when it cannot be done."""
+
+    try:
+        return fetch(argv)
+    except Failed as failed:
+        sys.stderr.write("\n".join(failed.lines()) + "\n")
+        return failed.exit_code
+    except OSError as error:
+        # What is left once the network is dealt with: the folder to write to.
+        failed = Failed(
+            NOT_WRITTEN,
+            "BLAST+ was downloaded, and its programs could not be written into "
+            "VirusMAPPER's folder.",
+            "check that you may write in that folder and that the disk is not full, "
+            "then try again.",
+            "%s: %s" % (type(error).__name__, error))
+    except Exception as error:  # noqa: BLE001, nothing may reach the screen as a traceback
+        failed = Failed(
+            UNEXPECTED,
+            "The download of BLAST+ stopped on an error that was not foreseen.",
+            "try again. If it stops again, report it:\n    " + report_command(),
+            "%s: %s" % (type(error).__name__, error))
+    sys.stderr.write("\n".join(failed.lines()) + "\n")
+    return failed.exit_code
+
+
+def fetch(argv=None):
+    """Download, check, extract and try BLAST+ for one platform."""
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--version", required=True, help="BLAST+ release, e.g. 2.17.0")
     parser.add_argument("--platform", required=True, choices=sorted(ARCHIVES))

@@ -23,6 +23,8 @@ class CollapsedReads:
     """The non-redundant set, with per-sequence multiplicity and quality."""
 
     def __init__(self):
+        """Start an empty set with all counts at zero."""
+
         self.multiplicity = {}
         self.phred_total = {}
         self.min_phred = {}
@@ -30,6 +32,8 @@ class CollapsedReads:
         self.ambiguous_reads = 0
 
     def add(self, sequence, quality, min_base_phred):
+        """Add one read to the set and return the key it is stored under."""
+
         self.total_reads += 1
         key = seqio.canonical(sequence)
         scores = seqio.phred_scores(quality) if quality else []
@@ -46,6 +50,8 @@ class CollapsedReads:
         return key
 
     def mean_phred(self, key):
+        """Return the mean quality score of the reads stored under a key."""
+
         return self.phred_total[key] / self.multiplicity[key]
 
     def ranked(self):
@@ -58,10 +64,13 @@ class CollapsedReads:
         return sorted(self.multiplicity, key=lambda key: (-self.multiplicity[key], key))
 
     def __len__(self):
+        """Return the number of distinct sequences in the set."""
+
         return len(self.multiplicity)
 
 
-def collapse(paths, out_fasta, min_base_phred=20, progress=None, flags=None):
+def collapse(paths, out_fasta, min_base_phred=20, progress=None, flags=None,
+             on_fraction=None):
     """Read every FASTQ in ``paths`` and write one FASTA record per sequence.
 
     Returns ``(CollapsedReads, record_count)``. Record names are ``SEQ_<rank>``
@@ -73,12 +82,23 @@ def collapse(paths, out_fasta, min_base_phred=20, progress=None, flags=None):
     collapsed = CollapsedReads()
     counts_per_file = []
 
-    for path in paths:
+    sizes = [os.path.getsize(path) for path in paths]
+    total_bytes = sum(sizes) or 1
+
+    done = 0
+    for path, size in zip(paths, sizes):
         before = collapsed.total_reads
-        for _name, sequence, quality in seqio.read_fastq(path):
+        on_bytes = None
+        if on_fraction is not None:
+            def on_bytes(position, done=done):
+                """Report how much of the input has been read, and the read count."""
+
+                on_fraction(min(1.0, (done + position) / total_bytes), collapsed.total_reads)
+        for _name, sequence, quality in seqio.read_fastq(path, on_bytes=on_bytes):
             collapsed.add(sequence, quality, min_base_phred)
             if progress is not None and collapsed.total_reads % 100000 == 0:
                 progress("collapsed %d reads" % collapsed.total_reads)
+        done += size
         counts_per_file.append(collapsed.total_reads - before)
 
     if len(counts_per_file) == 2 and counts_per_file[0] != counts_per_file[1]:

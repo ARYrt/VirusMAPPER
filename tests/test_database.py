@@ -29,8 +29,9 @@ from virusmapper.core.catalogue import Catalogue  # noqa: E402
 
 DEMO = os.path.join(REPO, "testdata", "catalogue")
 GENOMES = os.path.join(DEMO, "sequences.fasta")
-LEGACY_TABLE = os.path.join(REPO, "Databases", "database_viral.tsv")
-LEGACY_FASTA = os.path.join(REPO, "Databases", "viral_refseqs.fasta")
+THESIS_DEMO = os.path.join(REPO, "tests", "thesis_demo")
+LEGACY_TABLE = os.path.join(THESIS_DEMO, "Databases", "database_viral.tsv")
+LEGACY_FASTA = os.path.join(THESIS_DEMO, "Databases", "viral_refseqs.fasta")
 READS = os.path.join(REPO, "testdata", "reads")
 
 HAS_BLAST = all(tools.find(name).available for name in ("blastn", "makeblastdb"))
@@ -93,6 +94,36 @@ class FastaBuildTests(unittest.TestCase):
         self.assertEqual(catalogue.get("ISO_B.1").topology, "circular")
         self.assertEqual(catalogue.get("ISO_B.1").genus, "Begomovirus")
         self.assertEqual(catalogue.get("ISO_A.1").family, "Potyviridae")
+
+    def test_the_template_comes_back_filled_in_from_any_spreadsheet(self):
+        """Excel saves commas or semicolons, UTF-8 or Windows text, by language."""
+
+        table = os.path.join(self.work, "template.csv")
+        self.assertEqual(build.write_metadata_template(table, [self.fasta]), 2)
+        self.assertEqual(sorted(build.read_metadata(table)), ["ISO_A.1", "ISO_B.1"])
+        with self.assertRaises(FileExistsError):
+            build.write_metadata_template(table)
+        blank = os.path.join(self.work, "blank.csv")
+        self.assertEqual(build.write_metadata_template(blank), 0)
+        self.assertEqual(build.read_metadata(blank), {})
+        for delimiter, encoding in ((",", "utf-8-sig"), (";", "cp1252"), ("\t", "utf-16")):
+            lines = ['"# a note, with a comma; and more"' + delimiter * 2,
+                     delimiter.join(("accession", "topology", "country")),
+                     delimiter.join(("ISO_B.1", "circular", "Medell\u00edn")), delimiter * 2]
+            with open(table, "w", encoding=encoding, newline="") as handle:
+                handle.write("\r\n".join(lines))
+            self.assertEqual(build.read_metadata(table), {
+                "ISO_B.1": {"topology": "circular", "country": "Medell\u00edn"}}, encoding)
+        with open(table, "wb") as handle:
+            handle.write(b"PK\x03\x04")
+        with self.assertRaisesRegex(build.BuildError, "Save as, CSV"):
+            build.read_metadata(table)
+
+    def test_the_template_carries_no_formula(self):
+        fasta = write(os.path.join(self.work, "f.fasta"), ">X.1 =HYPERLINK(1)\nACGT\n")
+        table = os.path.join(self.work, "t.csv")
+        build.write_metadata_template(table, [fasta])
+        self.assertEqual(build.read_metadata(table)["X.1"]["name"], "HYPERLINK(1)")
 
     def test_a_misspelt_column_is_an_error_not_a_silent_no_op(self):
         """`topolgy` doing nothing would leave a circular genome linear."""
@@ -311,7 +342,7 @@ class IndexTests(unittest.TestCase):
             database=self.catalogue, output_root=os.path.join(self.work, "out"),
             progress=messages.append)
         self.assertTrue(index.exists(stem))
-        self.assertTrue(any("building the BLAST index" in m for m in messages))
+        self.assertTrue(any("preparing the catalogue for its first search" in m for m in messages))
         self.assertEqual(
             {v["reference"]: v["call"] for v in result.payload["viruses"]},
             {"NC_001616.1": "detected", "NC_011620.1": "detected"})

@@ -1,7 +1,7 @@
 """The project page says what the tool says, and does not get ahead of it.
 
 The page at aryrt.github.io/VirusMAPPER is public while the project has no
-release and its review is still open. So it must say so, offer nothing that
+release. So it must say so, offer nothing that
 does not exist yet, make no claim the tool does not make, and show commands
 that work.
 
@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.join(REPO, "scripts"))
 
 import build_site  # noqa: E402
 
-from tests.test_constraints import claims_in  # noqa: E402
+from tests import wording  # noqa: E402
+from tests.wording import claims_in  # noqa: E402
 from virusmapper.cli import build_parser  # noqa: E402
 from virusmapper.core import constraints  # noqa: E402
 
@@ -56,14 +57,12 @@ class StatusTests(BuiltSite):
         body = self.page.split("<body>", 1)[1]
         first = visible_text(body)[:260]
         self.assertIn("Development version, no release yet", first)
-        self.assertIn("review by the research group's two supervisors is still open", first)
         self.assertIn("no download yet", first)
 
-    def test_it_names_the_reviewers_and_claims_no_endorsement(self):
+    def test_it_claims_no_endorsement(self):
         """The code is on the main branch; that must not read as an approval."""
 
-        self.assertIn("Pablo Gutiérrez and Mauricio Marín, still open", self.text)
-        self.assertIn("does not mean the laboratory has reviewed or endorsed it", self.text)
+        self.assertIn("No laboratory has reviewed or endorsed it", self.text)
         self.assertIn("No installer has been published and no version has been tagged",
                       self.text)
         self.assertNotIn("Nothing reaches the release branch without their approval",
@@ -75,19 +74,17 @@ class StatusTests(BuiltSite):
             self.assertNotRegex(link, r"\.(zip|tar\.gz|tgz|exe|dmg|msi|pkg)$")
         self.assertNotRegex(self.text, r"(?i)\bdownload (now|here|for (windows|linux|macos))\b")
 
-    def test_it_says_there_is_no_online_version_and_no_licence(self):
+    def test_it_says_there_is_no_online_version_and_what_the_licence_is(self):
         self.assertIn("This page runs nothing and accepts no data", self.text)
-        self.assertIn("None is offered", self.text)
-        self.assertIn("laboratory's sequence data does not leave the laboratory's computers",
-                      self.text)
-        self.assertIn("no hosted version for the laboratory outside the institution", self.text)
-        self.assertIn("Intended: MIT, for the project's own code. Not yet granted", self.text)
-        self.assertIn("nothing here is licensed for redistribution", self.text)
+        self.assertIn("The program runs on your own computer and uploads nothing", self.text)
+        self.assertIn("MIT. The licence file and a notice", self.text)
+        self.assertNotIn("Not yet granted", self.text)
+        self.assertNotIn("redistribut", self.text)
 
     def test_it_does_not_mention_the_hosted_proposal_as_if_it_existed(self):
         self.assertNotIn("actuallysmart", self.page)
 
-    def test_search_engines_are_asked_not_to_index_it_while_in_review(self):
+    def test_search_engines_are_asked_not_to_index_it_before_a_release(self):
         self.assertIn('<meta name="robots" content="noindex">', self.page)
 
 
@@ -116,6 +113,37 @@ class GuardrailTests(BuiltSite):
             self.assertNotIn(phrase, lowered)
         self.assertIn("not a diagnostic", lowered)
         self.assertIn("EPPO PM 7/151", self.text)
+
+    def blocks(self):
+        """Return the built page as text, one block for each heading, paragraph or picture."""
+
+        text = wording.html_text(self.page)
+        self.assertGreater(len(text.split("\n\n")), 60)
+        return text
+
+    def test_no_block_of_the_page_makes_a_claim_of_performance(self):
+        """A heading or a list item is read alone, so a denial elsewhere does not cover it."""
+
+        self.assertEqual(wording.unexpected("claim", "site/index.html", self.blocks()), [])
+
+    def test_no_block_of_the_page_says_that_a_plant_is_infected_healthy_or_diagnosed(self):
+        """Check each block of the built page for wording about an infected or healthy plant."""
+
+        self.assertEqual(wording.unexpected("neutral", "site/index.html", self.blocks()), [])
+
+    def test_no_block_of_the_page_calls_the_score_a_probability(self):
+        """Check each block of the built page for wording that calls the score a probability."""
+
+        self.assertEqual(wording.unexpected("probability", "site/index.html", self.blocks()), [])
+        self.assertIn("NOT a probability of infection", self.text)
+
+    def test_the_page_carries_no_note_about_how_the_project_is_run(self):
+        """Check the built page for notes about how the project is run."""
+
+        self.assertEqual(wording.unexpected("process", "site/index.html", self.blocks()), [])
+        lowered = self.text.lower()
+        for pattern in wording.NOT_HERE:
+            self.assertNotRegex(lowered, pattern)
 
     def test_the_2020_database_is_a_thesis_test_database(self):
         self.assertIn("37,019", self.text)
@@ -273,7 +301,7 @@ class ThemeTests(BuiltSite):
                   "muted": "ink-2", "border": "line", "border-soft": "line-soft",
                   "accent": "accent", "accent-deep": "accent-deep", "link": "accent-text",
                   "accent-soft": "accent-soft", "warn-text": "weak", "warn-bg": "weak-soft",
-                  "warn-border": "weak-line"}
+                  "warn-border": "weak-line", "unal": "unal"}
         for page_name, window_name in shared.items():
             self.assertEqual(self.colours[page_name].lower(), window[window_name].lower(),
                              "--%s on the page and --%s in the window differ"
@@ -291,30 +319,27 @@ class ThemeTests(BuiltSite):
         for name in os.listdir(os.path.join(self.out, "images")):
             with open(os.path.join(self.out, "images", name), encoding="utf-8") as handle:
                 svg = handle.read()
-            # A terminal capture sits on the terminal's background; the licence
-            # caution sits on the page's raised surface. Both are dark.
-            surface = (captures.CAUTION_SURFACE if name in captures.CAUTION_NAMES
-                       else captures.BACKGROUND)
-            self.assertIn('fill="%s"' % surface, svg, name)
+            # Every drawn picture sits on the terminal's dark background.
+            self.assertIn('fill="%s"' % captures.BACKGROUND, svg, name)
             self.assertNotRegex(svg, r'(?i)fill="(#fff(fff)?|white)"', name)
-        self.assertLess(luminance(captures.CAUTION_SURFACE), 0.06)
-        for colour in (captures.TEXT, captures.WARN, captures.DIM):
-            self.assertGreaterEqual(contrast(colour, captures.CAUTION_SURFACE), 4.5, colour)
 
 
 class SlotTests(unittest.TestCase):
-    """The interface's pictures are dropped into site/media and appear."""
+    """The pictures of the window are put in docs/images/window and appear."""
 
     def build_with(self, *media):
         work = tempfile.mkdtemp(prefix="virusmapper-site-")
         self.addCleanup(shutil.rmtree, work, ignore_errors=True)
         site = os.path.join(work, "site")
+        # Without the real pictures, so that each test chooses which exist.
         shutil.copytree(build_site.SITE, site)
+        pictures = os.path.join(work, "window")
+        os.makedirs(pictures)
         for name in media:
-            with open(os.path.join(site, "media", name), "wb") as handle:
+            with open(os.path.join(pictures, name), "wb") as handle:
                 handle.write(b"GIF89a")
         out = os.path.join(work, "out")
-        build_site.build(out, site=site)
+        build_site.build(out, site=site, media=pictures)
         with open(os.path.join(out, "index.html"), encoding="utf-8") as handle:
             return out, handle.read()
 

@@ -491,7 +491,7 @@ class Service:
             return Problem(400, code, message)
 
         if body.get("not_lab_material") is not True:
-            raise bad("Confirm that these files are not the laboratory's material.",
+            raise bad("Confirm that these files are not a laboratory's material.",
                       "confirmation_needed")
         label = body.get("label", "")
         if not isinstance(label, str):

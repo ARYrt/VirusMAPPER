@@ -73,12 +73,16 @@ PASSES = (
 
 
 class BenchmarkError(RuntimeError):
+    """The error raised when a benchmark cannot start or cannot finish."""
+
     pass
 
 
 # ----------------------------------------------------------- the computer
 
 def _first_line(path, key):
+    """Find the first line of a file that begins with ``key`` and return its value, or ``None``."""
+
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as handle:
             for line in handle:
@@ -90,6 +94,8 @@ def _first_line(path, key):
 
 
 def _command(argv):
+    """Run a command and return its output as text, or ``None`` if there is none."""
+
     try:
         done = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                               timeout=10, check=False)
@@ -100,6 +106,8 @@ def _command(argv):
 
 
 def _processor():
+    """Return the name of the processor of this computer."""
+
     system = platform.system()
     name = None
     if system == "Linux":
@@ -120,6 +128,8 @@ def _processor():
 
 
 def _memory_gb():
+    """Return the memory of this computer in gigabytes, or ``None`` if it cannot be read."""
+
     system = platform.system()
     total = None
     try:
@@ -133,6 +143,8 @@ def _memory_gb():
             import ctypes
 
             class Status(ctypes.Structure):
+                """The memory figures Windows gives for the whole computer."""
+
                 _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
                             ("ullTotalPhys", ctypes.c_ulonglong),
                             ("ullAvailPhys", ctypes.c_ulonglong),
@@ -152,6 +164,8 @@ def _memory_gb():
 
 
 def _system_name():
+    """Return the name of the operating system, such as ``Windows 11``."""
+
     system = platform.system()
     if system == "Linux":
         name = _first_line("/etc/os-release", "pretty_name")
@@ -171,7 +185,7 @@ def _system_name():
 
 
 def machine():
-    """What this computer is, as far as it will say without extra packages."""
+    """Return what this computer is, as far as it will say without extra packages."""
 
     return {
         "system": platform.system(),
@@ -187,7 +201,7 @@ def machine():
 
 
 def where_measured():
-    """A person's own computer, or a machine GitHub lends for automated checks."""
+    """Say if this is a person's own computer or a machine GitHub lends for automated checks."""
 
     if os.environ.get("GITHUB_ACTIONS") == "true":
         image = os.environ.get("ImageOS") or os.environ.get("RUNNER_OS") or "unknown image"
@@ -198,7 +212,7 @@ def where_measured():
 # ------------------------------------------------------------ the workload
 
 def demo_catalogue():
-    """The five-genome catalogue shipped with the program, wherever it sits."""
+    """Return the path of the five-genome catalogue shipped with the program, wherever it sits."""
 
     roots = []
     if getattr(sys, "frozen", False):
@@ -216,7 +230,7 @@ def demo_catalogue():
 
 
 def _self_argv():
-    """How this same VirusMAPPER is started as a command."""
+    """Return how this same VirusMAPPER is started as a command."""
 
     if getattr(sys, "frozen", False):
         return [sys.executable]
@@ -224,7 +238,7 @@ def _self_argv():
 
 
 def _pass(key, label, files, catalogue, out_root, threads, host_db, progress):
-    """One ``virusmapper run``, as its own process, timed from outside.
+    """Start one ``virusmapper run`` as its own process and time it from outside.
 
     A separate process, so that what is measured is the command a person
     types, and so that the peak memory in its manifest is that run's own and
@@ -327,12 +341,11 @@ def run(workload=DEFAULT_WORKLOAD, out_dir=".", label=None, threads=None, catalo
         started = time.time()
         host_stem = os.path.join(work, "host", "background")
         os.makedirs(os.path.dirname(host_stem), exist_ok=True)
-        done = subprocess.run(
+        done = tools.execute(
             [found["makeblastdb"].path, "-in", files["background_fasta"], "-dbtype", "nucl",
-             "-out", host_stem], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+             "-out", host_stem])
         if done.returncode != 0:
-            raise BenchmarkError("makeblastdb failed: %s"
-                                 % done.stderr.decode("utf-8", "replace").strip()[-300:])
+            raise BenchmarkError("makeblastdb failed: %s" % done.stderr.strip()[-300:])
         host_seconds = time.time() - started
 
         runs = os.path.join(work, "runs")
@@ -388,7 +401,10 @@ def run(workload=DEFAULT_WORKLOAD, out_dir=".", label=None, threads=None, catalo
 # --------------------------------------------------------------- the table
 
 def clock(seconds):
-    """``75.4`` -> ``1 min 15 s``; under a minute keeps one decimal."""
+    """Return a number of seconds as short text for a person to read.
+
+    ``75.4`` -> ``1 min 15 s``; under a minute keeps one decimal.
+    """
 
     if seconds is None:
         return "not measured"
@@ -402,7 +418,10 @@ def clock(seconds):
 
 
 def load(directory):
-    """Every measurement in ``directory``, oldest first. Files that are not one are skipped."""
+    """Return every measurement in ``directory``, smaller workloads first, then oldest first.
+
+    Files that are not one are skipped.
+    """
 
     records = []
     for path in sorted(glob.glob(os.path.join(directory, "*.json"))):
@@ -425,20 +444,31 @@ TABLE_HEAD = ("Computer", "Processors", "Memory", "Reads", "One processor",
 
 
 def _by_key(record):
+    """Return the passes of a measurement by their key."""
+
     return {entry["key"]: entry for entry in record["passes"]}
 
 
 def _peak(record):
+    """Return the highest peak memory of a measurement as text, such as ``1.2 GB``."""
+
     peaks = []
     for entry in record["passes"]:
         memory = entry.get("peak_memory_mb") or {}
         peaks.append(max([value for value in memory.values() if value] or [0]))
     top = max(peaks or [0])
-    return "%.1f GB" % (top / 1024.0) if top >= 1000 else ("%d MB" % round(top) if top else "?")
+    if not top:
+        return "?"
+    text = "%.1f GB" % (top / 1024.0) if top >= 1000 else "%d MB" % round(top)
+    # Where the search programs' memory could not be read (Windows), the figure
+    # is VirusMAPPER's alone, and the row says so instead of looking smaller.
+    whole = all((entry.get("peak_memory_mb") or {}).get("search_programs")
+                for entry in record["passes"])
+    return text if whole else text + "<br>VirusMAPPER only"
 
 
 def table_rows(records):
-    """One row of plain strings per measurement, in the order of :data:`TABLE_HEAD`."""
+    """Return one row of plain strings per measurement, in the order of :data:`TABLE_HEAD`."""
 
     rows = []
     for record in records:
@@ -467,7 +497,10 @@ def table_rows(records):
 
 
 def table_markdown(records):
-    """The README's table, as Markdown lines. No measurement gives a line saying so."""
+    """Return the README's table as Markdown lines.
+
+    No measurement gives a line saying so.
+    """
 
     if not records:
         return ["*No measurement has been recorded yet.*"]
@@ -480,7 +513,7 @@ def table_markdown(records):
 
 
 def summary(record):
-    """What ``virusmapper benchmark`` prints when it is done."""
+    """Return what ``virusmapper benchmark`` prints when it is done."""
 
     facts = record["machine"]
     lines = [

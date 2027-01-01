@@ -26,6 +26,11 @@ SCOPE = (
     "sequence similarity between reads and a reference catalogue."
 )
 
+#: The scope in one short line, for a place where the paragraph does not fit:
+#: the title of the notice in the PDF report, and the line under the program's
+#: name when a command starts. It never stands in for the notice itself.
+IN_SHORT = "Screening and triage. Not a diagnosis."
+
 #: What a reported record means, in neutral wording. Used verbatim in reports.
 DETECTION_MEANING = (
     "A reported record means reads were found that align to that reference. It "
@@ -78,6 +83,8 @@ PROHIBITED_METRICS = (
 #: Machine-readable, for the JSON payload and the run manifest. A consumer that
 #: never reads prose still receives the constraints.
 def as_record():
+    """Return the limits of the tool as a dictionary, for the JSON output and manifest."""
+
     return {
         "tool_class": "screening_triage",
         "is_diagnostic": False,
@@ -96,13 +103,19 @@ def as_record():
 
 
 def banner(width=79):
-    """The short form, for the top of a text report or a terminal."""
+    """Return the short notice about the tool as text, wrapped to a line width.
+
+    The short form, for the top of a text report or a terminal.
+    """
 
     return "\n".join(_wrap(SCOPE + " " + CONFIRMATION, width))
 
 
 def notice_lines(width=79):
-    """The full form, for the foot of a text report."""
+    """Return the full notice about the tool as a list of wrapped lines.
+
+    The full form, for the foot of a text report.
+    """
 
     lines = []
     for paragraph in (DETECTION_MEANING, CONFIDENCE_IS, CONFIRMATION,
@@ -113,7 +126,9 @@ def notice_lines(width=79):
 
 
 def fasta_header_notice():
-    """For a consensus FASTA, which travels further than any other output.
+    """Return the short notice that goes in the header of a consensus FASTA.
+
+    For a consensus FASTA, which travels further than any other output.
 
     A consensus sequence is the output most likely to end up in a submission, a
     phylogeny or an email with no surrounding context, so it carries the
@@ -127,6 +142,8 @@ def fasta_header_notice():
 
 
 def _wrap(text, width):
+    """Split a text into lines that are no longer than a width."""
+
     import textwrap
 
     return textwrap.wrap(text, width=width) or [""]

@@ -21,10 +21,11 @@ from virusmapper.core.catalogue import Catalogue, Reference
 from virusmapper.core.flags import FlagSet
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEMO_FASTA = os.path.join(REPO, "Databases", "viral_refseqs.fasta")
-DEMO_TABLE = os.path.join(REPO, "Databases", "database_viral.tsv")
-DEMO_R1 = os.path.join(REPO, "testfile_1.fastq")
-DEMO_R2 = os.path.join(REPO, "testfile_2.fastq")
+THESIS_DEMO = os.path.join(REPO, "tests", "thesis_demo")
+DEMO_FASTA = os.path.join(THESIS_DEMO, "Databases", "viral_refseqs.fasta")
+DEMO_TABLE = os.path.join(THESIS_DEMO, "Databases", "database_viral.tsv")
+DEMO_R1 = os.path.join(THESIS_DEMO, "testfile_1.fastq")
+DEMO_R2 = os.path.join(THESIS_DEMO, "testfile_2.fastq")
 
 
 def has_blastn():
@@ -234,6 +235,48 @@ class MetricsTests(unittest.TestCase):
         metrics = pileup.consensus_metrics("AAaa")
         self.assertEqual(metrics["identity_percent"], 50.0)
         self.assertEqual(metrics["identity_basis"], "covered_positions")
+
+    def test_an_n_is_never_a_match_so_identity_cannot_pass_100(self):
+        # "N" stands where the reference itself holds an N. It was counted as
+        # a match and not as covered, which gave 150 percent here.
+        metrics = pileup.consensus_metrics("AANn")
+        self.assertEqual(metrics["covered"], 2)
+        self.assertEqual(metrics["identity_percent"], 100.0)
+
+
+class UnevenCoverageFlagTests(unittest.TestCase):
+    """The flag and the check use the same floor, the one the run was given."""
+
+    def flags_at(self, **overrides):
+        from virusmapper.core import sam
+        from virusmapper.core.catalogue import Reference
+        from virusmapper.core.flags import FlagSet
+
+        reference = Reference("REF", "test virus", 200, "A" * 200)
+        column = pileup.Pileup(reference)
+        for start, multiplicity in ((1, 1), (3, 5), (121, 1)):
+            column.add(sam.Alignment("q", multiplicity, 40.0, 0, "REF", start, 60,
+                                     "20M", "A" * 20))
+        consensus, ties = column.consensus()
+        raised = FlagSet()
+        record = evidence.build_record(reference, column, consensus, ties, [100.0] * 3,
+                                       [1e-30] * 3, 1000,
+                                       evidence.Thresholds(**overrides), raised)
+        return record["evenness"], "ref_uneven_coverage" in raised
+
+    def test_the_default_floor_raises_it_for_coverage_in_two_places(self):
+        evenness_value, flagged = self.flags_at()
+        self.assertLess(evenness_value, 0.5)
+        self.assertTrue(flagged)
+
+    def test_a_lower_floor_that_the_record_meets_does_not_raise_it(self):
+        evenness_value, flagged = self.flags_at(min_evenness=0.2)
+        self.assertGreater(evenness_value, 0.2)
+        self.assertFalse(flagged)
+
+    def test_a_higher_floor_that_the_record_misses_raises_it(self):
+        _evenness, flagged = self.flags_at(min_evenness=0.9)
+        self.assertTrue(flagged)
 
     def test_trim_removes_only_terminal_ambiguity(self):
         self.assertEqual(pileup.trim_terminal_ambiguous("nnAGCnnTnn"), "AGCnnT")
@@ -492,7 +535,10 @@ class CliTests(unittest.TestCase):
             cwd=REPO, capture_output=True, text=True,
         )
         self.assertEqual(completed.returncode, 0)
-        self.assertIn("virusmapper", completed.stdout)
+        # The version line that opens every command: "VirusMAPPER 2.0, v2.0.0".
+        from virusmapper import DISPLAY_NAME, __version__
+
+        self.assertEqual(completed.stdout.strip(), "%s, v%s" % (DISPLAY_NAME, __version__))
 
 
 class EngineHasNoUiImportTests(unittest.TestCase):

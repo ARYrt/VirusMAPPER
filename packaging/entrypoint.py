@@ -4,7 +4,9 @@ A frozen bundle has no console script, so this is what PyInstaller runs. It
 does two things before handing over to the CLI: it puts the bundled BLAST+
 binaries where ``core.tools`` will find them, and it makes a bare launch show
 the walkthrough rather than a usage error, because on Windows the usual way to
-start this is a double-click with no arguments.
+start this is a double-click with no arguments. The bundle carries this program
+twice: `virusmapper`, and `virusmapper-window`, which has no console and opens
+the window.
 """
 
 import os
@@ -32,6 +34,9 @@ def main():
     from virusmapper.cli import main as cli_main
 
     argv = sys.argv[1:]
+    name = os.path.splitext(os.path.basename(sys.executable))[0].lower()
+    if getattr(sys, "frozen", False) and name == "virusmapper-window":
+        return cli_main(["gui"] + argv)
     if not argv:
         # The documents sit beside the executable, where the user unpacked them.
         if getattr(sys, "frozen", False):
@@ -41,7 +46,8 @@ def main():
         guide = os.path.join(base, "docs")
         sys.stderr.write(
             "VirusMAPPER\n\n"
-            "This is a command line tool. Nothing happens without a command.\n\n"
+            "This is a command line tool. Nothing happens without a command.\n"
+            "To open the window by double-click, use virusmapper-window.\n\n"
             "  virusmapper doctor        check that the installation works\n"
             "  virusmapper run --help    the options for a detection run\n"
             "  virusmapper gui           open the optional window\n\n"

@@ -28,9 +28,8 @@ NCBI_VIRUS = "NCBI Virus"
 NUCLEOTIDE = "NCBI Nucleotide"
 
 UNTESTED = (
-    "Not opened by the authors: written from NCBI's documentation on a computer that "
-    "could not reach ncbi.nlm.nih.gov. Check that the filters on the page say what the "
-    "title here says before you download."
+    "Written from NCBI's documentation. Before you download, check that the filters "
+    "on the page match the title here."
 )
 
 _VIRUS_BASE = "https://www.ncbi.nlm.nih.gov/labs/virus/vssi/#/virus"
@@ -39,6 +38,8 @@ _VIRUS_QUERY = "?VirusLineage_ss=Viruses,%20taxid:10239&HostLineage_ss=taxid:{ta
 
 
 def _virus_preset(preset_id, title, host, taxid):
+    """Build one preset: an NCBI Virus search for virus sequences of one host."""
+
     return {
         "id": preset_id,
         "site": NCBI_VIRUS,
@@ -172,7 +173,10 @@ def command_for(files, out, query=None, description=None):
 
 
 def _quote(value, force=False):
-    """Double quotes, which Windows and the Unix shells both take."""
+    """Put a value in double quotes where a command line needs them.
+
+    Double quotes, which Windows and the Unix shells both take.
+    """
 
     value = str(value)
     if not force and value and not any(character in value for character in " \t\"'&|<>()^%!"):

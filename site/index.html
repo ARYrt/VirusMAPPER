@@ -3,25 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VirusMAPPER — plant virus screening for the lab's own computer</title>
+<title>VirusMAPPER 2.0 — plant virus screening for the lab's own computer</title>
 <meta name="description" content="VirusMAPPER screens Illumina reads for plant viruses against a reference catalogue you control, offline. A development version; no release has been published.">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#151a25">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233a6fea'/%3E%3Cpath d='M7 10l5 13h1.6L16 16.5 18.4 23H20l5-13h-2.6l-3.2 9-2.4-6.6h-1.6L12.8 19 9.6 10z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%236d8c26'/%3E%3Cstop offset='1' stop-color='%2322330d'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23f7fbe6'/%3E%3Cstop offset='1' stop-color='%23c6dd7f'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23c3dc72'/%3E%3Cstop offset='1' stop-color='%2394b43b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='8' y='8' width='112' height='112' rx='27' fill='url(%23a)'/%3E%3Crect x='9' y='9' width='110' height='110' rx='26' fill='none' stroke='%23eaf5c4' stroke-opacity='.28' stroke-width='2'/%3E%3Cpath d='M64 72V110' stroke='%23c3dc72' stroke-width='8' stroke-linecap='round'/%3E%3Cpath d='M63 108C42 110 27 99 23 78c20-1 36 9 40 30Z' fill='url(%23c)'/%3E%3Cpath d='M65 108c21 2 36-9 40-30-20-1-36 9-40 30Z' fill='url(%23c)'/%3E%3Cpath d='M64.0 26.0L64.0 14.0M83.9 37.5L94.3 31.5M83.9 60.5L94.3 66.5M44.1 60.5L33.7 66.5M44.1 37.5L33.7 31.5' stroke='%23e6f2b8' stroke-width='6' stroke-linecap='round'/%3E%3Cg fill='%23e6f2b8'%3E%3Ccircle cx='64.0' cy='14.0' r='6.5'/%3E%3Ccircle cx='94.3' cy='31.5' r='6.5'/%3E%3Ccircle cx='94.3' cy='66.5' r='6.5'/%3E%3Ccircle cx='33.7' cy='66.5' r='6.5'/%3E%3Ccircle cx='33.7' cy='31.5' r='6.5'/%3E%3C/g%3E%3Cpath d='M64.0 26.0L83.9 37.5L83.9 60.5L64.0 72.0L44.1 60.5L44.1 37.5Z' fill='url(%23b)' stroke='%23f7fbe6' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div class="ribbon" role="status">
   <strong>Development version, no release yet.</strong>
-  This page describes version {{version}}. Its review by the research group's two
-  supervisors is still open, and there is no download yet.
+  This page describes version {{version}}. There is no download yet.
 </div>
 
 <header class="top">
   <div class="wrap bar">
-    <a class="brand" href="#top"><span class="mark" aria-hidden="true">VM</span>VirusMAPPER</a>
+    <a class="brand" href="#top"><svg class="mark" width="28" height="28" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d8c26"/><stop offset="1" stop-color="#22330d"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7fbe6"/><stop offset="1" stop-color="#c6dd7f"/></linearGradient><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3dc72"/><stop offset="1" stop-color="#94b43b"/></linearGradient></defs><rect x="8" y="8" width="112" height="112" rx="27" fill="url(#a)"/><rect x="9" y="9" width="110" height="110" rx="26" fill="none" stroke="#eaf5c4" stroke-opacity=".28" stroke-width="2"/><path d="M64 72V110" stroke="#c3dc72" stroke-width="8" stroke-linecap="round"/><path d="M63 108C42 110 27 99 23 78c20-1 36 9 40 30Z" fill="url(#c)"/><path d="M65 108c21 2 36-9 40-30-20-1-36 9-40 30Z" fill="url(#c)"/><path d="M64.0 26.0L64.0 14.0M83.9 37.5L94.3 31.5M83.9 60.5L94.3 66.5M44.1 60.5L33.7 66.5M44.1 37.5L33.7 31.5" stroke="#e6f2b8" stroke-width="6" stroke-linecap="round"/><g fill="#e6f2b8"><circle cx="64.0" cy="14.0" r="6.5"/><circle cx="94.3" cy="31.5" r="6.5"/><circle cx="94.3" cy="66.5" r="6.5"/><circle cx="33.7" cy="66.5" r="6.5"/><circle cx="33.7" cy="31.5" r="6.5"/></g><path d="M64.0 26.0L83.9 37.5L83.9 60.5L64.0 72.0L44.1 60.5L44.1 37.5Z" fill="url(#b)" stroke="#f7fbe6" stroke-width="3" stroke-linejoin="round"/></svg>VirusMAPPER 2.0</a>
     <nav aria-label="Sections">
       <a href="#does">What it does</a>
       <a href="#result">Reading a result</a>
@@ -47,7 +46,7 @@
       what is in the database.
     </p>
     <p class="actions">
-      <a class="button primary" href="{{repo}}/blob/dev/PROPOSAL.md">Read the proposal</a>
+      <a class="button primary" href="{{repo}}/blob/dev/README.md">Read how to start</a>
       <a class="button" href="#install">Try it from source</a>
       <a class="button" href="{{repo}}/tree/dev">Source on GitHub</a>
     </p>
@@ -149,11 +148,9 @@
   <h2>Install</h2>
   <p class="note"><strong>There is no download yet.</strong> Portable bundles for
   Windows, Linux and macOS, each carrying everything the tool needs, are built by
-  the repository and will be published when the project is approved and released.
+  the repository and will be published when a version is released.
   Until then it installs from source in a few commands. The project's own code
-  is intended to be open source under the MIT licence, but no licence has been
-  granted yet, so reading and trying the code is fine and redistributing it is
-  not.</p>
+  is open source under the MIT licence.</p>
 
   <div class="tabs">
     <input type="radio" name="os" id="os-windows" checked>
@@ -290,34 +287,30 @@ virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results</code></pre
   <h2>Status</h2>
   <div class="status">
     <dl>
-      <dt>Review</dt>
-      <dd>By Pablo Gutiérrez and Mauricio Marín, still open. The code has been on the
-      repository's main branch since 30 December 2026 by its author's decision, which
-      does not mean the laboratory has reviewed or endorsed it.
-      <a href="{{repo}}/blob/dev/PROPOSAL.md">The proposal</a> is the document to read.</dd>
+      <dt>Stage</dt>
+      <dd>A development version. It is one author's rework of the thesis tool, on the
+      repository's main branch since 30 December 2026. No laboratory has reviewed or
+      endorsed it.</dd>
       <dt>Release</dt>
       <dd>None. No installer has been published and no version has been tagged. The
       original thesis version is kept unchanged on the branch
       <a href="{{repo}}/tree/thesis-v1.0">thesis-v1.0</a>.</dd>
       <dt>Licence</dt>
-      <dd>Intended: MIT, for the project's own code. Not yet granted. The name on the
-      copyright line is being confirmed by the laboratory, and nothing here is
-      licensed for redistribution until the licence file is added.</dd>
+      <dd>MIT. The licence file and a notice of where each part of the code comes
+      from are in the repository.</dd>
       <dt>Validation</dt>
       <dd>None in the laboratory. Everything verified so far is simulated data or arithmetic.</dd>
       <dt>Online version</dt>
-      <dd>None is offered. This page runs nothing and accepts no data. The
-      laboratory's sequence data does not leave the laboratory's computers: the
-      tool is installed and run where the data is, and there is no hosted
-      version for the laboratory outside the institution.</dd>
+      <dd>None. This page runs nothing and accepts no data. The program runs on
+      your own computer and uploads nothing.</dd>
     </dl>
   </div>
   <p class="links">
     <a href="{{repo}}/blob/dev/README.md">README</a>
-    <a href="{{repo}}/blob/dev/ROADMAP.md">Where the value is, and is not</a>
-    <a href="{{repo}}/blob/dev/CHANGELOG.md">Changelog</a>
-    <a href="{{repo}}/blob/dev/DECISIONS.md">Decision records</a>
-    <a href="{{repo}}/blob/dev/CONTRIBUTING.md">Contributing</a>
+    <a href="{{repo}}/blob/dev/docs/project/ROADMAP.md">Where the value is, and is not</a>
+    <a href="{{repo}}/blob/dev/docs/project/CHANGELOG.md">Changelog</a>
+    <a href="{{repo}}/blob/dev/docs/project/DECISIONS.md">Decision records</a>
+    <a href="{{repo}}/blob/dev/docs/project/CONTRIBUTING.md">Contributing</a>
   </p>
 </section>
 
@@ -352,7 +345,7 @@ virusmapper run --r1 reads_R1.fastq.gz --db my-viruses --out results</code></pre
 
 <footer>
   <div class="wrap">
-    <p>VirusMAPPER {{version}} · development version · no release yet.</p>
+    <p>VirusMAPPER 2.0 · v{{version}} · in development · no release yet.</p>
     <p><a href="{{repo}}/tree/dev">github.com/ARYrt/VirusMAPPER</a></p>
   </div>
 </footer>

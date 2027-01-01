@@ -4,12 +4,12 @@ This is the search PVDP calibrated and the paper recommends: dc-megablast with
 ``template_type coding/optimal`` and a template length of 18-21 nt, which still
 recovers ten percent of simulated reads at 68.9 percent identity against 84.1
 percent for plain megablast (Gutierrez et al. 2021, section 3.2). It is
-reimplemented here from the paper; no PVDP source was used.
+reimplemented here from the paper; the code is not PVDP's.
 
-The paper gives the length as a range. The group's own `virusBLAST` uses 21,
+The paper gives the length as a range. PVDP's own search uses 21,
 so 21 is the default here, to keep a run comparable with the published
-results. It is settable, and a shorter template is the more sensitive choice
-for a divergent target.
+results. It is settable: a shorter template lets an alignment start from a
+shorter exact match, which matters for a divergent target.
 
 The tabular output carries ``qseq`` and ``sseq``, the aligned sequences with
 their gap characters, which give the same reference-to-query mapping a CIGAR
@@ -17,8 +17,8 @@ does without a second alignment pass.
 """
 
 import os
-import subprocess
 
+from virusmapper.core import index as index_module
 from virusmapper.core import seqio, tools
 
 #: Column order requested from ``-outfmt 6``; ``qseq``/``sseq`` must stay last
@@ -64,19 +64,27 @@ class BlastHit:
     )
 
     def __init__(self, **fields):
+        """Store the fields given by name; a field that is not given is None."""
+
         for name in self.__slots__:
             setattr(self, name, fields.get(name))
 
     @property
     def strand(self):
+        """Return "+" if the hit runs forward along the reference, otherwise "-"."""
+
         return "+" if self.subject_start <= self.subject_end else "-"
 
     @property
     def ref_start(self):
+        """Return the lowest reference position of the hit."""
+
         return min(self.subject_start, self.subject_end)
 
     @property
     def ref_end(self):
+        """Return the highest reference position of the hit."""
+
         return max(self.subject_start, self.subject_end)
 
     def aligned_pairs(self):
@@ -158,13 +166,31 @@ def parse_tabular(path, multiplicities=None, phreds=None, max_evalue=None,
             )
 
 
+#: Said during a run on a catalogue that was masked before the mask was
+#: carried into the index. The run is not stopped: it finds what it found
+#: before. It is told, because the catalogue says "masked" and the search is not.
+MASK_OWED = (
+    "the mask of this catalogue is not in its search index, so this search does "
+    "not use it. To add it, run: virusmapper db index \"%s\""
+)
+
+#: References kept for one read. The read is then counted for one of them,
+#: the one it fits best (core/assign.py).
+MAX_TARGET_SEQS = 50
+
+
 class DiscontiguousMegablast:
-    """``blastn -task dc-megablast`` against a local database."""
+    """The dc-megablast search, which builds and runs the blastn command.
+
+    ``blastn -task dc-megablast`` against a local database.
+    """
 
     name = "dc-megablast"
 
     def __init__(self, database, threads=None, template_length=21,
-                 template_type="coding_and_optimal", max_target_seqs=50):
+                 template_type="coding_and_optimal", max_target_seqs=MAX_TARGET_SEQS):
+        """Store the database and the settings of the search."""
+
         self.database = database
         self.threads = threads
         self.template_length = template_length
@@ -172,6 +198,8 @@ class DiscontiguousMegablast:
         self.max_target_seqs = max_target_seqs
 
     def argv(self, query_fasta, out_table):
+        """Build the blastn command for one search, as a list of arguments."""
+
         argv = [
             "blastn",
             "-task", "dc-megablast",
@@ -182,29 +210,41 @@ class DiscontiguousMegablast:
             "-template_type", self.template_type,
             "-max_target_seqs", str(self.max_target_seqs),
             "-max_hsps", "1",
-            # Explicit, not left to the task default, because a catalogue
-            # built with `db build --mask` is soft-masked and a silent change
-            # to this default would change what the search finds.
+            # About the reads, not the catalogue: what the low-complexity
+            # filter finds in a read cannot start a match and can still be
+            # part of one. Explicit, so that a change of the task's default
+            # cannot change what the search finds.
             "-soft_masking", "true",
             "-out", out_table,
         ]
+        # The catalogue's own mask is in the index, under a name, and blastn
+        # uses it only when it is asked for by that name. It is asked for only
+        # where it is: blastn warns about a mask it cannot find and searches
+        # without it, which would look like a masked search and not be one.
+        mask = index_module.soft_mask_id(self.database)
+        if mask:
+            argv += ["-db_soft_mask", mask]
         return argv + tools.thread_arguments(self.threads, by_query=self.shares_queries())
 
     def shares_queries(self):
-        """Whether several threads share the reads out or the database: by its size."""
+        """Return True if the database is small enough for threads to share the reads.
+
+        Whether several threads share the reads out or the database: by its size.
+        """
 
         return tools.search_shares_queries(tools.database_megabases(self.database))
 
-    def run(self, query_fasta, out_table, progress=None):
+    def run(self, query_fasta, out_table, progress=None, stop=None):
+        """Run the search and return the path of the table of hits."""
+
         tools.require("blastn")
         os.makedirs(os.path.dirname(os.path.abspath(out_table)), exist_ok=True)
         if progress is not None:
             progress("searching with dc-megablast")
+            if index_module.mask_owed(self.database):
+                progress(MASK_OWED % os.path.dirname(os.path.abspath(self.database)))
         try:
-            completed = subprocess.run(
-                self.argv(query_fasta, out_table), capture_output=True, text=True,
-                check=False,
-            )
+            completed = tools.execute(self.argv(query_fasta, out_table), stop=stop)
         except OSError as error:
             raise RuntimeError("blastn could not be run: %s" % error) from error
         if completed.returncode != 0:

@@ -10,21 +10,25 @@ from virusmapper.core import constraints
 
 # 1.1 adds the `constraints` block. 1.2 adds `results_folder` and `resources`.
 # Both are additive, so a 1.0 reader still works.
-MANIFEST_VERSION = "1.2"
+MANIFEST_VERSION = "1.3"
 
 _MEBIBYTE = 1024.0 * 1024.0
 
 
 def _local_now():
+    """Return the local time now, with its time zone."""
+
     return datetime.datetime.now().astimezone()
 
 
 def _stamp(moment):
+    """Return a moment as text in ISO format, to the second."""
+
     return moment.isoformat(timespec="seconds")
 
 
 def _megabytes(byte_count):
-    """Megabytes of 1024 x 1024 bytes to one decimal, or ``None`` for nothing."""
+    """Return bytes as megabytes of 1024 x 1024 bytes to one decimal, or ``None`` for nothing."""
 
     if not byte_count or byte_count < 0:
         return None
@@ -32,7 +36,10 @@ def _megabytes(byte_count):
 
 
 def _unix_peak_bytes(who):
-    """``ru_maxrss`` for ``who`` in bytes. Linux counts kilobytes, macOS bytes."""
+    """Return the peak memory of ``who`` in bytes, on Linux and macOS.
+
+    ``ru_maxrss`` for ``who`` in bytes. Linux counts kilobytes, macOS bytes.
+    """
 
     import resource
 
@@ -41,12 +48,17 @@ def _unix_peak_bytes(who):
 
 
 def _windows_counters_type():
-    """``PROCESS_MEMORY_COUNTERS``, as ``GetProcessMemoryInfo`` fills it."""
+    """Return the class that holds the memory figures Windows gives for a process.
+
+    ``PROCESS_MEMORY_COUNTERS``, as ``GetProcessMemoryInfo`` fills it.
+    """
 
     import ctypes
     from ctypes import wintypes
 
     class ProcessMemoryCounters(ctypes.Structure):
+        """The memory figures Windows gives for one process."""
+
         _fields_ = [
             ("cb", wintypes.DWORD),
             ("PageFaultCount", wintypes.DWORD),
@@ -64,7 +76,10 @@ def _windows_counters_type():
 
 
 def _windows_peak_bytes():
-    """``PeakWorkingSetSize`` of this process."""
+    """Return the peak memory of this process on Windows in bytes, or ``None``.
+
+    ``PeakWorkingSetSize`` of this process.
+    """
 
     import ctypes
     from ctypes import wintypes
@@ -85,7 +100,10 @@ def _windows_peak_bytes():
 
 
 def _measured(function, *arguments):
-    """A measurement in megabytes, or ``None``. A run never fails over this."""
+    """Return a measurement in megabytes, or ``None``.
+
+    A run never fails over this.
+    """
 
     try:
         return _megabytes(function(*arguments))
@@ -94,7 +112,7 @@ def _measured(function, *arguments):
 
 
 def peak_memory_mb():
-    """Peak resident memory so far, in megabytes of 1024 x 1024 bytes.
+    """Return the peak resident memory so far, in megabytes of 1024 x 1024 bytes.
 
     ``virusmapper`` is this process. ``search_programs`` is the largest single
     program this process started and waited for, which in a run is blastn,
@@ -134,7 +152,11 @@ def peak_memory_mb():
 
 
 class RunManifest:
+    """The record of one run that is written to ``run_manifest.json``."""
+
     def __init__(self, run_id, interface="cli", version=None):
+        """Start the record of a run with its id, its start time and this computer."""
+
         from virusmapper import __version__
 
         #: When the run started, local time with its offset. The results
@@ -191,12 +213,18 @@ class RunManifest:
         }
 
     def __getitem__(self, key):
+        """Return one entry of the manifest by its key."""
+
         return self.document[key]
 
     def __setitem__(self, key, value):
+        """Set one entry of the manifest by its key."""
+
         self.document[key] = value
 
     def add_stage(self, name, duration_s, inputs=None, outputs=None, dropped=0, flags=None):
+        """Add one stage to the manifest, with its duration and its counts."""
+
         self.document["stages"].append({
             "name": name,
             "duration_s": round(duration_s, 3),
@@ -207,6 +235,8 @@ class RunManifest:
         })
 
     def add_output(self, path, kind):
+        """Add one output file to the manifest, with its kind, size and checksum."""
+
         from virusmapper.core.catalogue import file_sha256
 
         record = {"path": path, "kind": kind}
@@ -216,6 +246,8 @@ class RunManifest:
         self.document["outputs"].append(record)
 
     def add_input(self, path, role, reads=None):
+        """Add one input file to the manifest, with its role, size and checksum."""
+
         from virusmapper.core.catalogue import file_sha256
 
         record = {"role": role, "path": os.path.abspath(path), "reads": reads}
@@ -225,6 +257,8 @@ class RunManifest:
         self.document["inputs"].append(record)
 
     def finish(self, status="completed", error=None, flags=None):
+        """Record the end time, status, peak memory, error and flags, and return the document."""
+
         self.document["finished_at"] = _stamp(_local_now())
         self.document["status"] = status
         self.document["resources"]["peak_memory_mb"] = peak_memory_mb()
@@ -235,6 +269,8 @@ class RunManifest:
         return self.document
 
     def write(self, directory):
+        """Write the manifest as ``run_manifest.json`` in a folder and return its path."""
+
         path = os.path.join(directory, "run_manifest.json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(self.document, handle, indent=2, sort_keys=False)

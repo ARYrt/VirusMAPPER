@@ -148,7 +148,7 @@ class StressStopped(Exception):
 
 def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
              virus_share=0.02, identity=97, background_mb=50, read_length=101,
-             error_rate=0.002, progress=None, stop=None):
+             error_rate=0.002, progress=None, stop=None, on_step=None):
     """Write the stress set into ``out_dir`` and return what was written.
 
     ``catalogue`` is a path ``Catalogue.load`` accepts. ``size_gb`` is the size
@@ -166,6 +166,9 @@ def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
     set this call does not write again, so that the folder always matches its
     truth file. Raises ``ValueError`` for an argument that cannot be used and
     when the disk has less free space than 1.05 times what will be written.
+
+    ``on_step(name)`` is called where each part starts: ``background``,
+    ``mixed``, and ``virus_only`` when that set is written.
 
     Returns the content of ``stress_truth.json`` with the paths of the files
     added under ``files``.
@@ -225,7 +228,9 @@ def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
         for job in ("background", "genomes", "qualities", "mixed", "virus_only")
     }
     _remove(paths.values())
+    step = on_step or (lambda _name: None)
     try:
+        step("background")
         run.report(", making the background")
         background = _background(seeds["background"], background_bases, run.check)
         _write_fasta(paths["background_fasta"], background, run.check)
@@ -240,6 +245,7 @@ def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
             error_chance=error_rate * read_length,
             code_width=code_width,
         )
+        step("mixed")
         sets = {
             "mixed": _write_set(
                 run, reads, random.Random(seeds["mixed"]), "mixed",
@@ -248,6 +254,7 @@ def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
             "virus_only": None,
         }
         if virus_only_pairs:
+            step("virus_only")
             sets["virus_only"] = _write_set(
                 run, reads, random.Random(seeds["virus_only"]), "virus_only",
                 paths["virus_only_r1"], paths["virus_only_r2"],
@@ -334,6 +341,8 @@ def generate(out_dir, catalogue, size_gb=10.0, virus_only_gb=1.0, seed=2026,
 
 def _validate(size_gb, virus_only_gb, seed, virus_share, identity, background_mb,
               read_length, error_rate):
+    """Raise ValueError when an argument of ``generate`` has a value that cannot be used."""
+
     for name, value in (
         ("size_gb", size_gb), ("virus_only_gb", virus_only_gb), ("virus_share", virus_share),
         ("identity", identity), ("background_mb", background_mb), ("error_rate", error_rate),
@@ -365,6 +374,8 @@ def _validate(size_gb, virus_only_gb, seed, virus_share, identity, background_mb
 
 
 def _require_number(name, value):
+    """Raise ValueError unless the value is a finite number and not True or False."""
+
     try:
         usable = (
             not isinstance(value, bool)
@@ -394,7 +405,9 @@ def _pairs_for(name, gigabytes, pair_bytes):
 
 
 def _require_space(out_dir, to_write, paths):
-    """Refuse before the first byte rather than fill the disk after an hour.
+    """Raise ValueError when the disk has too little free space for the set.
+
+    Refuse before the first byte rather than fill the disk after an hour.
 
     Stress files already in the folder are replaced, so their space counts as
     available.
@@ -412,11 +425,15 @@ def _require_space(out_dir, to_write, paths):
 
 
 def _gigabytes(count):
+    """Return a count of bytes as text in gigabytes, with about three digits."""
+
     value = count / 1e9
     return "%.0f" % value if value >= 100 else "%.3g" % value
 
 
 def _remove(paths, strict=True):
+    """Delete the files, passing over any that do not exist."""
+
     for path in paths:
         try:
             os.remove(path)
@@ -431,12 +448,16 @@ class _Run:
     """Progress and the stop request, counted over both sets together."""
 
     def __init__(self, progress, stop, total):
+        """Store the progress and stop functions and the total number of pairs to write."""
+
         self.progress = progress
         self.stop = stop
         self.total = total
         self.done = 0
 
     def report(self, state=""):
+        """Send a progress message that says how many read pairs are written so far."""
+
         if self.progress is not None:
             self.progress(
                 "Stress set: %d of %d read pairs written (%d percent)%s"
@@ -444,6 +465,8 @@ class _Run:
             )
 
     def check(self):
+        """Raise ``StressStopped`` when the stop function says to stop."""
+
         if self.stop is not None and self.stop():
             raise StressStopped(
                 "The stress set was stopped before it was complete; "
@@ -451,6 +474,8 @@ class _Run:
             )
 
     def wrote(self, pairs):
+        """Count the pairs just written, report at each million, and check for a stop."""
+
         before = self.done
         self.done += pairs
         if self.done // _PROGRESS_EVERY != before // _PROGRESS_EVERY:
@@ -495,7 +520,10 @@ def _mutated(genomes, identity, seed, check):
 
 
 def _background_table():
-    """256 bytes to bases: each of C and G as often as the GC content asks."""
+    """Return a table that turns each of the 256 byte values into a base.
+
+    256 bytes to bases: each of C and G as often as the GC content asks.
+    """
 
     strong = int(round(BACKGROUND_GC * 128))
     weak = 128 - strong
@@ -503,7 +531,10 @@ def _background_table():
 
 
 def _background(seed, bases, check):
-    """Random bytes turned into bases, one table lookup for each."""
+    """Return the background: a random sequence of the given number of bases.
+
+    Random bytes turned into bases, one table lookup for each.
+    """
 
     rng = random.Random(seed)
     table = _background_table()
@@ -518,6 +549,8 @@ def _background(seed, bases, check):
 
 
 def _write_fasta(path, bases, check):
+    """Write the background sequence to a FASTA file, in lines of ``FASTA_WIDTH`` bases."""
+
     step = FASTA_WIDTH * 20000
     with open(path, "wb") as handle:
         handle.write(_FASTA_HEADER)
@@ -541,6 +574,8 @@ def _tail(index, code, mate, code_width):
 
 
 def _method(inserts, read_length, error_rate, code_width):
+    """Return the description of how the reads were made, for the truth file."""
+
     return {
         "fragment_lengths": list(inserts.lengths),
         "fragment_weights": list(inserts.weights),
@@ -585,6 +620,8 @@ class _Reads:
 
     def __init__(self, read_length, background, viruses, inserts, quality_seed,
                  error_chance, code_width):
+        """Prepare what every block shares: the sources, parts of read names, qualities."""
+
         self.read_length = read_length
         self.cum_weights = list(accumulate(inserts.weights))
         self.insert_picks = range(len(inserts.lengths))
@@ -616,7 +653,9 @@ class _Reads:
         return forward, forward.translate(_COMPLEMENT)[::-1], length, limited
 
     def block(self, rng, prefix, pairs, virus_pairs, tally):
-        """``pairs`` records for each mate, as bytes, and the reads given an error.
+        """Build one block of read pairs and return the FASTQ text of each mate.
+
+        ``pairs`` records for each mate, as bytes, and the reads given an error.
 
         ``virus_pairs`` of them come from the catalogue, at random positions.
         ``tally`` counts them by genome.

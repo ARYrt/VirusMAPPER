@@ -21,10 +21,12 @@ class ReadPairSampler:
     """Pick a valid insert start and cut paired reads of the configured length."""
 
     def __init__(self, read_length: int, insert_model: InsertSizeModel) -> None:
+        """Store the read length and the model that gives fragment lengths."""
         self.read_length = read_length
         self.insert_model = insert_model
 
     def sample(self, sequence: Sequence, rng: random.Random) -> ReadPair:
+        """Cut one random fragment from the sequence and return its two reads."""
         if len(sequence) < self.read_length:
             raise ValueError("sequence shorter than read_length")
 
@@ -43,6 +45,7 @@ class ReadPairSampler:
         )
 
     def _choose_insert(self, seq_len: int, rng: random.Random) -> int:
+        """Pick a fragment length no longer than the sequence and no shorter than one read."""
         insert_length = self.insert_model.sample(rng)
         if insert_length > seq_len:
             insert_length = seq_len

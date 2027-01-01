@@ -1,0 +1,112 @@
+{
+  "benchmark_version": 1,
+  "generate_seconds": 3.84,
+  "host_database_seconds": 0.65,
+  "label": "GitHub-hosted runner, macos-latest",
+  "machine": {
+    "architecture": "arm64",
+    "graphics_card_used": false,
+    "logical_processors": 3,
+    "memory_gb": 7.0,
+    "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+    "processor": "Apple M1 (Virtual)",
+    "python": "3.13.17",
+    "system": "Darwin",
+    "system_name": "macOS 26.7.3"
+  },
+  "measured_at": "2026-12-30T12:06:39+00:00",
+  "passes": [
+    {
+      "distinct_sequences": 3114345,
+      "host_database": false,
+      "key": "one_processor",
+      "name": "one processor",
+      "pdf_report_seconds": 0.012,
+      "peak_memory_mb": {
+        "search_programs": 483.4,
+        "virusmapper": 1653.9
+      },
+      "reads": 3921568,
+      "reads_aligned": 78360,
+      "reads_per_second": 10926,
+      "reads_removed_as_host": 0,
+      "results_folder": "results-TEST-stress_mixed_R1-virusmapper_demo-20261230-120644-261f97",
+      "seconds": 358.93,
+      "stages": {
+        "consensus": 1.675,
+        "dedup": 74.311,
+        "report": 0.142,
+        "search": 256.837
+      },
+      "threads": 1
+    },
+    {
+      "distinct_sequences": 3114345,
+      "host_database": false,
+      "key": "all_processors",
+      "name": "all processors",
+      "pdf_report_seconds": 0.01,
+      "peak_memory_mb": {
+        "search_programs": 875.4,
+        "virusmapper": 1773.0
+      },
+      "reads": 3921568,
+      "reads_aligned": 78360,
+      "reads_per_second": 19887,
+      "reads_removed_as_host": 0,
+      "results_folder": "results-TEST-stress_mixed_R1-virusmapper_demo-20261230-121243-e9ae0e",
+      "seconds": 197.19,
+      "stages": {
+        "consensus": 2.097,
+        "dedup": 58.681,
+        "report": 0.197,
+        "search": 113.563
+      },
+      "threads": 3
+    },
+    {
+      "distinct_sequences": 3114345,
+      "host_database": true,
+      "key": "all_processors_host",
+      "name": "all processors, host reads removed",
+      "pdf_report_seconds": 0.012,
+      "peak_memory_mb": {
+        "search_programs": 2477.9,
+        "virusmapper": 1772.8
+      },
+      "reads": 3921568,
+      "reads_aligned": 78360,
+      "reads_per_second": 16070,
+      "reads_removed_as_host": 3842892,
+      "results_folder": "results-TEST-stress_mixed_R1-virusmapper_demo-20261230-121600-c21696",
+      "seconds": 244.04,
+      "stages": {
+        "consensus": 2.0,
+        "dedup": 61.93,
+        "host": 152.165,
+        "report": 0.181,
+        "search": 5.366
+      },
+      "threads": 3
+    }
+  ],
+  "threads_for_all_processor_passes": 3,
+  "tools": {
+    "blastn": "blastn: 2.17.0+",
+    "makeblastdb": "makeblastdb: 2.17.0+"
+  },
+  "virusmapper": "2.0.0.dev0",
+  "what_this_is": "A speed and memory measurement of one computer on synthetic reads written by a program. It says nothing about how well viruses are found in real samples.",
+  "where": "GitHub-hosted runner (macos26)",
+  "workload": {
+    "background_mb": 5.0,
+    "catalogue": "virusmapper-demo 1",
+    "generator": "virusmapper.simulate.stress",
+    "identity": 97,
+    "name": "standard",
+    "read_length": 101,
+    "seed": 2026,
+    "size_gb": 1.0,
+    "virus_share": 0.02
+  }
+}

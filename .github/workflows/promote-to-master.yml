@@ -2,7 +2,7 @@ name: Promote qa to master
 
 # master is the official release branch and nothing reaches it without an
 # explicit human approval. Two things in GitHub hold that, and this workflow is
-# written to agree with both. docs/release-gate.md is the full account.
+# written to agree with both. docs/project/release-gate.md is the full account.
 #
 # 1. The `release` environment carries the required reviewer. Configure it under
 #    Settings, Environments, release: "Required reviewers", and restrict its
@@ -17,8 +17,8 @@ name: Promote qa to master
 #    be exempted from a ruleset on a personal repository, which is why the push
 #    is not made with it and why this workflow asks for no write permission.
 #
-# Approval for this repository is the principal author's, relayed by the
-# maintainer. See PROPOSAL.md.
+# Approval is given by the reviewer named on the `release` environment. See
+# docs/project/release-gate.md.
 
 on:
   workflow_dispatch:
@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "::notice::This run promotes nothing. It exists so that GitHub lists the workflow before master holds its file. To promote, start it by hand from the qa branch; see docs/release-gate.md."
+          echo "::notice::This run promotes nothing. It exists so that GitHub lists the workflow before master holds its file. To promote, start it by hand from the qa branch; see docs/project/release-gate.md."
 
   check:
     name: Check qa is green and ahead
@@ -110,7 +110,7 @@ jobs:
           echo "protection rules: ${RULES:-none}"
           case "${RULES}" in
             *required_reviewers*) ;;
-            "") echo "::error::no 'release' environment. Create it under Settings, Environments, and add a required reviewer. See docs/release-gate.md."; exit 1 ;;
+            "") echo "::error::no 'release' environment. Create it under Settings, Environments, and add a required reviewer. See docs/project/release-gate.md."; exit 1 ;;
             *) echo "::error::the 'release' environment has no required reviewer, so it would approve instantly. Add one under Settings, Environments, release."; exit 1 ;;
           esac
 
@@ -145,7 +145,7 @@ jobs:
           PROMOTE_DEPLOY_KEY: ${{ secrets.PROMOTE_DEPLOY_KEY }}
         run: |
           if [ -z "${PROMOTE_DEPLOY_KEY}" ]; then
-            echo "::error::the 'release' environment has no PROMOTE_DEPLOY_KEY secret, so nothing here is allowed to update master. docs/release-gate.md has the one-time setup."
+            echo "::error::the 'release' environment has no PROMOTE_DEPLOY_KEY secret, so nothing here is allowed to update master. docs/project/release-gate.md has the one-time setup."
             exit 1
           fi
 

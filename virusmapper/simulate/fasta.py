@@ -38,15 +38,18 @@ class FastaReader:
     """Parse FASTA; skip empty or non-ACGT records instead of failing."""
 
     def parse(self, source: Path | str | TextIO) -> FastaParseResult:
+        """Read FASTA from a path or an open file and return the kept and the skipped records."""
         lines = self._read_lines(source)
         return self._parse_lines(lines)
 
     def _read_lines(self, source: Path | str | TextIO) -> list[str]:
+        """Return the lines of the source, which is a path or an open file."""
         if isinstance(source, (str, Path)):
             return Path(source).read_text().splitlines()
         return source.read().splitlines()
 
     def _parse_lines(self, lines: Iterable[str]) -> FastaParseResult:
+        """Build records from FASTA lines and return the kept ones and the skipped ones."""
         records: list[FastaRecord] = []
         skipped: list[SkippedRecord] = []
         identifier: str | None = None
@@ -54,6 +57,7 @@ class FastaReader:
         chunks: list[str] = []
 
         def flush() -> None:
+            """Finish the entry read so far: keep it if valid, or note why it is skipped."""
             if identifier is None:
                 return
             bases = "".join(chunks).replace(" ", "").upper()

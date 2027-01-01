@@ -219,7 +219,8 @@ class DocumentedFolderTests(unittest.TestCase):
 
     WALKTHROUGHS = ("docs/walkthrough-linux.md", "docs/walkthrough-macos.md",
                     "docs/walkthrough-windows.md")
-    DOCUMENTS = ("README.md", "DATA_CONTRACT.md", "CHANGELOG.md", "docs/arguments.md") \
+    DOCUMENTS = ("README.md", "docs/project/DATA_CONTRACT.md", "docs/project/CHANGELOG.md",
+                 "docs/arguments.md") \
         + WALKTHROUGHS
     EXAMPLE = "results-TEST-demo_positive_R1-virusmapper_demo-20261230-094501-a1b2c3"
 
@@ -238,7 +239,8 @@ class DocumentedFolderTests(unittest.TestCase):
             paths.results_folder_name("TEST", "demo_positive_R1", "virusmapper-demo",
                                       WHEN, RUN_ID),
             self.EXAMPLE)
-        for name in ("README.md", "DATA_CONTRACT.md", "CHANGELOG.md") + self.WALKTHROUGHS:
+        for name in ("README.md", "docs/project/DATA_CONTRACT.md",
+                     "docs/project/CHANGELOG.md") + self.WALKTHROUGHS:
             self.assertIn(self.EXAMPLE, self.read(name), name)
 
     def test_every_folder_name_written_in_a_document_is_one_the_tool_could_write(self):
@@ -258,7 +260,10 @@ class DocumentedFolderTests(unittest.TestCase):
         described = []
         for name in self.WALKTHROUGHS:
             flat = " ".join(self.read(name).split())
-            start = flat.index("Look in the folder the last line of the output names.")
+            # A run ends with two things: the folder, under "Your files are in",
+            # and then the file to open first. So the folder is no longer the
+            # last line, and the walkthroughs name the line it is under.
+            start = flat.index("Look in the folder the output names under `Your files are in`.")
             sentence = flat[start:flat.index("In it:", start)]
             described.append(sentence.replace(".\\my-first-run\\", "./my-first-run/"))
         self.assertEqual(described[0], described[1])
@@ -266,7 +271,7 @@ class DocumentedFolderTests(unittest.TestCase):
 
     def test_the_data_contract_states_the_manifest_version_in_use(self):
         self.assertIn('"manifest_version": "%s"' % manifest.MANIFEST_VERSION,
-                      self.read("DATA_CONTRACT.md"))
+                      self.read("docs/project/DATA_CONTRACT.md"))
 
 
 class ReadCountTests(unittest.TestCase):
@@ -500,7 +505,7 @@ class FailedRunFolderTests(unittest.TestCase):
         self.assertEqual(recorded["status"], "failed")
         self.assertEqual(recorded["error"], str(error))
         self.assertIn("no catalogue found", recorded["error"])
-        self.assertEqual(recorded["manifest_version"], "1.2")
+        self.assertEqual(recorded["manifest_version"], "1.3")
         self.assertEqual(recorded["results_folder"], {
             "name": folder, "pattern": paths.FOLDER_PATTERN, "kind": "RUN", "fields": fields})
         self.assertEqual(recorded["catalogue"], {})
@@ -743,10 +748,10 @@ class RunFolderTests(unittest.TestCase):
 
     # --- the manifest -------------------------------------------------------
 
-    def test_the_manifest_is_version_1_2(self):
+    def test_the_manifest_is_version_1_3(self):
         for name in self.results:
             recorded = self.on_disk(name)[2]
-            self.assertEqual(recorded["manifest_version"], "1.2")
+            self.assertEqual(recorded["manifest_version"], "1.3")
             self.assertEqual(recorded["manifest_version"], manifest.MANIFEST_VERSION)
             self.assertEqual(sorted(recorded["results_folder"]),
                              ["fields", "kind", "name", "pattern"])
@@ -754,7 +759,7 @@ class RunFolderTests(unittest.TestCase):
                              ["database", "date", "id", "kind", "sample", "time"])
 
     def test_what_1_1_recorded_is_still_there(self):
-        """1.2 is additive: nothing a 1.1 reader used has moved or gone."""
+        """1.2 and 1.3 add keys: nothing a 1.1 reader used has moved or gone."""
 
         recorded = self.on_disk("demo_positive")[2]
         for key in ("run_id", "started_at", "finished_at", "status", "virusmapper",

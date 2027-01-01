@@ -5,7 +5,7 @@ genomes inline, no version, no checksum and no topology, and returned ``None``
 for any accession the BLAST index knew about but the table did not -- which
 crashed the assembly step with a ``TypeError``.
 
-Two formats are read: the JSON catalogue of DATA_CONTRACT.md section 1, and the
+Two formats are read: the JSON catalogue of docs/project/DATA_CONTRACT.md section 1, and the
 legacy TSV, so existing installations keep working. A legacy table is loaded as
 linear topology with no ICTV pin, and says so.
 """
@@ -23,6 +23,8 @@ LEGACY_COLUMNS = [
 
 
 class Reference:
+    """One reference sequence of the catalogue, with its accession, name and other details."""
+
     __slots__ = (
         "accession", "name", "length", "topology", "family", "genus",
         "ictv_species", "ictv_msl", "host", "country", "segment", "pubmed",
@@ -30,6 +32,8 @@ class Reference:
     )
 
     def __init__(self, accession, name, length, sequence, topology="linear", **extra):
+        """Store the accession, name, length, sequence and other details of a reference."""
+
         self.accession = accession
         self.name = name
         self.length = length
@@ -47,9 +51,13 @@ class Reference:
 
     @property
     def is_circular(self):
+        """Return true if the topology of the reference is circular."""
+
         return self.topology == "circular"
 
     def title(self):
+        """Return the name of the reference followed by its accession in brackets."""
+
         return "%s [%s]" % (self.name, self.accession)
 
 
@@ -57,20 +65,30 @@ class Catalogue:
     """Accession -> Reference, plus the metadata a run manifest records."""
 
     def __init__(self, references, metadata=None):
+        """Store the references by accession, together with the metadata."""
+
         self.references = {reference.accession: reference for reference in references}
         self.metadata = metadata or {}
 
     def __contains__(self, accession):
+        """Return true if the catalogue has a reference with this accession."""
+
         return accession in self.references
 
     def __len__(self):
+        """Return the number of references in the catalogue."""
+
         return len(self.references)
 
     def __iter__(self):
+        """Return the references one by one, for use in a loop."""
+
         return iter(self.references.values())
 
     def get(self, accession):
-        """Never returns ``None`` silently -- a missing accession is an error.
+        """Return the reference with this accession, or raise an error if it is missing.
+
+        Never returns ``None`` silently -- a missing accession is an error.
 
         The caller cannot do anything sensible with a reference of unknown
         length, and the legacy code's ``None`` became ``range(None + 10)``.
@@ -85,12 +103,14 @@ class Catalogue:
             ) from None
 
     def reconcile(self, accessions):
-        """Accessions present in an alignment but absent here."""
+        """Return the accessions present in an alignment but absent here."""
 
         return sorted(set(accessions) - set(self.references))
 
     @classmethod
     def load(cls, path):
+        """Load a catalogue from a folder, a JSON file or a legacy table."""
+
         if os.path.isdir(path):
             json_path = os.path.join(path, "catalogue.json")
             if os.path.isfile(json_path):
@@ -102,6 +122,8 @@ class Catalogue:
 
     @classmethod
     def load_json(cls, path):
+        """Load a catalogue from its JSON file and the sequence file beside it."""
+
         with open(path, "r", encoding="utf-8") as handle:
             document = json.load(handle)
         base = os.path.dirname(os.path.abspath(path))
@@ -148,6 +170,8 @@ class Catalogue:
 
     @classmethod
     def load_legacy_tsv(cls, path):
+        """Load a catalogue from a table in the old 13-column format."""
+
         references = []
         with open(path, "r", encoding="utf-8", errors="replace") as handle:
             for line_number, line in enumerate(handle, start=1):
@@ -203,7 +227,7 @@ class Catalogue:
         return cls(references, metadata)
 
     def verify_lengths(self):
-        """References whose stated length disagrees with their sequence."""
+        """Return the references whose stated length disagrees with their sequence."""
 
         mismatched = []
         for reference in self:
@@ -215,6 +239,8 @@ class Catalogue:
 
 
 def file_sha256(path):
+    """Return the SHA-256 checksum of a file, with ``sha256:`` in front."""
+
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
