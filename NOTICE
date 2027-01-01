@@ -6,7 +6,8 @@ Copyright (c) 2026 Ary Rivillas
 
 The source code in this repository is released under the MIT licence. The full
 text of the licence is in the file LICENSE. This file says where each part of
-the code comes from and what the licence does not cover.
+the code comes from and what the licence does not cover. The file CITATION.cff
+says how to cite the program and the article behind its method.
 
 
 1. Where the code comes from
