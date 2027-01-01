@@ -806,11 +806,11 @@ merge is `--ff-only`, so a promotion can never rewrite `master`. The workflow
 refuses to run if the environment has no reviewer configured, so the gate cannot
 quietly become a no-op.
 
-The first promotion, on 30 December 2026, did not go through that workflow: its
-environment and key had not been set up yet. `master` was fast-forwarded by hand
-to a commit that had passed all six CI jobs on `qa`, on the author's instruction,
-with no forced push and no merge commit. Later promotions are meant to use the
-workflow.
+The two promotions made so far, on 30 and 31 December 2026, did not go through
+that workflow: its environment and key had not been set up yet. Each time
+`master` was fast-forwarded by hand to a commit that had passed all six CI jobs
+on `qa`, on the author's instruction, with no forced push and no merge commit.
+Later promotions are meant to use the workflow.
 
 The same line is meant to be held from GitHub's side by **rulesets** in the
 repository's settings, which **are not in force until they are entered there**: `master` cannot be deleted or force-pushed, accepts only a commit

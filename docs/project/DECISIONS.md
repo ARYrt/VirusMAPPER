@@ -550,6 +550,10 @@ states the rule for every change: no change that would alter it is accepted, wha
 The workflow's `release` environment and its deploy key had not been set up yet. The workflow
 remains the route for every later promotion, and `docs/project/release-gate.md` describes it.
 
+*31 December 2026.* `master` was moved forward a second time, to what `dev` held that day, in the
+same way and for the same reason: by hand, fast-forward only, after all six CI jobs had passed on
+that commit on `qa`. It is still not a release.
+
 *Why the status lines changed before the code moved.* `master` is the repository's default branch,
 so its README is what any visitor reads first, knowing nothing else. A README there that still
 described the thesis version would have been false on the page that says it.

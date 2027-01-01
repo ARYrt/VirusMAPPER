@@ -445,6 +445,9 @@ The rework. The thesis version is kept unchanged on the branch `thesis-v1.0`
 - **`master` holds the rework since 30 December 2026** (ADR-025). It was fast-forwarded to a commit that passed all six CI jobs on
   `qa`; no forced push, no merge commit, and the thesis commit stays in its
   history.
+- **`master` was moved forward on 31 December 2026**, to what `dev` held that
+  day, in the same way: by hand, fast-forward only, after all six CI jobs
+  passed on that commit on `qa`.
 - **That is not a release and not an endorsement, and every status line says so.**
   No installer has been published and no version tagged, and no laboratory has
   reviewed or endorsed this version.

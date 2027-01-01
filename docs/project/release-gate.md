@@ -221,7 +221,10 @@ deploy keys as a kind and cannot name one key.
   and no ruleset had been entered: `qa` and then `master` were fast-forwarded
   to a commit of `dev` that had passed all six CI jobs, on the author's
   instruction, with no forced push and no merge commit. That is the same end
-  state the workflow produces, reached without its checks on who approved. So
+  state the workflow produces, reached without its checks on who approved. The
+  second promotion, on 31 December 2026, was made by hand in the same way,
+  because section 2 had still not been set up. Ruleset 1 was in force by then,
+  and GitHub took the push because the commit had passed the six checks. So
   the next promotion is still the first time the key, the two rulesets of
   `master` and the workflow meet. Each part rests on what is written in section 6. If GitHub
   refuses the push, the last row of the table in section 4 applies, and nothing
